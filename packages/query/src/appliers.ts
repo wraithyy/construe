@@ -1,0 +1,243 @@
+import type {
+  QueryFilter,
+  QueryOperator,
+  QuerySpec,
+  TanStackTableState,
+  ToSQLOptions,
+  ToSQLResult,
+} from "./types.js";
+
+/** Coerce a value to a comparable primitive (number for dates), else NaN/raw. */
+function toComparable(value: unknown): number | string | undefined {
+  if (typeof value === "number") {
+    return value;
+  }
+  if (typeof value === "string") {
+    const ms = Date.parse(value);
+    return Number.isNaN(ms) ? value : ms;
+  }
+  if (value instanceof Date) {
+    return value.getTime();
+  }
+  return;
+}
+
+function compareOrdered(a: unknown, b: unknown): number | undefined {
+  const ca = toComparable(a);
+  const cb = toComparable(b);
+  if (ca === undefined || cb === undefined) {
+    return;
+  }
+  if (typeof ca === "number" && typeof cb === "number") {
+    return ca - cb;
+  }
+  if (typeof ca === "string" && typeof cb === "string") {
+    if (ca < cb) {
+      return -1;
+    }
+    return ca > cb ? 1 : 0;
+  }
+  return;
+}
+
+function matchesFilter(cell: unknown, filter: QueryFilter): boolean {
+  if (cell === undefined || cell === null) {
+    return false;
+  }
+  const { operator, value } = filter;
+  switch (operator) {
+    case "eq":
+      return cell === value;
+    case "neq":
+      return cell !== value;
+    case "gt": {
+      const c = compareOrdered(cell, value);
+      return c !== undefined && c > 0;
+    }
+    case "gte": {
+      const c = compareOrdered(cell, value);
+      return c !== undefined && c >= 0;
+    }
+    case "lt": {
+      const c = compareOrdered(cell, value);
+      return c !== undefined && c < 0;
+    }
+    case "lte": {
+      const c = compareOrdered(cell, value);
+      return c !== undefined && c <= 0;
+    }
+    case "in":
+      return Array.isArray(value) && value.includes(cell);
+    case "contains":
+      return (
+        typeof cell === "string" &&
+        typeof value === "string" &&
+        cell.toLowerCase().includes(value.toLowerCase())
+      );
+    case "startsWith":
+      return (
+        typeof cell === "string" &&
+        typeof value === "string" &&
+        cell.toLowerCase().startsWith(value.toLowerCase())
+      );
+    case "between": {
+      if (!Array.isArray(value) || value.length !== 2) {
+        return false;
+      }
+      const lo = compareOrdered(cell, value[0]);
+      const hi = compareOrdered(cell, value[1]);
+      return lo !== undefined && hi !== undefined && lo >= 0 && hi <= 0;
+    }
+    default:
+      return false;
+  }
+}
+
+function readCell(row: unknown, field: string): unknown {
+  if (typeof row !== "object" || row === null) {
+    return;
+  }
+  return (row as Record<string, unknown>)[field];
+}
+
+/**
+ * Apply a {@link QuerySpec} to an in-memory array of rows. Returns a NEW array
+ * filtered (all filters AND-ed) then stably sorted by `spec.sort` (multi-key).
+ * Pure — never mutates `rows`. Rows whose cell is missing/undefined are
+ * excluded by any filter referencing that cell.
+ */
+export function applyToArray<T>(rows: T[], spec: QuerySpec): T[] {
+  const filtered = rows.filter((row) =>
+    spec.filters.every((filter) =>
+      matchesFilter(readCell(row, filter.field), filter)
+    )
+  );
+
+  const sortDirectives = spec.sort;
+  if (!sortDirectives || sortDirectives.length === 0) {
+    return filtered;
+  }
+
+  // Stable multi-key sort over a copy (Array.prototype.sort is stable in modern
+  // engines, but sort the copy so `filtered`/`rows` are untouched).
+  return [...filtered].sort((a, b) => {
+    for (const directive of sortDirectives) {
+      const cmp = compareOrdered(
+        readCell(a, directive.field),
+        readCell(b, directive.field)
+      );
+      if (cmp === undefined || cmp === 0) {
+        continue;
+      }
+      return directive.direction === "asc" ? cmp : -cmp;
+    }
+    return 0;
+  });
+}
+
+/**
+ * Project a {@link QuerySpec} into the subset of TanStack Table state we
+ * support: `{ columnFilters, sorting }`. Filters map to `columnFilters` as
+ * `{ id: field, value }`. For operators beyond `eq`, the value is wrapped as
+ * `{ operator, value }` so a custom `filterFn` can read the intended operator;
+ * `eq` filters pass the bare value through for the default equality filterFn.
+ */
+export function toTanStackState(spec: QuerySpec): TanStackTableState {
+  const columnFilters = spec.filters.map((filter) => ({
+    id: filter.field,
+    value:
+      filter.operator === "eq"
+        ? filter.value
+        : { operator: filter.operator, value: filter.value },
+  }));
+
+  const sorting = (spec.sort ?? []).map((s) => ({
+    id: s.field,
+    desc: s.direction === "desc",
+  }));
+
+  return { columnFilters, sorting };
+}
+
+const IDENTIFIER_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function quoteIdentifier(
+  id: string,
+  dialect: NonNullable<ToSQLOptions["dialect"]>
+): string {
+  if (!IDENTIFIER_RE.test(id)) {
+    throw new Error(`@construe/query: invalid SQL identifier "${id}"`);
+  }
+  return dialect === "mysql" ? `\`${id}\`` : `"${id}"`;
+}
+
+const SQL_OP: Partial<Record<QueryOperator, string>> = {
+  eq: "=",
+  neq: "<>",
+  gt: ">",
+  gte: ">=",
+  lt: "<",
+  lte: "<=",
+};
+
+/**
+ * Compile a {@link QuerySpec} into a parameterized SQL statement. Comparison
+ * values ALWAYS go into `params` — never interpolated into `text` — keeping the
+ * output injection-safe. Identifiers are validated + quoted as defense-in-depth.
+ */
+export function toSQL(spec: QuerySpec, opts?: ToSQLOptions): ToSQLResult {
+  const dialect = opts?.dialect ?? "postgres";
+  const params: unknown[] = [];
+
+  const placeholder = (value: unknown): string => {
+    params.push(value);
+    return dialect === "postgres" ? `$${params.length}` : "?";
+  };
+
+  const clauses = spec.filters.map((filter) => {
+    const col = quoteIdentifier(filter.field, dialect);
+    const simpleOp = SQL_OP[filter.operator];
+    if (simpleOp) {
+      return `${col} ${simpleOp} ${placeholder(filter.value)}`;
+    }
+    if (filter.operator === "in") {
+      const values = Array.isArray(filter.value)
+        ? filter.value
+        : [filter.value];
+      const list = values.map((v) => placeholder(v)).join(", ");
+      return `${col} IN (${list})`;
+    }
+    if (filter.operator === "between") {
+      const [lo, hi] = Array.isArray(filter.value)
+        ? filter.value
+        : [filter.value, filter.value];
+      return `${col} BETWEEN ${placeholder(lo)} AND ${placeholder(hi)}`;
+    }
+    if (filter.operator === "contains") {
+      return `${col} LIKE ${placeholder(`%${String(filter.value)}%`)}`;
+    }
+    if (filter.operator === "startsWith") {
+      return `${col} LIKE ${placeholder(`${String(filter.value)}%`)}`;
+    }
+    // Unreachable for known operators; keep exhaustive + safe.
+    return `${col} = ${placeholder(filter.value)}`;
+  });
+
+  const orderBy = (spec.sort ?? []).map(
+    (s) =>
+      `${quoteIdentifier(s.field, dialect)} ${s.direction === "desc" ? "DESC" : "ASC"}`
+  );
+
+  const fragments: string[] = [];
+  if (opts?.table) {
+    fragments.push(`SELECT * FROM ${quoteIdentifier(opts.table, dialect)}`);
+  }
+  if (clauses.length > 0) {
+    fragments.push(`WHERE ${clauses.join(" AND ")}`);
+  }
+  if (orderBy.length > 0) {
+    fragments.push(`ORDER BY ${orderBy.join(", ")}`);
+  }
+
+  return { text: fragments.join(" "), params };
+}

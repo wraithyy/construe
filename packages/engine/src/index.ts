@@ -13,6 +13,7 @@ export type {
   ConfidenceTier,
   IntentResolution,
   Model,
+  ModelTask,
   Rule,
   RuleAction,
   RuleCondition,

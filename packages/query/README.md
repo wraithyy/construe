@@ -17,9 +17,54 @@ parameterized SQL query.
 
 ## Status
 
-**Scaffold.** Engine reuse is demonstrated and the public API surface + types
-are final. Runtime logic is intentionally stubbed (every function throws
-`@construe/query: <name> not implemented yet`) and marked `TODO(phase: query)`.
+**Implemented.** `createIntentQuery` resolves natural language into a validated
+`QuerySpec` by reusing `@construe/engine` end-to-end, and the three pure
+appliers (`applyToArray`, `toTanStackState`, `toSQL`) are fully functional.
+
+### How it reuses the engine
+
+`createIntentQuery` does not fork any engine logic. It:
+
+1. Builds an **augmented `QueryModel`** (immutably) — injects a default query
+   `task` (`{ role, valuesInstruction }`) when the model has none, and enriches
+   each field's `description` with its `(type; operators; enum values)` so the
+   generic provider prompt surfaces the constraints.
+2. Sends `{ prompt, models: [augmentedModel] }` through `config.provider`
+   (or `routeThroughTiers(config.tiers, …)` when tiers are configured — exactly
+   one of `provider` / `tiers` is required, mirroring `createIntentForm`).
+3. Parses the output envelope with the engine's `parseStructuredOutput`.
+4. **Whitelist-validates** the parsed `values` into a `QuerySpec`.
+
+### Default query task
+
+When `model.task` is absent, the resolver injects:
+
+```
+role: "You are a query-building assistant that translates natural language
+       into a structured query specification."
+valuesInstruction: describes the exact { filters: [...], sort: [...] } shape,
+       restricting field ids + operators to those declared on the model.
+```
+
+### Safety / whitelist guarantee
+
+The LLM is **never trusted blindly**. Before anything reaches an applier, every
+clause must pass a whitelist:
+
+- **filters** — kept only when the `field` is a known `QueryField` with
+  `filterable !== false`, the `operator` is in that field's allowed operators
+  (`field.operators ?? defaultOperatorsForType(field.type)`), and the `value`
+  passes a type check for the field's `QueryFieldType` (`in` expects a non-empty
+  array, `between` expects a 2-tuple, `contains`/`startsWith` expect a string).
+- **sort** — kept only when the field is `sortable !== false` and `direction`
+  is `asc`/`desc`.
+- **facets** — passed through only if a plain object.
+- **confidence** — carried through from the parsed envelope, clamped to `0..1`.
+
+Invalid clauses are **dropped silently** (best-effort), never thrown on.
+`toSQL` adds defense-in-depth: values always go into `params` (never
+interpolated), and identifiers are validated against
+`/^[A-Za-z_][A-Za-z0-9_]*$/` and quoted, throwing on anything else.
 
 ## Proof of reuse
 
@@ -60,7 +105,7 @@ toSQL(spec: QuerySpec, opts?): { text, params }          // parameterized, injec
 - `QuerySort` — `{ field, direction }`.
 - `QuerySpec` — `{ filters, sort?, facets?, confidence }`.
 
-## Intended end-state usage (illustrative)
+## Usage
 
 ```ts
 import { createIntentQuery, applyToArray, toSQL } from "@construe/query";
@@ -82,10 +127,32 @@ const ordersQuery = createIntentQuery({
   },
 });
 
-const spec = await ordersQuery.parse("orders over $100 from last week, newest first");
-// → { filters: [{ field: "total", operator: "gt", value: 100 }, ...],
+const spec = await ordersQuery.parse("orders over $100, shipped, newest first");
+// → { filters: [{ field: "total", operator: "gt", value: 100 },
+//                { field: "status", operator: "eq", value: "shipped" }],
 //     sort: [{ field: "createdAt", direction: "desc" }], confidence: 0.91 }
 
-const visibleRows = applyToArray(orders, spec);     // client-side
-const { text, params } = toSQL(spec, { table: "orders", dialect: "postgres" }); // server-side
+// client-side: pure, immutable filter + multi-key sort over an in-memory array
+const visibleRows = applyToArray(orders, spec);
+
+// server-side: parameterized, injection-safe SQL
+const { text, params } = toSQL(spec, { table: "orders", dialect: "postgres" });
+// text:   SELECT * FROM "orders" WHERE "total" > $1 AND "status" = $2
+//         ORDER BY "createdAt" DESC
+// params: [100, "shipped"]
+```
+
+### Confidence-tier routing
+
+Swap `provider` for `tiers` to escalate cheap → premium on low confidence —
+the same `ConfidenceTier` / `routeThroughTiers` primitives the form domain uses:
+
+```ts
+const query = createIntentQuery({
+  model: ordersModel,
+  tiers: [
+    { id: "fast", threshold: 0.72, provider: fast },
+    { id: "premium", provider: premium }, // fallback, no threshold
+  ],
+});
 ```

@@ -29,6 +29,18 @@ export interface Rule {
 }
 
 /**
+ * Optional task re-framing for non-form domains. Lets a provider describe a
+ * different role and a different meaning for `values` while keeping the output
+ * envelope ({ model, values, fieldRelevance, confidence }) unchanged.
+ */
+export interface ModelTask {
+  /** One-line role description, replaces the default assistant role line. e.g. "You are a query-building assistant." */
+  role?: string;
+  /** Instruction describing the JSON to place in `values` (replaces the default field-extraction instructions). */
+  valuesInstruction: string;
+}
+
+/**
  * Generic model definition. Domain-agnostic over both its validation schema and its
  * field descriptor type, so consumers such as form packages or query layers
  * can narrow `TField` to a richer shape while reusing the engine kernel.
@@ -43,6 +55,14 @@ export interface Model<
   label: string;
   rules: Rule[];
   schema?: TSchema;
+  /**
+   * Optional task re-framing for non-form domains. When present, providers use
+   * it to describe WHAT to put in `values` instead of the default form
+   * value-extraction instructions. The output envelope
+   * ({ model, values, fieldRelevance, confidence }) is unchanged. When absent,
+   * providers keep the default form behavior.
+   */
+  task?: ModelTask;
   useCases: string[];
 }
 
