@@ -1,0 +1,34 @@
+{
+  "name": "@construe/provider-vercel",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "ai": ">=4.0.0"
+  },
+  "dependencies": {
+    "@construe/engine": "workspace:*",
+    "@construe/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "ai": "^4.3.19",
+    "typescript": "^5.5.4",
+    "vitest": "^2.0.5"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

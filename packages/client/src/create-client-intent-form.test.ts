@@ -1,9 +1,10 @@
-import type { IntentResolution, ModelDefinition } from "@intentform/shared";
-import { serializeResolution } from "@intentform/shared";
+import type { FormModel } from "@construe/form";
+import type { IntentResolution } from "@construe/shared";
+import { serializeResolution } from "@construe/shared";
 import { describe, expect, it, vi } from "vitest";
 import { createClientIntentForm } from "./create-client-intent-form.js";
 
-const MODELS: ModelDefinition[] = [
+const MODELS: FormModel[] = [
   {
     id: "contactForm",
     label: "Contact Form",

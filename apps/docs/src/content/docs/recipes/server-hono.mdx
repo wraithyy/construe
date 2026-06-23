@@ -1,14 +1,14 @@
 ---
 title: Hono Integration
-description: Keep your OpenAI key server-side using Hono and @intentform/server.
+description: Keep your OpenAI key server-side using Hono and @construe/server.
 ---
 
-Mount IntentForm as a Hono route so the AI provider runs on the server and API keys never reach the browser.
+Mount Construe as a Hono route so the AI provider runs on the server and API keys never reach the browser.
 
 ## Install
 
 ```bash
-pnpm add @intentform/server @intentform/client hono
+pnpm add @construe/server @construe/client hono
 ```
 
 ## Server
@@ -17,9 +17,9 @@ pnpm add @intentform/server @intentform/client hono
 // src/server.ts
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { createIntentFormHonoRoute } from '@intentform/server'
-import { createIntentForm } from '@intentform/core'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentFormHonoRoute } from '@construe/server'
+import { createIntentForm } from '@construe/engine'
+import { openaiProvider } from '@construe/provider-openai'
 import { myModels } from './models'
 
 const engine = createIntentForm({
@@ -38,7 +38,7 @@ export default app
 
 ```typescript
 // src/engine.ts (client-side)
-import { createClientIntentForm } from '@intentform/client'
+import { createClientIntentForm } from '@construe/client'
 import { myModels } from './models'
 
 export const engine = createClientIntentForm({
@@ -49,7 +49,7 @@ export const engine = createClientIntentForm({
 
 ```typescript
 // src/App.tsx
-import { IntentForm } from '@intentform/react'
+import { IntentForm } from '@construe/form'
 import { engine } from './engine'
 
 export default function App() {

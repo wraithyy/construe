@@ -1,8 +1,8 @@
-import type { ModelDefinition } from "@intentform/shared";
+import type { FormModel } from "@construe/form";
 import { boolean, number, object, optional, picklist, string } from "valibot";
 import { z } from "zod";
 
-export const contactFormModel: ModelDefinition = {
+export const contactFormModel: FormModel = {
   id: "contactForm",
   label: "Contact Form",
   description: "General contact and support request form",
@@ -72,7 +72,7 @@ export const contactFormModel: ModelDefinition = {
   }),
 };
 
-export const accidentReportModel: ModelDefinition = {
+export const accidentReportModel: FormModel = {
   id: "accidentReport",
   label: "Accident Report",
   description: "Vehicle accident and incident reporting form",

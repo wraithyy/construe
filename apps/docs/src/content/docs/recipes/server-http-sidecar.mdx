@@ -3,7 +3,7 @@ title: HTTP Sidecar (Non-Node Backends)
 description: Run IntentForm as a standalone Docker container for Spring Boot, .NET, Python, or any non-Node backend.
 ---
 
-If your backend is Spring Boot, .NET, Django, FastAPI, or any other non-Node runtime, run `@intentform/server-http` as a sidecar container. Your backend stays unchanged — it just calls the sidecar's HTTP API.
+If your backend is Spring Boot, .NET, Django, FastAPI, or any other non-Node runtime, run `@construe/server-http` as a sidecar container. Your backend stays unchanged — it just calls the sidecar's HTTP API.
 
 ## Docker Compose
 
@@ -71,7 +71,7 @@ public class IntentFormClient {
 ## Browser client
 
 ```typescript
-import { createClientIntentForm } from '@intentform/client'
+import { createClientIntentForm } from '@construe/client'
 import { myModels } from './models'
 
 export const engine = createClientIntentForm({

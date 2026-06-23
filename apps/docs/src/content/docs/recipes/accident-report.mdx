@@ -10,8 +10,8 @@ Copy-paste this and it works. Requires `OPENAI_API_KEY` in your environment.
 ```typescript
 // models/accident-report.ts
 import { z } from 'zod'
-import { when } from '@intentform/core'
-import type { ModelDefinition } from '@intentform/shared'
+import { when } from '@construe/engine'
+import type { ModelDefinition } from '@construe/shared'
 
 export const accidentReportModel: ModelDefinition = {
   id: 'accidentReport',
@@ -80,8 +80,8 @@ export const accidentReportModel: ModelDefinition = {
 
 ```typescript
 // engine.ts
-import { createIntentForm } from '@intentform/core'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentForm } from '@construe/engine'
+import { openaiProvider } from '@construe/provider-openai'
 import { accidentReportModel } from './models/accident-report'
 
 export const engine = createIntentForm({
@@ -96,7 +96,7 @@ export const engine = createIntentForm({
 
 ```typescript
 // AccidentReportPage.tsx
-import { IntentForm } from '@intentform/react'
+import { IntentForm } from '@construe/form'
 import { engine } from './engine'
 
 export default function AccidentReportPage() {

@@ -1,5 +1,5 @@
-import type { IntentFormEngine } from "@intentform/core";
-import type { IntentResolution } from "@intentform/shared";
+import type { IntentFormEngine } from "@construe/engine";
+import type { IntentResolution } from "@construe/shared";
 import { describe, expect, it, vi } from "vitest";
 import { createIntentFormRoute } from "./route.js";
 

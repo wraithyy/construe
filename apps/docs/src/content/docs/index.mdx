@@ -1,10 +1,10 @@
 ---
-title: IntentForm
+title: Construe
 description: Transform natural language intent into dynamic, validated forms. AI picks the right form, pre-fills the fields — your backend receives the same JSON it always expected.
 template: splash
 hero:
   title: "Intent → Form. Done."
-  tagline: "Users describe what they need. IntentForm picks the right form, pre-fills every field, and sends your backend the exact JSON it already expects."
+  tagline: "Users describe what they need. Construe picks the right form, pre-fills every field, and sends your backend the exact JSON it already expects."
   actions:
     - text: Quick Start
       link: ./quick-start/
@@ -17,7 +17,7 @@ hero:
 
 import { Card, CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/components';
 
-## Why IntentForm
+## Why Construe
 
 <CardGrid>
   <Card title="Form-heavy apps drown users" icon="warning">
@@ -29,7 +29,7 @@ import { Card, CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/comp
   </Card>
 
   <Card title="Models map 1:1 to your API" icon="puzzle">
-    Define one `ModelDefinition` per backend entity. IntentForm's engine resolves intent to the right model and extracts structured values that match your existing schema — no new endpoints, no new storage format.
+    Define one `ModelDefinition` per backend entity. Construe's engine resolves intent to the right model and extracts structured values that match your existing schema — no new endpoints, no new storage format.
   </Card>
 </CardGrid>
 
@@ -47,7 +47,7 @@ flowchart LR
   <LinkCard
     title="Start in 5 minutes"
     href="./quick-start/"
-    description="Install, wire one provider, render IntentForm, ship."
+    description="Install, wire one provider, render Construe Form, ship."
   />
   <LinkCard
     title="Try it live"
@@ -61,14 +61,14 @@ flowchart LR
 <Tabs>
   <TabItem label="Install">
     ```bash
-    pnpm add @intentform/core @intentform/react @intentform/provider-openai zod
+    pnpm add @construe/engine @construe/form @construe/provider-openai zod
     ```
   </TabItem>
   <TabItem label="Wire up">
     ```typescript
-    import { createIntentForm } from '@intentform/core'
-    import { IntentForm } from '@intentform/react'
-    import { openaiProvider } from '@intentform/provider-openai'
+    import { createIntentForm } from '@construe/engine'
+    import { IntentForm } from '@construe/form'
+    import { openaiProvider } from '@construe/provider-openai'
     import { accidentReportModel } from './models/accident-report'
 
     const engine = createIntentForm({
@@ -86,12 +86,12 @@ flowchart LR
 ## Built for production
 
 <CardGrid>
-  <Card title="4 AI providers" icon="star">
-    OpenAI, Anthropic, Google Gemini, and Ollama out of the box. Swap or combine with confidence tiers.
+  <Card title="5 AI providers" icon="star">
+    OpenAI, Anthropic, Google Gemini, Ollama, and Vercel AI SDK (20+ models). Swap or combine with confidence tiers.
   </Card>
 
   <Card title="2 form adapters" icon="puzzle">
-    TanStack Form and React Hook Form. Bring your existing form stack — IntentForm adds intent resolution on top.
+    TanStack Form and React Hook Form. Bring your existing form stack — Construe adds intent resolution on top.
   </Card>
 
   <Card title="Server-side patterns" icon="setting">

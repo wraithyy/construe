@@ -1,15 +1,15 @@
-# @intentform/server-http
+# @construe/server-http
 
 > Standalone HTTP server for IntentForm — run intent resolution as a sidecar service next to any backend (Spring/Java, .NET, Django, Rails, Go).
 
 ## Why
 
-- Non-Node backends can't use `@intentform/core` directly
+- Non-Node backends can't use `@construe/engine` directly
 - This package exposes a zero-config Node HTTP server
 - Backend proxies through it; API key stays server-side, browser never sees it
 
 ```
-[Browser] → [Spring API] → [@intentform/server-http] → [OpenAI/Anthropic/...]
+[Browser] → [Spring API] → [@construe/server-http] → [OpenAI/Anthropic/...]
                 ↑                     ↑
            auth, business         API key, models, rules
 ```
@@ -17,7 +17,7 @@
 ## Install
 
 ```bash
-npm install @intentform/server-http
+npm install @construe/server-http
 ```
 
 ## Quick start — CLI (zero Node code needed)
@@ -26,7 +26,7 @@ npm install @intentform/server-http
 INTENTFORM_PROVIDER=openai \
 OPENAI_API_KEY=sk-... \
 INTENTFORM_MODELS_PATH=/app/models.js \
-npx @intentform/server-http
+npx @construe/server-http
 ```
 
 Or with Docker:
@@ -68,9 +68,9 @@ docker run --rm \
 For cases where you want to configure the server in code rather than ENV:
 
 ```typescript
-import { createServer } from '@intentform/server-http'
-import { createIntentForm } from '@intentform/core'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createServer } from '@construe/server-http'
+import { createIntentForm } from '@construe/engine'
+import { openaiProvider } from '@construe/provider-openai'
 import { models } from './models.js'
 
 const engine = createIntentForm({

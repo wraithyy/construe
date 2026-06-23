@@ -1,5 +1,5 @@
-import type { TanStackFormInstance } from "@intentform/adapter-tanstack-form";
-import type { FieldDefinition } from "@intentform/shared";
+import type { TanStackFormInstance } from "@construe/adapter-tanstack-form";
+import type { FieldDefinition } from "@construe/shared";
 import type { FieldApi, Validator } from "@tanstack/react-form";
 import { Checkbox } from "./ui/checkbox.js";
 import { Input } from "./ui/input.js";

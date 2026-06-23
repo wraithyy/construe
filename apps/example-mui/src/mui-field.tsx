@@ -1,5 +1,8 @@
-import type { FieldRendererProps } from "@intentform/react";
-import type { FieldOption, FieldType } from "@intentform/shared";
+import type {
+  FieldOption,
+  FieldRendererProps,
+  FieldType,
+} from "@construe/form";
 import {
   Box,
   Checkbox,

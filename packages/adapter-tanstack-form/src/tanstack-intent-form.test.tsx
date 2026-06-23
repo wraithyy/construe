@@ -1,10 +1,11 @@
-import type { IntentFormEngine } from "@intentform/core";
-import type { IntentResolution, ModelDefinition } from "@intentform/shared";
+import type { IntentFormEngine } from "@construe/engine";
+import type { FormModel } from "@construe/form";
+import type { IntentResolution } from "@construe/shared";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TanStackIntentForm } from "./tanstack-intent-form.js";
 
-const mockModel: ModelDefinition = {
+const mockModel: FormModel = {
   id: "claim",
   label: "Claim",
   description: "Insurance claim",

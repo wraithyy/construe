@@ -1,5 +1,5 @@
-import type { IntentFormEngine } from "@intentform/core";
-import type { IntentResolution } from "@intentform/shared";
+import type { IntentFormEngine } from "@construe/engine";
+import type { IntentResolution } from "@construe/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IntentFormServer } from "../create-server.js";
 import { createServer } from "../create-server.js";

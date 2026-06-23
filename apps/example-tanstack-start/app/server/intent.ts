@@ -1,9 +1,9 @@
-import { createIntentForm } from "@intentform/core";
-import { openaiProvider } from "@intentform/provider-openai";
+import { createIntentForm } from "@construe/engine";
+import { openaiProvider } from "@construe/provider-openai";
 import {
   createIntentFormRoute,
   createIntentFormServerFn,
-} from "@intentform/server";
+} from "@construe/server";
 import { accidentReportModel, contactFormModel } from "../models.js";
 
 const apiKey = process.env.OPENAI_API_KEY;

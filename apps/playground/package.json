@@ -1,5 +1,5 @@
 {
-  "name": "@intentform/playground",
+  "name": "@construe/playground",
   "private": true,
   "version": "0.0.2",
   "type": "module",
@@ -9,12 +9,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@intentform/core": "workspace:*",
-    "@intentform/react": "workspace:*",
-    "@intentform/shared": "workspace:*",
+    "@construe/engine": "workspace:*",
+    "@construe/form": "workspace:*",
+    "@construe/shared": "workspace:*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "@intentform/provider-openai": "workspace:*",
+    "@construe/provider-openai": "workspace:*",
     "valibot": "^1.0.0",
     "zod": "^3.23.8"
   },

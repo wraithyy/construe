@@ -1,5 +1,5 @@
 {
-  "name": "@intentform/adapter-react-hook-form",
+  "name": "@construe/adapter-react-hook-form",
   "version": "0.1.0",
   "type": "module",
   "exports": {
@@ -21,9 +21,9 @@
     "react-hook-form": ">=7.0.0"
   },
   "dependencies": {
-    "@intentform/core": "workspace:*",
-    "@intentform/react": "workspace:*",
-    "@intentform/shared": "workspace:*"
+    "@construe/engine": "workspace:*",
+    "@construe/form": "workspace:*",
+    "@construe/shared": "workspace:*"
   },
   "devDependencies": {
     "@testing-library/react": "^16.0.0",

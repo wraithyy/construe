@@ -1,6 +1,6 @@
 ---
 title: "Recipe: Keep API Key Server-Side"
-description: How to use IntentForm without exposing your AI provider API key in the browser.
+description: How to use Construe without exposing your AI provider API key in the browser.
 ---
 
 :::caution[Never expose API keys in the browser]
@@ -16,8 +16,8 @@ Create an API route on your server that holds the key and forwards requests.
 ```typescript
 // app/server/intent.ts
 import { createServerFn } from '@tanstack/start'
-import { createIntentForm } from '@intentform/core'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentForm } from '@construe/engine'
+import { openaiProvider } from '@construe/provider-openai'
 import { accidentReportModel } from '../models/accident-report'
 
 const engine = createIntentForm({
@@ -34,8 +34,8 @@ export const parseIntent = createServerFn('POST', async ({ intent, modelId }) =>
 
 ```typescript
 // app/api/intent/route.ts
-import { createIntentForm } from '@intentform/core'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentForm } from '@construe/engine'
+import { openaiProvider } from '@construe/provider-openai'
 import { accidentReportModel } from '@/models/accident-report'
 
 const engine = createIntentForm({
@@ -56,7 +56,7 @@ Pass a custom provider to the client-side engine. The provider calls your server
 
 ```typescript
 // providers/server-provider.ts
-import type { AiProvider, GenerateInput } from '@intentform/core'
+import type { AiProvider, GenerateInput } from '@construe/engine'
 
 export function serverProvider(endpoint = '/api/intent'): AiProvider {
   return {
@@ -77,7 +77,7 @@ export function serverProvider(endpoint = '/api/intent'): AiProvider {
 
 ```typescript
 // client engine — no API key here
-import { createIntentForm } from '@intentform/core'
+import { createIntentForm } from '@construe/engine'
 import { serverProvider } from './providers/server-provider'
 
 export const engine = createIntentForm({

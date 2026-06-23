@@ -1,22 +1,22 @@
 ---
 title: Quick Start
-description: Set up IntentForm in 5 minutes with a working accident report example.
+description: Set up Construe in 5 minutes with a working accident report example.
 ---
 
 ## 1. Install packages
 
 ```bash
-pnpm add @intentform/core @intentform/react @intentform/provider-openai zod
+pnpm add @construe/engine @construe/form @construe/provider-openai zod
 ```
 
 ## 2. Define a model
 
-A model tells IntentForm what fields to render and what Zod schema to validate against.
+A model tells Construe what fields to render and what Zod schema to validate against.
 
 ```typescript
 // models/accident-report.ts
 import { z } from 'zod'
-import type { ModelDefinition } from '@intentform/shared'
+import type { ModelDefinition } from '@construe/shared'
 
 export const accidentReportModel: ModelDefinition = {
   id: 'accidentReport',
@@ -53,8 +53,8 @@ export const accidentReportModel: ModelDefinition = {
 
 ```typescript
 // engine.ts
-import { createIntentForm } from '@intentform/core'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentForm } from '@construe/engine'
+import { openaiProvider } from '@construe/provider-openai'
 import { accidentReportModel } from './models/accident-report'
 
 export const engine = createIntentForm({
@@ -74,7 +74,7 @@ Never put `OPENAI_API_KEY` in client-side code. Use environment variables or a s
 
 ```typescript
 // App.tsx
-import { IntentForm } from '@intentform/react'
+import { IntentForm } from '@construe/form'
 import { engine } from './engine'
 
 export default function App() {

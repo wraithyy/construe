@@ -1,8 +1,8 @@
-import type { IntentFormEngine } from "@intentform/core";
+import type { IntentFormEngine } from "@construe/engine";
 import {
   type SerializableResolution,
   serializeResolution,
-} from "@intentform/shared";
+} from "@construe/shared";
 import { createServerFn } from "@tanstack/react-start";
 
 /** Validates that the unknown input contains a non-empty prompt string. */

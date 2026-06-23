@@ -1,8 +1,8 @@
-import type { IntentFormEngine } from "@intentform/core";
-import type { IntentFormStatus } from "@intentform/react";
-import { useIntentForm } from "@intentform/react";
-import type { IntentResolution, StandardSchemaV1 } from "@intentform/shared";
-import { validateStandard } from "@intentform/shared";
+import type { IntentFormEngine } from "@construe/engine";
+import type { IntentFormStatus } from "@construe/form";
+import { useIntentForm } from "@construe/form";
+import type { IntentResolution, StandardSchemaV1 } from "@construe/shared";
+import { validateStandard } from "@construe/shared";
 import type React from "react";
 import { useEffect, useRef } from "react";
 import type {

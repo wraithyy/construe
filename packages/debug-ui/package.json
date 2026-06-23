@@ -1,5 +1,5 @@
 {
-  "name": "@intentform/debug-ui",
+  "name": "@construe/debug-ui",
   "version": "0.1.0",
   "type": "module",
   "exports": {
@@ -21,8 +21,8 @@
     "react-dom": ">=18.0.0"
   },
   "dependencies": {
-    "@intentform/core": "workspace:*",
-    "@intentform/shared": "workspace:*"
+    "@construe/engine": "workspace:*",
+    "@construe/shared": "workspace:*"
   },
   "devDependencies": {
     "@testing-library/react": "^16.0.0",

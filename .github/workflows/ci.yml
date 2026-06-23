@@ -39,7 +39,7 @@ jobs:
         run: pnpm size
 
       - name: Test
-        run: pnpm --filter '!@intentform/debug-ui' test
+        run: pnpm --filter '!@construe/debug-ui' test
 
       - name: Lint
         run: pnpm check

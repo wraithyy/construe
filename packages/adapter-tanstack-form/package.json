@@ -1,5 +1,5 @@
 {
-  "name": "@intentform/adapter-tanstack-form",
+  "name": "@construe/adapter-tanstack-form",
   "version": "0.1.0",
   "type": "module",
   "exports": {
@@ -21,9 +21,9 @@
     "react": ">=18.0.0"
   },
   "dependencies": {
-    "@intentform/core": "workspace:*",
-    "@intentform/react": "workspace:*",
-    "@intentform/shared": "workspace:*"
+    "@construe/engine": "workspace:*",
+    "@construe/form": "workspace:*",
+    "@construe/shared": "workspace:*"
   },
   "devDependencies": {
     "@tanstack/react-form": "^0.34.0",

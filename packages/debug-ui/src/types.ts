@@ -1,4 +1,4 @@
-import type { IntentResolution } from "@intentform/shared";
+import type { IntentResolution } from "@construe/shared";
 
 export interface IntentFormDebugPanelProps {
   confidence?: number;

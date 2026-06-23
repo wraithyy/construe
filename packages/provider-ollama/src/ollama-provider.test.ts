@@ -1,4 +1,4 @@
-import type { AiProviderInput } from "@intentform/shared";
+import type { AiProviderInput } from "@construe/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ollamaProvider } from "./ollama-provider.js";
 

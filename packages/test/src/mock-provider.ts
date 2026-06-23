@@ -1,4 +1,4 @@
-import type { AiProvider, AiProviderOutput } from "@intentform/shared";
+import type { AiProvider, AiProviderOutput } from "@construe/engine";
 
 export interface MockProviderOptions {
   confidence?: number;

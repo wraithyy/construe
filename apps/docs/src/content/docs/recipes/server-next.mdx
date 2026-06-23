@@ -1,23 +1,23 @@
 ---
 title: Next.js Integration
-description: Keep your OpenAI key server-side using Next.js App Router and @intentform/server.
+description: Keep your OpenAI key server-side using Next.js App Router and @construe/server.
 ---
 
-Use the Next.js App Router route handler to run IntentForm's engine on the server.
+Use the Next.js App Router route handler to run Construe's engine on the server.
 
 ## Install
 
 ```bash
-pnpm add @intentform/server @intentform/client
+pnpm add @construe/server @construe/client
 ```
 
 ## Server route handler
 
 ```typescript
 // app/api/intent/route.ts
-import { createIntentFormNextHandler } from '@intentform/server'
-import { createIntentForm } from '@intentform/core'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentFormNextHandler } from '@construe/server'
+import { createIntentForm } from '@construe/engine'
+import { openaiProvider } from '@construe/provider-openai'
 import { myModels } from '@/models'
 
 const engine = createIntentForm({
@@ -32,7 +32,7 @@ export const { POST } = createIntentFormNextHandler(engine)
 
 ```typescript
 // lib/engine.ts
-import { createClientIntentForm } from '@intentform/client'
+import { createClientIntentForm } from '@construe/client'
 import { myModels } from '@/models'
 
 export const engine = createClientIntentForm({
@@ -44,7 +44,7 @@ export const engine = createClientIntentForm({
 ```typescript
 // app/page.tsx (Client Component)
 'use client'
-import { IntentForm } from '@intentform/react'
+import { IntentForm } from '@construe/form'
 import { engine } from '@/lib/engine'
 
 export default function Page() {

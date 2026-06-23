@@ -4,9 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**IntentForm** — production-grade open-source React library that transforms natural language user intent into dynamic, validated forms using pluggable AI providers.
+**Construe** — production-grade open-source family of libraries that transforms natural language intent into structured output using pluggable AI providers. Powered by `@construe/engine`, a reusable kernel for intent-to-JSON resolution.
 
-Core flow: `Intent (natural language) → AI → Structured JSON → Form model selection → Field prefill + conditional logic → Rendered form`
+**Construe Form** (`@construe/form`) — the primary product: transforms natural language user intent into dynamic, validated forms.
+
+**Construe Query** (`@construe/query`) — second product proving engine reusability: transforms natural language into safe, typed query specifications.
+
+Core flow: `Intent (natural language) → AI → Structured JSON → Model selection → Prefill + conditional logic → Rendered form`
 
 **Golden Rule:** AI generates only structured JSON. Never JSX, raw HTML, imperative actions, or side effects.
 
@@ -20,25 +24,31 @@ Core flow: `Intent (natural language) → AI → Structured JSON → Form model 
 - **Lint/Format:** ESLint + Prettier
 - **Releases:** Changesets
 
-## Repository Structure (planned)
+## Repository Structure
 
 ```
 apps/
   playground/       # local dev sandbox
   docs/             # documentation site
+  example-*         # example applications
 
-packages/
-  core/             # engine: registry, provider interface, parser, rule engine
-  react/            # <IntentForm />, hooks, renderer
-  adapter-tanstack-form/
-  adapter-react-hook-form/
-  provider-openai/
-  provider-anthropic/
-  provider-google/
-  provider-ollama/
+packages/ (@construe/* scope)
+  engine/           # Kernel: model registry, provider interface, parser, rule engine
+  form/             # Construe Form: <IntentForm />, hooks, React renderer
+  query/            # Construe Query: intent→query spec (reuses engine)
+  adapter-tanstack-form/  # TanStack Form integration
+  adapter-react-hook-form/  # React Hook Form integration
+  provider-openai/  # OpenAI adapter
+  provider-anthropic/  # Anthropic adapter
+  provider-google/  # Google AI adapter
+  provider-ollama/  # Ollama adapter
+  provider-vercel/  # Vercel AI SDK adapter (20+ LLM providers)
   debug-ui/         # <IntentFormDebugPanel />
-  shared/           # shared types, utilities
-  examples/
+  server/           # Web Fetch API route handler (Next.js, Hono)
+  server-http/      # Standalone HTTP sidecar (Spring, Java, .NET, Go)
+  client/           # Client-side engine (POST to server)
+  shared/           # Shared TypeScript types
+  test/             # Testing utilities
 ```
 
 ## Commands (once scaffolded)

@@ -3,19 +3,19 @@ title: Form Adapters
 description: Integrate with TanStack Form or React Hook Form.
 ---
 
-Adapters connect IntentForm's engine to an underlying form library. The engine handles intent parsing and value pre-fill; the adapter handles form state, validation, and submission.
+Adapters connect Construe's engine to an underlying form library. The engine handles intent parsing and value pre-fill; the adapter handles form state, validation, and submission.
 
 ## TanStack Form
 
 ```bash
-pnpm add @intentform/adapter-tanstack-form @tanstack/react-form
+pnpm add @construe/adapter-tanstack-form @tanstack/react-form
 ```
 
 ```typescript
-import { createIntentForm } from '@intentform/core'
-import { IntentForm } from '@intentform/react'
-import { tanstackAdapter } from '@intentform/adapter-tanstack-form'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentForm } from '@construe/engine'
+import { IntentForm } from '@construe/form'
+import { tanstackAdapter } from '@construe/adapter-tanstack-form'
+import { openaiProvider } from '@construe/provider-openai'
 
 const engine = createIntentForm({
   adapter: tanstackAdapter(),
@@ -36,14 +36,14 @@ export default function App() {
 ## React Hook Form
 
 ```bash
-pnpm add @intentform/adapter-react-hook-form react-hook-form
+pnpm add @construe/adapter-react-hook-form react-hook-form
 ```
 
 ```typescript
-import { createIntentForm } from '@intentform/core'
-import { IntentForm } from '@intentform/react'
-import { rhfAdapter } from '@intentform/adapter-react-hook-form'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentForm } from '@construe/engine'
+import { IntentForm } from '@construe/form'
+import { rhfAdapter } from '@construe/adapter-react-hook-form'
+import { openaiProvider } from '@construe/provider-openai'
 
 const engine = createIntentForm({
   adapter: rhfAdapter(),
@@ -76,7 +76,7 @@ export default function App() {
 Both adapters accept a `fieldComponents` prop to override how specific field types are rendered:
 
 ```typescript
-import type { FieldComponents } from '@intentform/react'
+import type { FieldComponents } from '@construe/form'
 
 const fieldComponents: FieldComponents = {
   select: ({ field, options }) => (

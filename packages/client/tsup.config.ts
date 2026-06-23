@@ -5,5 +5,5 @@ export default defineConfig({
   format: ["esm"],
   dts: true,
   clean: true,
-  external: ["@intentform/core", "@intentform/shared"],
+  external: ["@construe/engine", "@construe/shared"],
 });

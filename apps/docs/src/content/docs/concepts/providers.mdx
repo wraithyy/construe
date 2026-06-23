@@ -4,7 +4,7 @@ description: Configure OpenAI, Anthropic, Google, or Ollama — or write your ow
 ---
 
 ```typescript
-import { openaiProvider } from '@intentform/provider-openai'
+import { openaiProvider } from '@construe/provider-openai'
 
 const provider = openaiProvider({
   apiKey: process.env.OPENAI_API_KEY!,
@@ -17,11 +17,11 @@ const provider = openaiProvider({
 ### OpenAI
 
 ```bash
-pnpm add @intentform/provider-openai
+pnpm add @construe/provider-openai
 ```
 
 ```typescript
-import { openaiProvider } from '@intentform/provider-openai'
+import { openaiProvider } from '@construe/provider-openai'
 
 openaiProvider({
   apiKey: process.env.OPENAI_API_KEY!,
@@ -32,11 +32,11 @@ openaiProvider({
 ### Anthropic
 
 ```bash
-pnpm add @intentform/provider-anthropic
+pnpm add @construe/provider-anthropic
 ```
 
 ```typescript
-import { anthropicProvider } from '@intentform/provider-anthropic'
+import { anthropicProvider } from '@construe/provider-anthropic'
 
 anthropicProvider({
   apiKey: process.env.ANTHROPIC_API_KEY!,
@@ -47,11 +47,11 @@ anthropicProvider({
 ### Google
 
 ```bash
-pnpm add @intentform/provider-google
+pnpm add @construe/provider-google
 ```
 
 ```typescript
-import { googleProvider } from '@intentform/provider-google'
+import { googleProvider } from '@construe/provider-google'
 
 googleProvider({
   apiKey: process.env.GOOGLE_API_KEY!,
@@ -62,11 +62,11 @@ googleProvider({
 ### Ollama (local)
 
 ```bash
-pnpm add @intentform/provider-ollama
+pnpm add @construe/provider-ollama
 ```
 
 ```typescript
-import { ollamaProvider } from '@intentform/provider-ollama'
+import { ollamaProvider } from '@construe/provider-ollama'
 
 ollamaProvider({
   model: 'llama3.2',
@@ -83,7 +83,7 @@ Ollama runs locally — no API key required. Model quality varies; use a tier fa
 Implement the `AiProvider` interface to integrate any AI backend:
 
 ```typescript
-import type { AiProvider, GenerateInput } from '@intentform/core'
+import type { AiProvider, GenerateInput } from '@construe/engine'
 
 const myProvider: AiProvider = {
   async generateStructured(input: GenerateInput) {

@@ -8,16 +8,16 @@ Use `createIntentFormServerFn` to run the engine inside a TanStack Start server 
 ## Install
 
 ```bash
-pnpm add @intentform/server @tanstack/react-start
+pnpm add @construe/server @tanstack/react-start
 ```
 
 ## Server function
 
 ```typescript
 // app/server/intent.ts
-import { createIntentFormServerFn } from '@intentform/server'
-import { createIntentForm } from '@intentform/core'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentFormServerFn } from '@construe/server'
+import { createIntentForm } from '@construe/engine'
+import { openaiProvider } from '@construe/provider-openai'
 import { myModels } from '../models'
 
 const engine = createIntentForm({
@@ -32,8 +32,8 @@ export const resolveIntent = createIntentFormServerFn(engine)
 
 ```typescript
 // app/routes/index.tsx
-import { IntentForm } from '@intentform/react'
-import { createClientIntentForm } from '@intentform/client'
+import { IntentForm } from '@construe/form'
+import { createClientIntentForm } from '@construe/client'
 import { resolveIntent } from '../server/intent'
 import { myModels } from '../models'
 

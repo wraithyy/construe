@@ -1,21 +1,21 @@
 ---
 title: TanStack Form adapter
-description: Render IntentForm fields using TanStack Form field components.
+description: Render Construe Form fields using TanStack Form field components.
 ---
 
-Define a `fieldComponents` map where each field renders via TanStack Form's `form.Field`, then pass it to `<IntentForm />`. IntentForm drives the form; TanStack Form handles field-level reactivity and validation.
+Define a `fieldComponents` map where each field renders via TanStack Form's `form.Field`, then pass it to `<IntentForm />`. Construe drives the form; TanStack Form handles field-level reactivity and validation.
 
 ## Install
 
 ```bash
-pnpm add @intentform/core @intentform/react @tanstack/react-form zod
+pnpm add @construe/engine @construe/form @tanstack/react-form zod
 ```
 
 ## Field components map
 
 ```typescript
 // src/field-components.tsx
-import type { FieldComponentsMap } from '@intentform/react'
+import type { FieldComponentsMap } from '@construe/form'
 import type { ReactFormExtendedApi } from '@tanstack/react-form'
 
 export function makeTanstackComponents(
@@ -69,9 +69,9 @@ export function makeTanstackComponents(
 
 ```typescript
 // src/App.tsx
-import { createIntentForm } from '@intentform/core'
-import { IntentForm } from '@intentform/react'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentForm } from '@construe/engine'
+import { IntentForm } from '@construe/form'
+import { openaiProvider } from '@construe/provider-openai'
 import { useForm } from '@tanstack/react-form'
 import { makeTanstackComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'

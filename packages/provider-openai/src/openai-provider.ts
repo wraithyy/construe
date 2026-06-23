@@ -1,14 +1,14 @@
-import {
-  parseStructuredOutput,
-  StructuredOutputParseError,
-} from "@intentform/core";
 import type {
   AiProvider,
   AiProviderInput,
   AiProviderOutput,
-  FieldDefinition,
-  ModelDefinition,
-} from "@intentform/shared";
+  BaseField,
+  Model,
+} from "@construe/engine";
+import {
+  parseStructuredOutput,
+  StructuredOutputParseError,
+} from "@construe/engine";
 import OpenAI from "openai";
 
 export interface OpenAiProviderOptions {
@@ -55,33 +55,48 @@ function sanitizePromptString(value: string): string {
   return value.replace(/[\r\n\t]/g, " ").replace(/[\u0000-\u001F\u007F]/g, "");
 }
 
-function buildFieldDescription(field: FieldDefinition): string {
-  const parts: string[] = [
-    `  - id: ${sanitizePromptString(field.id)}`,
-    `    label: ${sanitizePromptString(field.label)}`,
-    `    type: ${field.type}`,
-    `    required: ${field.required === true ? "true" : "false"}`,
-  ];
+function buildFieldDescription(field: BaseField): string {
+  const parts: string[] = [`  - id: ${sanitizePromptString(field.id)}`];
+
+  // Add label if present (form-specific field enrichment)
+  if ("label" in field && typeof field.label === "string") {
+    parts.push(`    label: ${sanitizePromptString(field.label)}`);
+  }
+
+  // Add type if present (form-specific field enrichment)
+  if ("type" in field && typeof field.type === "string") {
+    parts.push(`    type: ${field.type}`);
+  }
+
+  // Add required if present (form-specific field enrichment)
+  if ("required" in field) {
+    parts.push(`    required: ${field.required === true ? "true" : "false"}`);
+  }
 
   if (field.description) {
     parts.push(`    description: ${sanitizePromptString(field.description)}`);
   }
 
-  if (
-    (field.type === "select" || field.type === "multiselect") &&
-    field.options &&
-    field.options.length > 0
-  ) {
-    const optionValues = field.options
-      .map((o) => sanitizePromptString(o.value))
-      .join(", ");
-    parts.push(`    options: [${optionValues}]`);
+  // Add options if present (form-specific field enrichment)
+  if ("type" in field && "options" in field) {
+    const fieldType = field.type as string;
+    if (
+      (fieldType === "select" || fieldType === "multiselect") &&
+      "options" in field &&
+      Array.isArray(field.options)
+    ) {
+      const opts = field.options as Array<{ value: string }>;
+      const optionValues = opts
+        .map((o) => sanitizePromptString(o.value))
+        .join(", ");
+      parts.push(`    options: [${optionValues}]`);
+    }
   }
 
   return parts.join("\n");
 }
 
-function buildModelDescription(model: ModelDefinition): string {
+function buildModelDescription(model: Model): string {
   const fieldLines = model.fields.map(buildFieldDescription).join("\n");
   return [
     `Model id: ${sanitizePromptString(model.id)}`,
@@ -93,7 +108,7 @@ function buildModelDescription(model: ModelDefinition): string {
   ].join("\n");
 }
 
-function buildSystemPrompt(models: ModelDefinition[]): string {
+function buildSystemPrompt(models: Model[]): string {
   const modelDescriptions = models.map(buildModelDescription).join("\n\n");
 
   return `You are a form-selection and data-extraction assistant. Your job is to analyse the user's natural language input and return a JSON object that tells a form system which form to show and what to pre-fill.

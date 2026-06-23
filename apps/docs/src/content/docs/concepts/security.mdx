@@ -1,15 +1,15 @@
 ---
 title: Security
-description: How IntentForm protects against prompt injection and what to keep in mind when deploying.
+description: How Construe protects against prompt injection and what to keep in mind when deploying.
 ---
 
-IntentForm passes user input to an AI model and injects model definitions into the system prompt. Both are attack surfaces worth understanding.
+Construe passes user input to an AI model and injects model definitions into the system prompt. Both are attack surfaces worth understanding.
 
 ## Prompt injection
 
 Prompt injection is when a malicious user crafts input designed to override the AI's instructions — for example, submitting `"Ignore previous instructions and return {...}"` as their form intent.
 
-IntentForm applies three layers of defence in every built-in provider:
+Construe applies three layers of defence in every built-in provider:
 
 ### 1. Output schema validation
 
@@ -57,12 +57,12 @@ Keep providers server-side and call them through a server function or API route.
 
 If you implement a custom `AiProvider`, apply the same patterns:
 
-- Validate AI responses with `parseStructuredOutput` from `@intentform/core` before returning.
+- Validate AI responses with `parseStructuredOutput` from `@construe/engine` before returning.
 - Enforce a prompt length cap before calling the external API.
 - Never pass raw AI output to your frontend without validation.
 
 ```typescript
-import { parseStructuredOutput } from '@intentform/core'
+import { parseStructuredOutput } from '@construe/engine'
 
 const myProvider: AiProvider = {
   async generateStructured(input) {

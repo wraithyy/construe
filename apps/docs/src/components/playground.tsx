@@ -1,12 +1,15 @@
-import { createIntentForm } from "@intentform/core";
-import { openaiProvider } from "@intentform/provider-openai";
-import type { FieldComponents, FieldRendererProps } from "@intentform/react";
-import { IntentForm } from "@intentform/react";
-import type { ModelDefinition } from "@intentform/shared";
+import { createIntentForm } from "@construe/engine";
+import type {
+  FieldComponents,
+  FieldRendererProps,
+  FormModel,
+} from "@construe/form";
+import { IntentForm } from "@construe/form";
+import { openaiProvider } from "@construe/provider-openai";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 
-const MODELS: ModelDefinition[] = [
+const MODELS: FormModel[] = [
   {
     id: "accident-report",
     label: "Accident Report",

@@ -5,5 +5,5 @@ export default defineConfig({
   format: ["esm"],
   dts: true,
   clean: true,
-  external: ["openai", "@intentform/core", "@intentform/shared"],
+  external: ["openai", "@construe/engine", "@construe/shared"],
 });

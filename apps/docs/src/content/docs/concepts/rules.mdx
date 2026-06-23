@@ -4,7 +4,7 @@ description: Show, hide, require, or disable fields based on other field values.
 ---
 
 ```typescript
-import { when } from '@intentform/core'
+import { when } from '@construe/engine'
 
 const accidentReportModel = {
   // ...
@@ -41,10 +41,10 @@ rules: [
 
 ## Rule evaluation
 
-Rules are evaluated by `evaluateRules(rules, values)` from `@intentform/core`. The function returns a map of field names to their current state:
+Rules are evaluated by `evaluateRules(rules, values)` from `@construe/engine`. The function returns a map of field names to their current state:
 
 ```typescript
-import { evaluateRules } from '@intentform/core'
+import { evaluateRules } from '@construe/engine'
 
 const state = evaluateRules(model.rules, currentValues)
 // state.hospitalName → { visible: true, required: true, disabled: false }

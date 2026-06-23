@@ -4,9 +4,9 @@ description: Automatically escalate to smarter models when AI confidence is low.
 ---
 
 ```typescript
-import { createIntentForm } from '@intentform/core'
-import { openaiProvider } from '@intentform/provider-openai'
-import { anthropicProvider } from '@intentform/provider-anthropic'
+import { createIntentForm } from '@construe/engine'
+import { openaiProvider } from '@construe/provider-openai'
+import { anthropicProvider } from '@construe/provider-anthropic'
 
 const engine = createIntentForm({
   tiers: [
@@ -71,5 +71,5 @@ tiers: [
 ```
 
 :::tip
-Use `routeThroughTiers` from `@intentform/core` directly if you need custom escalation logic outside the standard engine flow.
+Use `routeThroughTiers` from `@construe/engine` directly if you need custom escalation logic outside the standard engine flow.
 :::

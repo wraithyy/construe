@@ -8,7 +8,7 @@ Use a Spring Boot controller as the AI proxy. The browser calls your `/api/inten
 ## Install (client)
 
 ```bash
-pnpm add @intentform/core @intentform/react @intentform/shared zod
+pnpm add @construe/engine @construe/form @construe/shared zod
 ```
 
 ## Spring controller
@@ -43,8 +43,8 @@ If you use [Spring AI](https://spring.io/projects/spring-ai) you can inject `Cha
 
 ```typescript
 // src/providers/spring-provider.ts
-import { serializeResolution, deserializeResolution } from '@intentform/shared'
-import type { AiProvider } from '@intentform/shared'
+import { serializeResolution, deserializeResolution } from '@construe/shared'
+import type { AiProvider } from '@construe/shared'
 
 export function springProvider(baseUrl: string): AiProvider {
   return {
@@ -65,8 +65,8 @@ export function springProvider(baseUrl: string): AiProvider {
 
 ```typescript
 // src/App.tsx
-import { createIntentForm } from '@intentform/core'
-import { IntentForm } from '@intentform/react'
+import { createIntentForm } from '@construe/engine'
+import { IntentForm } from '@construe/form'
 import { springProvider } from './providers/spring-provider'
 import { accidentReportModel } from './models/accident-report'
 

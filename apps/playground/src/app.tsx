@@ -1,6 +1,6 @@
-import { createIntentForm } from "@intentform/core";
-import { openaiProvider } from "@intentform/provider-openai";
-import { IntentForm } from "@intentform/react";
+import { createIntentForm } from "@construe/engine";
+import { IntentForm } from "@construe/form";
+import { openaiProvider } from "@construe/provider-openai";
 import { useMemo, useState } from "react";
 import { accidentReportModel, contactFormModel } from "./models.js";
 

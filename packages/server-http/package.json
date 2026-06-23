@@ -1,5 +1,5 @@
 {
-  "name": "@intentform/server-http",
+  "name": "@construe/server-http",
   "version": "1.0.0",
   "type": "module",
   "bin": {
@@ -23,33 +23,33 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@intentform/core": "workspace:*",
-    "@intentform/server": "workspace:*",
-    "@intentform/shared": "workspace:*",
+    "@construe/engine": "workspace:*",
+    "@construe/server": "workspace:*",
+    "@construe/shared": "workspace:*",
     "zod": "^3.23.0"
   },
   "peerDependencies": {
-    "@intentform/provider-openai": "workspace:*",
-    "@intentform/provider-anthropic": "workspace:*",
-    "@intentform/provider-google": "workspace:*",
-    "@intentform/provider-ollama": "workspace:*"
+    "@construe/provider-openai": "workspace:*",
+    "@construe/provider-anthropic": "workspace:*",
+    "@construe/provider-google": "workspace:*",
+    "@construe/provider-ollama": "workspace:*"
   },
   "peerDependenciesMeta": {
-    "@intentform/provider-openai": {
+    "@construe/provider-openai": {
       "optional": true
     },
-    "@intentform/provider-anthropic": {
+    "@construe/provider-anthropic": {
       "optional": true
     },
-    "@intentform/provider-google": {
+    "@construe/provider-google": {
       "optional": true
     },
-    "@intentform/provider-ollama": {
+    "@construe/provider-ollama": {
       "optional": true
     }
   },
   "devDependencies": {
-    "@intentform/provider-openai": "workspace:*",
+    "@construe/provider-openai": "workspace:*",
     "@types/node": "^20.0.0",
     "typescript": "^5.4.5",
     "vitest": "^2.0.0",

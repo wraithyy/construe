@@ -1,6 +1,7 @@
-import { useRHFIntentForm } from "@intentform/adapter-react-hook-form";
-import { createIntentForm } from "@intentform/core";
-import { openaiProvider } from "@intentform/provider-openai";
+import { useRHFIntentForm } from "@construe/adapter-react-hook-form";
+import { createIntentForm } from "@construe/engine";
+import type { FieldType } from "@construe/form";
+import { openaiProvider } from "@construe/provider-openai";
 import {
   Alert,
   Box,
@@ -121,11 +122,17 @@ export function App() {
             {resolvedModel.fields
               .filter((f) => !resolution.hiddenFields.has(f.id))
               .map((field) => {
-                const CustomComponent = muiComponents[field.type];
+                // biome-ignore lint/suspicious/noExplicitAny: field is FormModel's FieldDefinition with type property
+                const fieldDef = field as any;
+                const CustomComponent =
+                  muiComponents[fieldDef.type as FieldType];
+                if (!CustomComponent) {
+                  return null;
+                }
                 return (
                   <div key={field.id}>
                     <CustomComponent
-                      field={field}
+                      field={fieldDef}
                       onChange={(val: unknown) => form.setValue(field.id, val)}
                       required={resolution.requiredFields.has(field.id)}
                       value={form.watch(field.id) ?? ""}

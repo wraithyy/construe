@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="apps/docs/src/assets/logo.png" alt="IntentForm" width="96" />
+  <img src="apps/docs/src/assets/logo.png" alt="Construe" width="96" />
 </p>
 
-# IntentForm
+# Construe
 
 > Transform natural language intent into dynamic, validated forms.
 > React-first · Provider-agnostic · TypeScript-native · Standard Schema
@@ -23,9 +23,9 @@ const engine = createIntentForm({
 <IntentForm engine={engine} prompt={userInput} onSubmit={save} />
 ```
 
-## Why IntentForm?
+## Why Construe?
 
-Traditional forms require users to understand your data model. IntentForm flips this: users describe what they need in plain language, and the form configures itself.
+Traditional forms require users to understand your data model. Construe flips this: users describe what they need in plain language, and the form configures itself.
 
 - **AI generates structured JSON only** — no JSX, no HTML, no imperative actions. Your form logic stays in your code.
 - **Validator-agnostic** — attach any [Standard Schema](https://standardschema.dev/) (zod, valibot, arktype) to each model.
@@ -38,35 +38,37 @@ Traditional forms require users to understand your data model. IntentForm flips 
 
 | Package | Description |
 |---------|-------------|
-| `@intentform/core` | Engine: model registry, intent resolver, rule engine |
-| `@intentform/react` | `<IntentForm />`, `useIntentForm` hook |
-| `@intentform/adapter-tanstack-form` | TanStack Form adapter |
-| `@intentform/adapter-react-hook-form` | React Hook Form adapter |
-| `@intentform/provider-openai` | OpenAI (GPT-4o, GPT-4o-mini) |
-| `@intentform/provider-anthropic` | Anthropic (Claude 3.5 Sonnet, Haiku) |
-| `@intentform/provider-google` | Google AI (Gemini 1.5 Flash, Pro) |
-| `@intentform/provider-ollama` | Ollama — run models locally |
-| `@intentform/debug-ui` | `<IntentFormDebugPanel />` |
-| `@intentform/server` | Web Fetch API route handler — proxy providers server-side |
-| `@intentform/client` | Client-side engine that POSTs to a server endpoint — keeps API keys server-side |
-| `@intentform/server-http` | Standalone HTTP sidecar — for Spring/Java/.NET/Go backends |
-| `@intentform/test` | `mockProvider` / `mockErrorProvider` for testing |
-| `@intentform/shared` | Shared TypeScript types |
+| `@construe/engine` | Core kernel: model registry, intent resolver, rule engine |
+| `@construe/form` | `<IntentForm />`, `useIntentForm` hook, React renderer |
+| `@construe/adapter-tanstack-form` | TanStack Form adapter |
+| `@construe/adapter-react-hook-form` | React Hook Form adapter |
+| `@construe/provider-openai` | OpenAI (GPT-4o, GPT-4o-mini) |
+| `@construe/provider-anthropic` | Anthropic (Claude 3.5 Sonnet, Haiku) |
+| `@construe/provider-google` | Google AI (Gemini 1.5 Flash, Pro) |
+| `@construe/provider-ollama` | Ollama — run models locally |
+| `@construe/debug-ui` | `<IntentFormDebugPanel />` |
+| `@construe/server` | Web Fetch API route handler — proxy providers server-side |
+| `@construe/client` | Client-side engine that POSTs to a server endpoint — keeps API keys server-side |
+| `@construe/server-http` | Standalone HTTP sidecar — for Spring/Java/.NET/Go backends |
+| `@construe/test` | `mockProvider` / `mockErrorProvider` for testing |
+| `@construe/shared` | Shared TypeScript types |
+| `@construe/query` | Second product: Natural language → safe query spec (proof engine is reusable) |
+| `@construe/provider-vercel` | Vercel AI SDK adapter (supports 20+ LLM providers) |
 
 ## Quick start
 
 ```bash
-npm install @intentform/core @intentform/react
-npm install @intentform/provider-openai
-npm install @intentform/adapter-tanstack-form @tanstack/react-form
+npm install @construe/engine @construe/form
+npm install @construe/provider-openai
+npm install @construe/adapter-tanstack-form @tanstack/react-form
 ```
 
 ### 1 — Define a model
 
 ```tsx
 import { z } from "zod"
-import { when } from "@intentform/core"
-import type { ModelDefinition } from "@intentform/shared"
+import { when } from "@construe/engine"
+import type { ModelDefinition } from "@construe/shared"
 
 const accidentReport: ModelDefinition = {
   id: "accidentReport",
@@ -109,8 +111,8 @@ const accidentReport: ModelDefinition = {
 ### 2 — Create the engine
 
 ```tsx
-import { createIntentForm } from "@intentform/core"
-import { openaiProvider }   from "@intentform/provider-openai"
+import { createIntentForm } from "@construe/engine"
+import { openaiProvider }   from "@construe/provider-openai"
 
 const engine = createIntentForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
@@ -123,7 +125,7 @@ const engine = createIntentForm({
 ### 3 — Render
 
 ```tsx
-import { TanStackIntentForm } from "@intentform/adapter-tanstack-form"
+import { TanStackIntentForm } from "@construe/adapter-tanstack-form"
 
 function Page() {
   return (
@@ -163,7 +165,7 @@ const engine = createIntentForm({
   tiers: [
     { id: "fast",    provider: openaiProvider({ model: "gpt-4o-mini" }), threshold: 0.72 },
     { id: "smart",   provider: openaiProvider({ model: "gpt-4o" }),      threshold: 0.88 },
-    { id: "premium", provider: anthropicProvider({ model: "claude-3-5-sonnet-20241022" }) },
+    { id: "premium", provider: anthropicProvider({ model: "claude-3-5-sonnet-20250514" }) },
   ],
 })
 ```
@@ -183,7 +185,7 @@ Available effects: `hide` · `show` · `require` · `unrequire`
 ## Debug panel
 
 ```tsx
-import { IntentFormDebugPanel } from "@intentform/debug-ui"
+import { IntentFormDebugPanel } from "@construe/debug-ui"
 
 {import.meta.env.DEV && (
   <IntentFormDebugPanel status={status} resolution={resolution} />
@@ -212,7 +214,7 @@ Keep your API keys out of the browser by routing intent resolution through a ser
 
 ```ts
 // Next.js App Router — app/api/intent/route.ts
-import { createIntentFormRoute } from "@intentform/server"
+import { createIntentFormRoute } from "@construe/server"
 import { engine } from "@/lib/engine"
 
 const handler = createIntentFormRoute(engine)
@@ -221,7 +223,7 @@ export { handler as POST }
 
 ```ts
 // Hono / Cloudflare Workers
-import { createIntentFormRoute } from "@intentform/server"
+import { createIntentFormRoute } from "@construe/server"
 
 app.post("/api/intent", (c) => {
   const handler = createIntentFormRoute(engine)
@@ -233,20 +235,20 @@ The handler accepts `POST` with body `{ "prompt": "..." }` and returns JSON `Int
 
 ## Non-Node backends (Spring, Java, .NET, Go)
 
-If your backend is not Node.js, run `@intentform/server-http` as a sidecar. Your backend proxies intent requests to the Node service; the API key never reaches the browser.
+If your backend is not Node.js, run `@construe/server-http` as a sidecar. Your backend proxies intent requests to the Node service; the API key never reaches the browser.
 
 ```bash
-# Start the IntentForm sidecar
+# Start the Construe sidecar
 OPENAI_API_KEY=sk-... \
-INTENTFORM_MODELS_PATH=/app/models.js \
-INTENTFORM_AUTH_TOKEN=your-shared-secret \
-npx @intentform/server-http
+CONSTRUE_MODELS_PATH=/app/models.js \
+CONSTRUE_AUTH_TOKEN=your-shared-secret \
+npx @construe/server-http
 ```
 
-On the client, use `@intentform/client` pointing at the sidecar:
+On the client, use `@construe/client` pointing at the sidecar:
 
 ```ts
-import { createClientIntentForm } from "@intentform/client"
+import { createClientIntentForm } from "@construe/client"
 import { models } from "./models.js"
 
 const engine = createClientIntentForm({
@@ -261,16 +263,16 @@ Spring controller proxies to the sidecar:
 @PostMapping("/api/intent")
 public IntentResolution resolve(@RequestBody IntentRequest req) {
     HttpHeaders h = new HttpHeaders();
-    h.setBearerAuth(System.getenv("INTENTFORM_AUTH_TOKEN"));
+    h.setBearerAuth(System.getenv("CONSTRUE_AUTH_TOKEN"));
     return restTemplate.postForObject(
-        "http://intentform:3001/api/intent",
+        "http://construe:3001/api/intent",
         new HttpEntity<>(req, h),
         IntentResolution.class
     );
 }
 ```
 
-See [`@intentform/server-http`](./packages/server-http/README.md) for Docker Compose setup, all ENV vars, and K8s health probes.
+See [`@construe/server-http`](./packages/server-http/README.md) for Docker Compose setup, all ENV vars, and K8s health probes.
 
 ## Architecture
 
@@ -305,17 +307,17 @@ pnpm changeset    # create a changeset for release
 ### v0.2.0 — Conversational forms
 - **Streaming responses** — fields fill progressively as AI tokens arrive (`generateStructuredStream` on providers)
 - **Multi-turn refinement** — `engine.refineIntent(prompt, previousResolution)` merges follow-up intent into existing values; turns one-shot generation into a conversation
-- **`@intentform/zod`** — `zodToFields(schema)` auto-derives `fields[]` from a Zod schema, eliminating manual `FieldDefinition[]` declarations
+- **`@construe/zod`** — `zodToFields(schema)` auto-derives `fields[]` from a Zod schema, eliminating manual `FieldDefinition[]` declarations
 
 ### v0.3.0 — Ecosystem
-- **Middleware / plugin system** — pre-AI hooks (PII redaction, prompt rewriting) and post-AI hooks (normalization, audit log); enables `@intentform/redact-pii` and compliance use-cases
+- **Middleware / plugin system** — pre-AI hooks (PII redaction, prompt rewriting) and post-AI hooks (normalization, audit log); enables `@construe/redact-pii` and compliance use-cases
 - **Custom field type registry** — `registerFieldType("signature", { render, validate })` beyond the built-in `text | select | number | boolean | date | email | textarea`
-- **`@intentform/valibot`** — Valibot mirror of `@intentform/zod`
+- **`@construe/valibot`** — Valibot mirror of `@construe/zod`
 
 ### Later
 - Persistent cache layer (localStorage / Redis adapter)
 - Voice input (`useVoicePrompt()` — Web Speech API)
-- React Native adapter (`@intentform/react-native`)
+- React Native adapter (`@construe/react-native`)
 - CLI codegen (`intentform codegen` → typed `IntentResolution<TModel>`)
 - DevTools browser extension
 

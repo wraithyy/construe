@@ -1,6 +1,6 @@
 ---
 title: Native HTML inputs
-description: Render IntentForm fields with plain HTML input, select, and textarea elements — no UI library required.
+description: Render Construe Form fields with plain HTML input, select, and textarea elements — no UI library required.
 ---
 
 Pass a `fieldComponents` map to `<IntentForm />` to render every field with native HTML elements. Good for projects that avoid UI library dependencies or need maximum control over markup.
@@ -8,14 +8,14 @@ Pass a `fieldComponents` map to `<IntentForm />` to render every field with nati
 ## Install
 
 ```bash
-pnpm add @intentform/core @intentform/react zod
+pnpm add @construe/engine @construe/form zod
 ```
 
 ## Field components map
 
 ```typescript
 // src/field-components.tsx
-import type { FieldComponentsMap } from '@intentform/react'
+import type { FieldComponentsMap } from '@construe/form'
 
 export const nativeComponents: FieldComponentsMap = {
   text: ({ field, value, onChange }) => (
@@ -77,9 +77,9 @@ export const nativeComponents: FieldComponentsMap = {
 
 ```typescript
 // src/App.tsx
-import { createIntentForm } from '@intentform/core'
-import { IntentForm } from '@intentform/react'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentForm } from '@construe/engine'
+import { IntentForm } from '@construe/form'
+import { openaiProvider } from '@construe/provider-openai'
 import { nativeComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'
 

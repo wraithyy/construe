@@ -15,8 +15,8 @@ description: Travel booking form with class-based conditional fields and AI pre-
 ```typescript
 // models/travel-booking.ts
 import { z } from 'zod'
-import { when } from '@intentform/core'
-import type { ModelDefinition } from '@intentform/shared'
+import { when } from '@construe/engine'
+import type { ModelDefinition } from '@construe/shared'
 
 export const travelBookingModel: ModelDefinition = {
   id: 'travelBooking',
@@ -88,9 +88,9 @@ export const travelBookingModel: ModelDefinition = {
 
 ```typescript
 // App.tsx
-import { createIntentForm } from '@intentform/core'
-import { IntentForm } from '@intentform/react'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentForm } from '@construe/engine'
+import { IntentForm } from '@construe/form'
+import { openaiProvider } from '@construe/provider-openai'
 import { travelBookingModel } from './models/travel-booking'
 
 const engine = createIntentForm({

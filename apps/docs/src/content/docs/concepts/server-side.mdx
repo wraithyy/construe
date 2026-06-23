@@ -24,13 +24,13 @@ const engine = createIntentForm({
 })
 ```
 
-## Pattern A — Node.js backend (`@intentform/server`)
+## Pattern A — Node.js backend (`@construe/server`)
 
-The engine runs on your server. The browser uses `@intentform/client` to POST a prompt string to your endpoint. API key never leaves the server.
+The engine runs on your server. The browser uses `@construe/client` to POST a prompt string to your endpoint. API key never leaves the server.
 
 ```mermaid
 flowchart LR
-  B[Browser] -->|POST /api/intent| S["@intentform/server\nNode.js handler"]
+  B[Browser] -->|POST /api/intent| S["@construe/server\nNode.js handler"]
   S --> E["engine.parse()"]
   E --> AI[(AI provider)]
   AI --> R["IntentResolution\nJSON response"]
@@ -54,7 +54,7 @@ Supported server frameworks:
 **Generic handler** (Cloudflare Workers, Bun.serve, Deno.serve, etc.):
 
 ```typescript
-import { createIntentFormRoute } from '@intentform/server'
+import { createIntentFormRoute } from '@construe/server'
 
 const handler = createIntentFormRoute(engine)
 
@@ -64,7 +64,7 @@ export default { fetch: handler }
 **Browser client:**
 
 ```typescript
-import { createClientIntentForm } from '@intentform/client'
+import { createClientIntentForm } from '@construe/client'
 
 const engine = createClientIntentForm({
   endpoint: '/api/intent',
@@ -72,13 +72,13 @@ const engine = createClientIntentForm({
 })
 ```
 
-## Pattern B — Non-Node backend (`@intentform/server-http`)
+## Pattern B — Non-Node backend (`@construe/server-http`)
 
-If your backend is Spring Boot, .NET, Django, or any other non-Node runtime, run `@intentform/server-http` as a sidecar container. Your backend doesn't need to know about AI at all.
+If your backend is Spring Boot, .NET, Django, or any other non-Node runtime, run `@construe/server-http` as a sidecar container. Your backend doesn't need to know about AI at all.
 
 ```mermaid
 flowchart LR
-  B[Browser] -->|POST /api/intent| SC["@intentform/server-http\nDocker sidecar"]
+  B[Browser] -->|POST /api/intent| SC["@construe/server-http\nDocker sidecar"]
   SC --> AI[(AI provider)]
   AI --> R["JSON response"]
   R --> B
@@ -95,9 +95,9 @@ See the [HTTP Sidecar recipe](../recipes/server-http-sidecar/) for Docker Compos
 | Situation | Pattern |
 |-----------|---------|
 | Local dev / playground | 0 (client-side) |
-| Node.js backend (Hono, Next, TanStack Start) | A (`@intentform/server`) |
+| Node.js backend (Hono, Next, TanStack Start) | A (`@construe/server`) |
 | Serverless / edge (Cloudflare, Vercel Edge) | A (generic Web Fetch handler) |
-| Non-Node backend (Spring, .NET, Python) | B (`@intentform/server-http` sidecar) |
+| Non-Node backend (Spring, .NET, Python) | B (`@construe/server-http` sidecar) |
 
 ## Auth and CORS
 

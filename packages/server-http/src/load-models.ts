@@ -1,13 +1,11 @@
-import type { ModelDefinition } from "@intentform/shared";
+import type { Model } from "@construe/engine";
 
 interface ModuleWithDefault {
   default: unknown;
   models?: unknown;
 }
 
-export async function loadModels(
-  absolutePath: string
-): Promise<ModelDefinition[]> {
+export async function loadModels(absolutePath: string): Promise<Model[]> {
   let mod: ModuleWithDefault;
   try {
     mod = (await import(absolutePath)) as ModuleWithDefault;
@@ -31,5 +29,5 @@ export async function loadModels(
     );
   }
 
-  return raw as ModelDefinition[];
+  return raw as Model[];
 }

@@ -1,14 +1,14 @@
 ---
 title: MUI (Material UI)
-description: Render IntentForm fields using MUI TextField, Select, and MenuItem components.
+description: Render Construe Form fields using MUI TextField, Select, and MenuItem components.
 ---
 
-Map IntentForm's field types to [MUI](https://mui.com) components via the `fieldComponents` prop.
+Map Construe's field types to [MUI](https://mui.com) components via the `fieldComponents` prop.
 
 ## Install
 
 ```bash
-pnpm add @intentform/core @intentform/react zod @mui/material @emotion/react @emotion/styled
+pnpm add @construe/engine @construe/form zod @mui/material @emotion/react @emotion/styled
 ```
 
 ## Field components map
@@ -20,7 +20,7 @@ import FormControl from '@mui/material/FormControl'
 import InputLabel from '@mui/material/InputLabel'
 import Select from '@mui/material/Select'
 import MenuItem from '@mui/material/MenuItem'
-import type { FieldComponentsMap } from '@intentform/react'
+import type { FieldComponentsMap } from '@construe/form'
 
 export const muiComponents: FieldComponentsMap = {
   text: ({ field, value, onChange }) => (
@@ -83,9 +83,9 @@ export const muiComponents: FieldComponentsMap = {
 
 ```typescript
 // src/App.tsx
-import { createIntentForm } from '@intentform/core'
-import { IntentForm } from '@intentform/react'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentForm } from '@construe/engine'
+import { IntentForm } from '@construe/form'
+import { openaiProvider } from '@construe/provider-openai'
 import { muiComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'
 

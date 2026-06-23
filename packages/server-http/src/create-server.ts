@@ -1,7 +1,7 @@
 import type { Server } from "node:http";
 import { createServer as createNodeServer } from "node:http";
-import type { IntentFormEngine } from "@intentform/core";
-import { createIntentFormRoute } from "@intentform/server";
+import type { IntentFormEngine } from "@construe/engine";
+import { createIntentFormRoute } from "@construe/server";
 import type { AuthConfig } from "./auth.js";
 import { checkAuth } from "./auth.js";
 import type { CorsConfig } from "./cors.js";

@@ -1,5 +1,5 @@
-import type { IntentFormEngine } from "@intentform/core";
-import { serializeResolution } from "@intentform/shared";
+import type { IntentFormEngine } from "@construe/engine";
+import { serializeResolution } from "@construe/shared";
 
 export type IntentFormRouteHandler = (req: Request) => Promise<Response>;
 

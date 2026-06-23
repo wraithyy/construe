@@ -1,5 +1,5 @@
 {
-  "name": "@intentform/example-mui",
+  "name": "@construe/example-mui",
   "private": true,
   "version": "0.0.2",
   "type": "module",
@@ -9,11 +9,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@intentform/adapter-react-hook-form": "workspace:*",
-    "@intentform/react": "workspace:*",
-    "@intentform/core": "workspace:*",
-    "@intentform/provider-openai": "workspace:*",
-    "@intentform/shared": "workspace:*",
+    "@construe/adapter-react-hook-form": "workspace:*",
+    "@construe/form": "workspace:*",
+    "@construe/engine": "workspace:*",
+    "@construe/provider-openai": "workspace:*",
+    "@construe/shared": "workspace:*",
     "@mui/material": "^5.16.7",
     "@emotion/react": "^11.13.3",
     "@emotion/styled": "^11.13.0",

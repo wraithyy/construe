@@ -1,6 +1,6 @@
-import type { TanStackFormInstance } from "@intentform/adapter-tanstack-form";
-import { createClientIntentForm } from "@intentform/client";
-import type { IntentResolution } from "@intentform/shared";
+import type { TanStackFormInstance } from "@construe/adapter-tanstack-form";
+import { createClientIntentForm } from "@construe/client";
+import type { IntentResolution } from "@construe/shared";
 import { useForm } from "@tanstack/react-form";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";

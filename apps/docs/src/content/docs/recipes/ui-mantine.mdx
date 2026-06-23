@@ -1,14 +1,14 @@
 ---
 title: Mantine
-description: Render IntentForm fields using Mantine TextInput, NumberInput, Select, and Textarea components.
+description: Render Construe Form fields using Mantine TextInput, NumberInput, Select, and Textarea components.
 ---
 
-Map IntentForm's field types to [Mantine](https://mantine.dev) components via the `fieldComponents` prop.
+Map Construe's field types to [Mantine](https://mantine.dev) components via the `fieldComponents` prop.
 
 ## Install
 
 ```bash
-pnpm add @intentform/core @intentform/react zod @mantine/core @mantine/hooks
+pnpm add @construe/engine @construe/form zod @mantine/core @mantine/hooks
 ```
 
 Make sure `MantineProvider` wraps your app root as usual.
@@ -18,7 +18,7 @@ Make sure `MantineProvider` wraps your app root as usual.
 ```typescript
 // src/field-components.tsx
 import { TextInput, NumberInput, Select, Textarea } from '@mantine/core'
-import type { FieldComponentsMap } from '@intentform/react'
+import type { FieldComponentsMap } from '@construe/form'
 
 export const mantineComponents: FieldComponentsMap = {
   text: ({ field, value, onChange }) => (
@@ -66,9 +66,9 @@ export const mantineComponents: FieldComponentsMap = {
 
 ```typescript
 // src/App.tsx
-import { createIntentForm } from '@intentform/core'
-import { IntentForm } from '@intentform/react'
-import { openaiProvider } from '@intentform/provider-openai'
+import { createIntentForm } from '@construe/engine'
+import { IntentForm } from '@construe/form'
+import { openaiProvider } from '@construe/provider-openai'
 import { mantineComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'
 

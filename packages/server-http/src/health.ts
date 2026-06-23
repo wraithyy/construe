@@ -1,4 +1,4 @@
-import type { IntentFormEngine } from "@intentform/core";
+import type { IntentFormEngine } from "@construe/engine";
 
 export function createHealthResponse(engine: IntentFormEngine): Response {
   const body = JSON.stringify({

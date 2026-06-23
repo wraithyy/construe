@@ -1,6 +1,10 @@
-import type { IntentFormConfig, IntentFormEngine } from "@intentform/core";
-import type { IntentResolution, ModelDefinition } from "@intentform/shared";
-import { deserializeResolution } from "@intentform/shared";
+import type {
+  IntentFormConfig,
+  IntentFormEngine,
+  Model,
+} from "@construe/engine";
+import type { IntentResolution } from "@construe/shared";
+import { deserializeResolution } from "@construe/shared";
 
 /** Options for creating a client-side IntentForm engine that fetches from a server endpoint. */
 export interface ClientIntentFormOptions {
@@ -13,7 +17,7 @@ export interface ClientIntentFormOptions {
   /** Optional headers forwarded with every request (e.g. CSRF token, auth). */
   headers?: Record<string, string>;
   /** Model definitions used for UI rendering. Returned by getModels(). */
-  models: ModelDefinition[];
+  models: Model[];
 }
 
 /**

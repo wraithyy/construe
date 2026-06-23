@@ -1,9 +1,5 @@
-import type { FieldComponentsMap, IntentFormEngine } from "@intentform/core";
-import type {
-  FieldDefinition,
-  FieldOption,
-  ModelDefinition,
-} from "@intentform/shared";
+import type { FieldComponentsMap, IntentFormEngine } from "@construe/engine";
+import type { FieldDefinition, FieldOption, FormModel } from "@construe/form";
 import type { ComponentType, ReactElement } from "react";
 import { useEffect } from "react";
 import { Controller } from "react-hook-form";
@@ -195,9 +191,9 @@ export function RHFIntentForm({
     return <div data-testid="rhf-intent-form-idle" />;
   }
 
-  const model: ModelDefinition | undefined = engine
-    .getModels()
-    .find((m: ModelDefinition) => m.id === resolution.modelId);
+  const model = engine.getModels().find((m) => m.id === resolution.modelId) as
+    | FormModel
+    | undefined;
 
   if (!model) {
     return <div data-testid="rhf-intent-form-idle" />;

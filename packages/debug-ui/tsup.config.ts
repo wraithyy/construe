@@ -5,5 +5,5 @@ export default defineConfig({
   format: ["esm"],
   dts: true,
   clean: true,
-  external: ["react", "react-dom", "@intentform/core", "@intentform/shared"],
+  external: ["react", "react-dom", "@construe/engine", "@construe/shared"],
 });

@@ -8,8 +8,8 @@ export default defineConfig({
   external: [
     "react",
     "react-hook-form",
-    "@intentform/core",
-    "@intentform/react",
-    "@intentform/shared",
+    "@construe/engine",
+    "@construe/form",
+    "@construe/shared",
   ],
 });

@@ -9,7 +9,7 @@ export default defineConfig({
     "@tanstack/react-start",
     "hono",
     "next",
-    "@intentform/core",
-    "@intentform/shared",
+    "@construe/engine",
+    "@construe/shared",
   ],
 });

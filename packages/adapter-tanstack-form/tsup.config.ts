@@ -8,8 +8,8 @@ export default defineConfig({
   external: [
     "@tanstack/react-form",
     "react",
-    "@intentform/core",
-    "@intentform/react",
-    "@intentform/shared",
+    "@construe/engine",
+    "@construe/form",
+    "@construe/shared",
   ],
 });

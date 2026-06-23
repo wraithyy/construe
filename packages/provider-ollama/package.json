@@ -1,5 +1,5 @@
 {
-  "name": "@intentform/provider-ollama",
+  "name": "@construe/provider-ollama",
   "version": "0.1.0",
   "type": "module",
   "exports": {
@@ -20,8 +20,8 @@
     "ollama": ">=0.5.0"
   },
   "dependencies": {
-    "@intentform/core": "workspace:*",
-    "@intentform/shared": "workspace:*"
+    "@construe/engine": "workspace:*",
+    "@construe/shared": "workspace:*"
   },
   "devDependencies": {
     "ollama": "^0.5.9",

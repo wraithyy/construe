@@ -1,5 +1,5 @@
-import type { IntentFormEngine } from "@intentform/core";
-import { serializeResolution } from "@intentform/shared";
+import type { IntentFormEngine } from "@construe/engine";
+import { serializeResolution } from "@construe/shared";
 
 /** Next.js App Router API route handler shape (POST only). */
 export interface NextRouteHandlers {
@@ -11,7 +11,7 @@ export interface NextRouteHandlers {
  *
  * Usage in `app/api/intent/route.ts`:
  * ```ts
- * import { createIntentFormNextHandler } from "@intentform/server/next";
+ * import { createIntentFormNextHandler } from "@construe/server/next";
  * export const { POST } = createIntentFormNextHandler(engine);
  * ```
  *

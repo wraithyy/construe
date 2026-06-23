@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { createIntentForm } from "@intentform/core";
+import { createIntentForm } from "@construe/engine";
 import type { AuthConfig } from "./auth.js";
 import { loadConfig } from "./config.js";
 import type { CorsConfig } from "./cors.js";
@@ -19,19 +19,19 @@ async function main(): Promise<void> {
 
   const providerMap = {
     openai: () =>
-      import("@intentform/provider-openai").then((m) =>
+      import("@construe/provider-openai").then((m) =>
         m.openaiProvider({ apiKey: config.apiKey })
       ),
     anthropic: () =>
-      import("@intentform/provider-anthropic").then((m) =>
+      import("@construe/provider-anthropic").then((m) =>
         m.anthropicProvider({ apiKey: config.apiKey })
       ),
     google: () =>
-      import("@intentform/provider-google").then((m) =>
+      import("@construe/provider-google").then((m) =>
         m.googleProvider({ apiKey: config.apiKey })
       ),
     ollama: () =>
-      import("@intentform/provider-ollama").then((m) =>
+      import("@construe/provider-ollama").then((m) =>
         m.ollamaProvider({
           model: "llama3.2",
           ...(config.ollamaBaseUrl ? { baseUrl: config.ollamaBaseUrl } : {}),
@@ -63,7 +63,7 @@ async function main(): Promise<void> {
   await server.listen();
 
   process.stdout.write(
-    `@intentform/server-http listening on http://${config.host}:${server.port}${config.path}\n`
+    `@construe/server-http listening on http://${config.host}:${server.port}${config.path}\n`
   );
 
   function shutdown(): void {
