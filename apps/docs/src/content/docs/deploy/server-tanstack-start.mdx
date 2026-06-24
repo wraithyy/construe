@@ -3,7 +3,7 @@ title: TanStack Start Integration
 description: Keep your OpenAI key server-side using TanStack Start server functions.
 ---
 
-Use `createIntentFormServerFn` to run the engine inside a TanStack Start server function. The function executes on the server; the client calls it like a normal async function.
+Use `createConstrueFormServerFn` to run the engine inside a TanStack Start server function. The function executes on the server; the client calls it like a normal async function.
 
 ## Install
 
@@ -15,35 +15,35 @@ pnpm add @construe/server @tanstack/react-start
 
 ```typescript
 // app/server/intent.ts
-import { createIntentFormServerFn } from '@construe/server'
-import { createIntentForm } from '@construe/engine'
+import { createConstrueFormServerFn } from '@construe/server'
+import { createConstrueForm } from '@construe/engine'
 import { openaiProvider } from '@construe/provider-openai'
 import { myModels } from '../models'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: myModels,
 })
 
-export const resolveIntent = createIntentFormServerFn(engine)
+export const resolveIntent = createConstrueFormServerFn(engine)
 ```
 
 ## Client component
 
 ```typescript
 // app/routes/index.tsx
-import { IntentForm } from '@construe/form'
-import { createClientIntentForm } from '@construe/client'
+import { ConstrueForm } from '@construe/form'
+import { createClientConstrueForm } from '@construe/client'
 import { resolveIntent } from '../server/intent'
 import { myModels } from '../models'
 
-const engine = createClientIntentForm({
+const engine = createClientConstrueForm({
   serverFn: resolveIntent,
   models: myModels,
 })
 
 export default function IndexPage() {
-  return <IntentForm engine={engine} onSubmit={(v) => console.log(v)} />
+  return <ConstrueForm engine={engine} onSubmit={(v) => console.log(v)} />
 }
 ```
 

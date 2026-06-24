@@ -16,11 +16,11 @@ pnpm add @construe/provider-vercel ai @ai-sdk/openai
 ## Usage
 
 ```ts
-import { createIntentForm } from "@construe/engine";
+import { createConstrueForm } from "@construe/engine";
 import { vercelProvider } from "@construe/provider-vercel";
 import { openai } from "@ai-sdk/openai";
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: vercelProvider({ model: openai("gpt-4o-mini") }),
   models: [/* ... */],
 });

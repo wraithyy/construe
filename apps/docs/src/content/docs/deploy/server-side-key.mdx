@@ -16,11 +16,11 @@ Create an API route on your server that holds the key and forwards requests.
 ```typescript
 // app/server/intent.ts
 import { createServerFn } from '@tanstack/start'
-import { createIntentForm } from '@construe/engine'
+import { createConstrueForm } from '@construe/engine'
 import { openaiProvider } from '@construe/provider-openai'
 import { accidentReportModel } from '../models/accident-report'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [accidentReportModel],
 })
@@ -34,11 +34,11 @@ export const parseIntent = createServerFn('POST', async ({ intent, modelId }) =>
 
 ```typescript
 // app/api/intent/route.ts
-import { createIntentForm } from '@construe/engine'
+import { createConstrueForm } from '@construe/engine'
 import { openaiProvider } from '@construe/provider-openai'
 import { accidentReportModel } from '@/models/accident-report'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [accidentReportModel],
 })
@@ -77,10 +77,10 @@ export function serverProvider(endpoint = '/api/intent'): AiProvider {
 
 ```typescript
 // client engine — no API key here
-import { createIntentForm } from '@construe/engine'
+import { createConstrueForm } from '@construe/engine'
 import { serverProvider } from './providers/server-provider'
 
-export const engine = createIntentForm({
+export const engine = createConstrueForm({
   provider: serverProvider('/api/intent'),
   models: [accidentReportModel],
 })

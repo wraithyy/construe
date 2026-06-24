@@ -14,9 +14,9 @@ pnpm add -D @construe/test
 
 ```ts
 import { mockProvider } from "@construe/test";
-import { createIntentForm } from "@construe/engine";
+import { createConstrueForm } from "@construe/engine";
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: mockProvider({ values: { field1: "value1" } }),
   models: [myModel],
 });
@@ -34,7 +34,7 @@ expect(result.data.values).toEqual({ field1: "value1" });
 
 ## See also
 
-- [Engine Tests](https://wraithyy.github.io/IntentForm/engine/intent-flow/) — Test patterns
+- [Engine Tests](https://wraithyy.github.io/construe/engine/intent-flow/) — Test patterns
 
 ## License
 

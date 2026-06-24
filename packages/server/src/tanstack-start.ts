@@ -1,4 +1,4 @@
-import type { IntentFormEngine } from "@construe/engine";
+import type { ConstrueFormEngine } from "@construe/engine";
 import {
   type SerializableResolution,
   serializeResolution,
@@ -24,7 +24,7 @@ function validatePromptInput(input: unknown): { prompt: string } {
  *
  * Requires `@tanstack/react-start` >= 1 as a peer dependency.
  */
-export function createIntentFormServerFn(engine: IntentFormEngine) {
+export function createConstrueFormServerFn(engine: ConstrueFormEngine) {
   return createServerFn({ method: "POST", strict: false })
     .inputValidator(validatePromptInput)
     .handler(async ({ data }): Promise<SerializableResolution> => {

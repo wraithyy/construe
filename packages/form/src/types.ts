@@ -1,4 +1,4 @@
-import type { BaseField, IntentFormEngine, Model } from "@construe/engine";
+import type { BaseField, ConstrueFormEngine, Model } from "@construe/engine";
 import type { IntentResolution, StandardSchemaV1 } from "@construe/shared";
 import type { ComponentType } from "react";
 
@@ -40,14 +40,14 @@ export interface FieldDefinition extends BaseField {
 export type FormModel<TSchema extends StandardSchemaV1 = StandardSchemaV1> =
   Model<TSchema, FieldDefinition>;
 
-export type IntentFormStatus = "idle" | "loading" | "resolved" | "error";
+export type ConstrueFormStatus = "idle" | "loading" | "resolved" | "error";
 
-export interface UseIntentFormReturn {
+export interface UseConstrueFormReturn {
   error: string | null;
   reset: () => void;
   resolution: IntentResolution | null;
   resolve: (prompt: string) => Promise<void>;
-  status: IntentFormStatus;
+  status: ConstrueFormStatus;
   updateValue: (fieldId: string, value: unknown) => void;
   values: Record<string, unknown>;
 }
@@ -63,9 +63,9 @@ export type FieldComponents = Partial<
   Record<FieldType, ComponentType<FieldRendererProps>>
 >;
 
-export interface IntentFormProps {
+export interface ConstrueFormProps {
   components?: FieldComponents;
-  engine: IntentFormEngine;
+  engine: ConstrueFormEngine;
   onSubmit?: (values: Record<string, unknown>) => void | Promise<void>;
   prompt?: string;
 }

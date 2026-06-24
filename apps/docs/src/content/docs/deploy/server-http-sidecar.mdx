@@ -12,16 +12,16 @@ services:
   app:
     image: your-app:latest
 
-  intentform:
-    image: intentform/server-http:latest
+  construe:
+    image: construe/server-http:latest
     ports:
       - "3721:3721"
     environment:
-      INTENTFORM_PROVIDER: openai
+      CONSTRUE_PROVIDER: openai
       OPENAI_API_KEY: ${OPENAI_API_KEY}
-      INTENTFORM_MODELS_PATH: /app/models.js
-      INTENTFORM_AUTH_TOKEN: ${INTENTFORM_AUTH_TOKEN}
-      INTENTFORM_CORS_ORIGIN: https://your-app.com
+      CONSTRUE_MODELS_PATH: /app/models.js
+      CONSTRUE_AUTH_TOKEN: ${CONSTRUE_AUTH_TOKEN}
+      CONSTRUE_CORS_ORIGIN: https://your-app.com
     volumes:
       - ./models.js:/app/models.js:ro
 ```
@@ -30,12 +30,12 @@ services:
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `INTENTFORM_PROVIDER` | Yes | `openai`, `anthropic`, `google`, or `ollama` |
+| `CONSTRUE_PROVIDER` | Yes | `openai`, `anthropic`, `google`, or `ollama` |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY` | Yes (per provider) | AI provider API key |
-| `INTENTFORM_MODELS_PATH` | Yes | Path to a `.js` file that exports `{ models }` |
-| `INTENTFORM_PORT` | No (default `3721`) | HTTP listen port |
-| `INTENTFORM_AUTH_TOKEN` | No | Bearer token required on every request |
-| `INTENTFORM_CORS_ORIGIN` | No | Allowed CORS origin (e.g. `https://your-app.com`) |
+| `CONSTRUE_MODELS_PATH` | Yes | Path to a `.js` file that exports `{ models }` |
+| `CONSTRUE_PORT` | No (default `3721`) | HTTP listen port |
+| `CONSTRUE_AUTH_TOKEN` | No | Bearer token required on every request |
+| `CONSTRUE_CORS_ORIGIN` | No | Allowed CORS origin (e.g. `https://your-app.com`) |
 
 ## Endpoints
 
@@ -48,19 +48,19 @@ GET  /health       → { status: "ok" }
 
 ```java
 @Service
-public class IntentFormClient {
+public class ConstrueFormClient {
     private final RestTemplate restTemplate;
 
     public IntentResolution resolve(String prompt) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(System.getenv("INTENTFORM_AUTH_TOKEN"));
+        headers.setBearerAuth(System.getenv("CONSTRUE_AUTH_TOKEN"));
         headers.setContentType(MediaType.APPLICATION_JSON);
 
         Map<String, String> body = Map.of("prompt", prompt);
         HttpEntity<Map<String, String>> req = new HttpEntity<>(body, headers);
 
         return restTemplate.postForObject(
-            "http://intentform:3721/api/intent",
+            "http://construe:3721/api/intent",
             req,
             IntentResolution.class
         );
@@ -71,14 +71,14 @@ public class IntentFormClient {
 ## Browser client
 
 ```typescript
-import { createClientIntentForm } from '@construe/client'
+import { createClientConstrueForm } from '@construe/client'
 import { myModels } from './models'
 
-export const engine = createClientIntentForm({
+export const engine = createClientConstrueForm({
   endpoint: 'https://your-app.com/api/intent',
   models: myModels,
   headers: {
-    Authorization: `Bearer ${import.meta.env.VITE_INTENTFORM_TOKEN}`,
+    Authorization: `Bearer ${import.meta.env.VITE_CONSTRUE_TOKEN}`,
   },
 })
 ```

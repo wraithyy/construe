@@ -1,4 +1,4 @@
-import type { IntentFormEngine } from "@construe/engine";
+import type { ConstrueFormEngine } from "@construe/engine";
 import { serializeResolution } from "@construe/shared";
 
 /** Next.js App Router API route handler shape (POST only). */
@@ -11,14 +11,14 @@ export interface NextRouteHandlers {
  *
  * Usage in `app/api/intent/route.ts`:
  * ```ts
- * import { createIntentFormNextHandler } from "@construe/server/next";
- * export const { POST } = createIntentFormNextHandler(engine);
+ * import { createConstrueFormNextHandler } from "@construe/server/next";
+ * export const { POST } = createConstrueFormNextHandler(engine);
  * ```
  *
  * Requires `next` >= 14 as a peer dependency.
  */
-export function createIntentFormNextHandler(
-  engine: IntentFormEngine
+export function createConstrueFormNextHandler(
+  engine: ConstrueFormEngine
 ): NextRouteHandlers {
   return {
     POST: async (req: Request): Promise<Response> => {

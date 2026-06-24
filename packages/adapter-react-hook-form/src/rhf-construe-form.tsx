@@ -1,15 +1,15 @@
-import type { FieldComponentsMap, IntentFormEngine } from "@construe/engine";
+import type { ConstrueFormEngine, FieldComponentsMap } from "@construe/engine";
 import type { FieldDefinition, FieldOption, FormModel } from "@construe/form";
 import type { ComponentType, ReactElement } from "react";
 import { useEffect } from "react";
 import { Controller } from "react-hook-form";
-import type { UseRHFIntentFormOptions } from "./use-rhf-intent-form.js";
-import { useRHFIntentForm } from "./use-rhf-intent-form.js";
+import type { UseRHFConstrueFormOptions } from "./use-rhf-construe-form.js";
+import { useRHFConstrueForm } from "./use-rhf-construe-form.js";
 
-export interface RHFIntentFormProps {
+export interface RHFConstrueFormProps {
   /** Optional component overrides; merged with engine-level components (prop wins). */
   components?: FieldComponentsMap;
-  engine: IntentFormEngine;
+  engine: ConstrueFormEngine;
   onSubmit?: (values: Record<string, unknown>) => void | Promise<void>;
   prompt?: string;
 }
@@ -150,20 +150,20 @@ function FieldInput({
 }
 
 function buildOptions(
-  onSubmit: RHFIntentFormProps["onSubmit"]
-): UseRHFIntentFormOptions {
+  onSubmit: RHFConstrueFormProps["onSubmit"]
+): UseRHFConstrueFormOptions {
   if (onSubmit !== undefined) {
     return { onSubmit };
   }
   return {};
 }
 
-export function RHFIntentForm({
+export function RHFConstrueForm({
   components,
   engine,
   onSubmit,
   prompt,
-}: RHFIntentFormProps): ReactElement {
+}: RHFConstrueFormProps): ReactElement {
   const {
     error,
     form,
@@ -171,7 +171,7 @@ export function RHFIntentForm({
     resolution,
     resolve,
     status,
-  } = useRHFIntentForm(engine, buildOptions(onSubmit));
+  } = useRHFConstrueForm(engine, buildOptions(onSubmit));
 
   useEffect(() => {
     if (prompt) {
@@ -180,15 +180,15 @@ export function RHFIntentForm({
   }, [prompt, resolve]);
 
   if (status === "loading") {
-    return <div data-testid="rhf-intent-form-loading">Loading…</div>;
+    return <div data-testid="rhf-construe-form-loading">Loading…</div>;
   }
 
   if (status === "error") {
-    return <div data-testid="rhf-intent-form-error">{error}</div>;
+    return <div data-testid="rhf-construe-form-error">{error}</div>;
   }
 
   if (!resolution) {
-    return <div data-testid="rhf-intent-form-idle" />;
+    return <div data-testid="rhf-construe-form-idle" />;
   }
 
   const model = engine.getModels().find((m) => m.id === resolution.modelId) as
@@ -196,7 +196,7 @@ export function RHFIntentForm({
     | undefined;
 
   if (!model) {
-    return <div data-testid="rhf-intent-form-idle" />;
+    return <div data-testid="rhf-construe-form-idle" />;
   }
 
   // Engine-level components act as defaults; the prop takes priority.
@@ -214,7 +214,7 @@ export function RHFIntentForm({
   )._root?.message;
 
   return (
-    <form data-testid="rhf-intent-form" onSubmit={handleSubmit}>
+    <form data-testid="rhf-construe-form" onSubmit={handleSubmit}>
       {visibleFields.map((fieldDef: FieldDefinition) => {
         const isRequired = resolution.requiredFields.has(fieldDef.id);
         const fieldError = form.formState.errors[fieldDef.id]?.message;

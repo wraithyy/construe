@@ -9,7 +9,7 @@ import type { AiProvider, ConfidenceTier, Model } from "./model.js";
 export type FieldComponentsMap = Record<string, unknown>;
 
 /** Lifecycle hooks and routing options for an engine instance. */
-export interface IntentFormConfig {
+export interface ConstrueFormConfig {
   /** Optional map of component overrides, used as engine-level defaults. */
   components?: FieldComponentsMap;
   /** List of model definitions the engine can select from. */
@@ -26,10 +26,10 @@ export interface IntentFormConfig {
   tiers?: ConfidenceTier[];
 }
 
-/** The live engine returned by createIntentForm — use this to query models and resolve intent. */
-export interface IntentFormEngine {
-  /** The config object passed to createIntentForm. */
-  readonly config: IntentFormConfig;
+/** The live engine returned by createConstrueForm — use this to query models and resolve intent. */
+export interface ConstrueFormEngine {
+  /** The config object passed to createConstrueForm. */
+  readonly config: ConstrueFormConfig;
   /** Returns the engine-level component map (empty object if none was provided). */
   getComponents(): FieldComponentsMap;
   /** Returns all registered model definitions. */

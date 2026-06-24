@@ -12,18 +12,18 @@ pnpm add @construe/adapter-tanstack-form @tanstack/react-form
 ```
 
 ```typescript
-import { createIntentForm } from '@construe/engine'
-import { TanStackIntentForm } from '@construe/adapter-tanstack-form'
+import { createConstrueForm } from '@construe/engine'
+import { TanStackConstrueForm } from '@construe/adapter-tanstack-form'
 import { openaiProvider } from '@construe/provider-openai'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [myModel],
 })
 
 export default function App() {
   return (
-    <TanStackIntentForm
+    <TanStackConstrueForm
       engine={engine}
       onSubmit={(values) => console.log(values)}
     />
@@ -38,18 +38,18 @@ pnpm add @construe/adapter-react-hook-form react-hook-form
 ```
 
 ```typescript
-import { createIntentForm } from '@construe/engine'
-import { RHFIntentForm } from '@construe/adapter-react-hook-form'
+import { createConstrueForm } from '@construe/engine'
+import { RHFConstrueForm } from '@construe/adapter-react-hook-form'
 import { openaiProvider } from '@construe/provider-openai'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [myModel],
 })
 
 export default function App() {
   return (
-    <RHFIntentForm
+    <RHFConstrueForm
       engine={engine}
       onSubmit={(values) => console.log(values)}
     />
@@ -81,11 +81,11 @@ const components: FieldComponents = {
   text: ({ field }) => <MyInput field={field} />,
 }
 
-<IntentForm engine={engine} components={components} />
+<ConstrueForm engine={engine} components={components} />
 ```
 
 :::note
-If no adapter is passed to `createIntentForm`, Construe Form uses its built-in uncontrolled renderer. Use an adapter when you need full form library integration (validation, submission, dirty state, etc.).
+If no adapter is passed to `createConstrueForm`, Construe Form uses its built-in uncontrolled renderer. Use an adapter when you need full form library integration (validation, submission, dirty state, etc.).
 :::
 
 ## Choosing an adapter

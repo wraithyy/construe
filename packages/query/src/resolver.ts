@@ -5,7 +5,7 @@ import type {
   ModelTask,
 } from "@construe/engine";
 import { parseStructuredOutput, routeThroughTiers } from "@construe/engine";
-import { IntentFormError } from "@construe/shared";
+import { ConstrueFormError } from "@construe/shared";
 import type {
   IntentQueryConfig,
   IntentQueryEngine,
@@ -97,10 +97,10 @@ function validateConfig(config: IntentQueryConfig): void {
   const hasProvider = config.provider !== undefined;
   const hasTiers = config.tiers !== undefined && config.tiers.length > 0;
   if (!(hasProvider || hasTiers)) {
-    throw new IntentFormError("CONFIG", "provide either provider or tiers");
+    throw new ConstrueFormError("CONFIG", "provide either provider or tiers");
   }
   if (hasProvider && hasTiers) {
-    throw new IntentFormError(
+    throw new ConstrueFormError(
       "CONFIG",
       "provide either provider or tiers, not both"
     );
@@ -120,7 +120,7 @@ async function fetchProviderOutput(
     return result.output;
   }
   if (!config.provider) {
-    throw new IntentFormError("PROVIDER", "No provider configured");
+    throw new ConstrueFormError("PROVIDER", "No provider configured");
   }
   return await config.provider.generateStructured(input);
 }

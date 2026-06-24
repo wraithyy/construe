@@ -1,4 +1,4 @@
-import type { FieldComponentsMap, IntentFormEngine } from "@construe/engine";
+import type { ConstrueFormEngine, FieldComponentsMap } from "@construe/engine";
 import type { FieldDefinition, FieldOption, FormModel } from "@construe/form";
 import type {
   FieldApi,
@@ -9,14 +9,14 @@ import type { ComponentType, ReactElement } from "react";
 import { useEffect } from "react";
 import type {
   TanStackFormInstance,
-  UseTanStackIntentFormOptions,
-} from "./use-tanstack-intent-form.js";
-import { useTanStackIntentForm } from "./use-tanstack-intent-form.js";
+  UseTanStackConstrueFormOptions,
+} from "./use-tanstack-construe-form.js";
+import { useTanStackConstrueForm } from "./use-tanstack-construe-form.js";
 
-export interface TanStackIntentFormProps {
+export interface TanStackConstrueFormProps {
   /** Optional component overrides; merged with engine-level components (prop wins). */
   components?: FieldComponentsMap;
-  engine: IntentFormEngine;
+  engine: ConstrueFormEngine;
   onSubmit?: (values: Record<string, unknown>) => void | Promise<void>;
   prompt?: string;
 }
@@ -235,21 +235,21 @@ function FormField({
 }
 
 function buildOptions(
-  onSubmit: TanStackIntentFormProps["onSubmit"]
-): UseTanStackIntentFormOptions {
+  onSubmit: TanStackConstrueFormProps["onSubmit"]
+): UseTanStackConstrueFormOptions {
   if (onSubmit !== undefined) {
     return { onSubmit };
   }
   return {};
 }
 
-export function TanStackIntentForm({
+export function TanStackConstrueForm({
   components,
   engine,
   onSubmit,
   prompt,
-}: TanStackIntentFormProps): ReactElement {
-  const { error, form, resolution, resolve, status } = useTanStackIntentForm(
+}: TanStackConstrueFormProps): ReactElement {
+  const { error, form, resolution, resolve, status } = useTanStackConstrueForm(
     engine,
     buildOptions(onSubmit)
   );
@@ -261,15 +261,15 @@ export function TanStackIntentForm({
   }, [prompt, resolve]);
 
   if (status === "loading") {
-    return <div data-testid="tanstack-intent-form-loading">Loading…</div>;
+    return <div data-testid="tanstack-construe-form-loading">Loading…</div>;
   }
 
   if (status === "error") {
-    return <div data-testid="tanstack-intent-form-error">{error}</div>;
+    return <div data-testid="tanstack-construe-form-error">{error}</div>;
   }
 
   if (!resolution) {
-    return <div data-testid="tanstack-intent-form-idle" />;
+    return <div data-testid="tanstack-construe-form-idle" />;
   }
 
   const model = engine.getModels().find((m) => m.id === resolution.modelId) as
@@ -277,7 +277,7 @@ export function TanStackIntentForm({
     | undefined;
 
   if (!model) {
-    return <div data-testid="tanstack-intent-form-idle" />;
+    return <div data-testid="tanstack-construe-form-idle" />;
   }
 
   // Engine-level components act as defaults; the prop takes priority.
@@ -292,7 +292,7 @@ export function TanStackIntentForm({
 
   return (
     <form
-      data-testid="tanstack-intent-form"
+      data-testid="tanstack-construe-form"
       onSubmit={(e) => {
         e.preventDefault();
         form.handleSubmit().catch(() => undefined);

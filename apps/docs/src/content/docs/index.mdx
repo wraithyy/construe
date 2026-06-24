@@ -95,18 +95,18 @@ flowchart LR
   </TabItem>
   <TabItem label="Construe Form">
     ```typescript
-    import { createIntentForm, defineModel } from '@construe/engine'
-    import { IntentForm } from '@construe/form'
+    import { createConstrueForm, defineModel } from '@construe/engine'
+    import { ConstrueForm } from '@construe/form'
     import { openaiProvider } from '@construe/provider-openai'
     import { accidentReportModel } from './models/accident-report'
 
-    const engine = createIntentForm({
+    const engine = createConstrueForm({
       provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
       models: [accidentReportModel],
     })
 
     export default function App() {
-      return <IntentForm engine={engine} />
+      return <ConstrueForm engine={engine} />
     }
     ```
   </TabItem>
@@ -154,7 +154,7 @@ flowchart LR
   </Card>
 
   <Card title="Debug panel" icon="information">
-    `<IntentFormDebugPanel />` surfaces model selection, field scores, confidence, and provider usage at a glance.
+    `<ConstrueFormDebugPanel />` surfaces model selection, field scores, confidence, and provider usage at a glance.
   </Card>
 </CardGrid>
 

@@ -17,19 +17,19 @@ pnpm add @construe/server @construe/client hono
 // src/server.ts
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { createIntentFormHonoRoute } from '@construe/server'
-import { createIntentForm } from '@construe/engine'
+import { createConstrueFormHonoRoute } from '@construe/server'
+import { createConstrueForm } from '@construe/engine'
 import { openaiProvider } from '@construe/provider-openai'
 import { myModels } from './models'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: myModels,
 })
 
 const app = new Hono()
 app.use('/api/intent', cors())
-app.post('/api/intent', createIntentFormHonoRoute(engine))
+app.post('/api/intent', createConstrueFormHonoRoute(engine))
 
 export default app
 ```
@@ -38,10 +38,10 @@ export default app
 
 ```typescript
 // src/engine.ts (client-side)
-import { createClientIntentForm } from '@construe/client'
+import { createClientConstrueForm } from '@construe/client'
 import { myModels } from './models'
 
-export const engine = createClientIntentForm({
+export const engine = createClientConstrueForm({
   endpoint: '/api/intent',
   models: myModels,
 })
@@ -49,18 +49,18 @@ export const engine = createClientIntentForm({
 
 ```typescript
 // src/App.tsx
-import { IntentForm } from '@construe/form'
+import { ConstrueForm } from '@construe/form'
 import { engine } from './engine'
 
 export default function App() {
-  return <IntentForm engine={engine} onSubmit={(v) => console.log(v)} />
+  return <ConstrueForm engine={engine} onSubmit={(v) => console.log(v)} />
 }
 ```
 
 The browser sends `{ prompt: "..." }` to `/api/intent`. The server resolves it and returns the pre-fill JSON. The API key never leaves the server.
 
 :::note[Model list on client]
-`createClientIntentForm` needs the model list client-side to render field components. No schema or AI logic is executed in the browser — only field definitions are used for rendering.
+`createClientConstrueForm` needs the model list client-side to render field components. No schema or AI logic is executed in the browser — only field definitions are used for rendering.
 :::
 
 See [Server-Side Architecture](/deploy/server-side/) for a full comparison of patterns.

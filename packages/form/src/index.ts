@@ -1,4 +1,6 @@
 // Form components
+
+export { ConstrueForm } from "./construe-form.js";
 export {
   DefaultBooleanRenderer,
   DefaultDateRenderer,
@@ -11,17 +13,16 @@ export {
   DefaultTextRenderer,
 } from "./default-field-renderer.js";
 export { FieldRenderer } from "./field-renderer.js";
-export { IntentForm } from "./intent-form.js";
 // Form types
 export type {
+  ConstrueFormProps,
+  ConstrueFormStatus,
   FieldComponents,
   FieldDefinition,
   FieldOption,
   FieldRendererProps,
   FieldType,
   FormModel,
-  IntentFormProps,
-  IntentFormStatus,
-  UseIntentFormReturn,
+  UseConstrueFormReturn,
 } from "./types.js";
-export { useIntentForm } from "./use-intent-form.js";
+export { useConstrueForm } from "./use-construe-form.js";

@@ -18,7 +18,7 @@ The provider is instantiated in the browser with the API key passed directly. On
 
 ```typescript
 // ONLY for demos — key exposed in browser
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: import.meta.env.VITE_OPENAI_API_KEY }),
   models: [...],
 })
@@ -46,17 +46,17 @@ Supported server frameworks:
 
 | Framework | Helper | Recipe |
 |-----------|--------|--------|
-| Hono | `createIntentFormHonoRoute(engine)` | [Hono guide](/deploy/server-hono/) |
-| Next.js App Router | `createIntentFormNextHandler(engine)` | [Next.js guide](/deploy/server-next/) |
-| TanStack Start | `createIntentFormServerFn(engine)` | [TanStack Start guide](/deploy/server-tanstack-start/) |
-| Generic Web Fetch | `createIntentFormRoute(engine)` | see below |
+| Hono | `createConstrueFormHonoRoute(engine)` | [Hono guide](/deploy/server-hono/) |
+| Next.js App Router | `createConstrueFormNextHandler(engine)` | [Next.js guide](/deploy/server-next/) |
+| TanStack Start | `createConstrueFormServerFn(engine)` | [TanStack Start guide](/deploy/server-tanstack-start/) |
+| Generic Web Fetch | `createConstrueFormRoute(engine)` | see below |
 
 **Generic handler** (Cloudflare Workers, Bun.serve, Deno.serve, etc.):
 
 ```typescript
-import { createIntentFormRoute } from '@construe/server'
+import { createConstrueFormRoute } from '@construe/server'
 
-const handler = createIntentFormRoute(engine)
+const handler = createConstrueFormRoute(engine)
 
 export default { fetch: handler }
 ```
@@ -64,9 +64,9 @@ export default { fetch: handler }
 **Browser client:**
 
 ```typescript
-import { createClientIntentForm } from '@construe/client'
+import { createClientConstrueForm } from '@construe/client'
 
-const engine = createClientIntentForm({
+const engine = createClientConstrueForm({
   endpoint: '/api/intent',
   models: myModels, // needed client-side for field rendering only
 })
@@ -103,5 +103,5 @@ See the [HTTP Sidecar guide](/deploy/server-http-sidecar/) for Docker Compose se
 
 When Pattern A or B is exposed to the browser, protect the endpoint:
 
-- **Auth:** set `INTENTFORM_AUTH_TOKEN` (sidecar) or validate a bearer token in your Node handler before calling the engine.
-- **CORS:** set `INTENTFORM_CORS_ORIGIN` (sidecar) or configure CORS middleware in your Node framework.
+- **Auth:** set `CONSTRUE_AUTH_TOKEN` (sidecar) or validate a bearer token in your Node handler before calling the engine.
+- **CORS:** set `CONSTRUE_CORS_ORIGIN` (sidecar) or configure CORS middleware in your Node framework.

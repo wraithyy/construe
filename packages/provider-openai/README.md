@@ -13,10 +13,10 @@ pnpm add @construe/provider-openai
 ## Usage
 
 ```ts
-import { createIntentForm } from "@construe/engine";
+import { createConstrueForm } from "@construe/engine";
 import { openaiProvider } from "@construe/provider-openai";
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({
     apiKey: process.env.OPENAI_API_KEY,
     model: "gpt-4o", // optional; default: gpt-4o-mini
@@ -52,7 +52,7 @@ const result = await engine.parse("user intent");
 
 ## See also
 
-- [Providers](https://wraithyy.github.io/IntentForm/engine/providers/) — All provider options
+- [Providers](https://wraithyy.github.io/construe/engine/providers/) — All provider options
 - [OpenAI API Docs](https://platform.openai.com/docs/api-reference)
 
 ## License

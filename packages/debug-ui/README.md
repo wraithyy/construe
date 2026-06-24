@@ -13,14 +13,14 @@ pnpm add @construe/debug-ui @construe/engine @construe/form
 ## Usage
 
 ```tsx
-import { IntentFormDebugPanel } from "@construe/debug-ui";
-import { useIntentForm } from "@construe/form";
+import { ConstrueFormDebugPanel } from "@construe/debug-ui";
+import { useConstrueForm } from "@construe/form";
 
 export function MyForm() {
   return (
     <>
-      <IntentForm engine={engine} />
-      <IntentFormDebugPanel />
+      <ConstrueForm engine={engine} />
+      <ConstrueFormDebugPanel />
     </>
   );
 }
@@ -30,11 +30,11 @@ export function MyForm() {
 
 | Export | Purpose |
 | --- | --- |
-| `IntentFormDebugPanel` | React component; shows parse results, rules, confidence |
+| `ConstrueFormDebugPanel` | React component; shows parse results, rules, confidence |
 
 ## See also
 
-- [Form Overview](https://wraithyy.github.io/IntentForm/form/overview/) — Integration guide
+- [Form Overview](https://wraithyy.github.io/construe/form/overview/) — Integration guide
 
 ## License
 

@@ -7,10 +7,10 @@
 > One engine. Two products. Natural language → validated structured output.
 > React-first · Provider-agnostic · TypeScript-native · Standard Schema
 
-**[Documentation](https://wraithyy.github.io/IntentForm/) · [Playground](https://wraithyy.github.io/IntentForm/form/playground/)**
+**[Documentation](https://wraithyy.github.io/construe/) · [Playground](https://wraithyy.github.io/construe/form/playground/)**
 
 ```tsx
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
   models: [accidentReportModel, contactFormModel],
 })
@@ -20,7 +20,7 @@ const engine = createIntentForm({
 // → prefills location = "Prague"
 // → hides witnessName/witnessPhone (single vehicle)
 // → renders a pre-filled, schema-validated form
-<IntentForm engine={engine} prompt={userInput} onSubmit={save} />
+<ConstrueForm engine={engine} prompt={userInput} onSubmit={save} />
 ```
 
 ## Two products, one engine
@@ -48,19 +48,19 @@ Users describe what they need in plain language. Construe resolves that intent i
 
 | Package | Description |
 |---------|-------------|
-| `@construe/engine` | Core kernel: `createIntentForm`, `defineModel`, `when`, `rules`, `ModelRegistry` — shared by both products |
-| `@construe/form` | **Construe Form**: `<IntentForm />`, `useIntentForm`, `useIntentFormStatus`, React renderer |
+| `@construe/engine` | Core kernel: `createConstrueForm`, `defineModel`, `when`, `rules`, `ModelRegistry` — shared by both products |
+| `@construe/form` | **Construe Form**: `<ConstrueForm />`, `useConstrueForm`, `useConstrueFormStatus`, React renderer |
 | `@construe/query` | **Construe Query**: `createIntentQuery`, `applyToArray`, `toPredicate`, `toSorter`, `toSQL`, `toTanStackTableState`, `toAgGridFilterModel`, `toURLSearchParams`, `fromURLSearchParams` |
-| `@construe/adapter-tanstack-form` | TanStack Form adapter — `TanStackIntentForm`, `useTanStackIntentForm` |
-| `@construe/adapter-react-hook-form` | React Hook Form adapter — `RHFIntentForm`, `useRHFIntentForm` |
+| `@construe/adapter-tanstack-form` | TanStack Form adapter — `TanStackConstrueForm`, `useTanStackConstrueForm` |
+| `@construe/adapter-react-hook-form` | React Hook Form adapter — `RHFConstrueForm`, `useRHFConstrueForm` |
 | `@construe/provider-openai` | OpenAI — default model `gpt-4o-mini` |
 | `@construe/provider-anthropic` | Anthropic — default model `claude-3-5-haiku-20241022` |
 | `@construe/provider-google` | Google AI — default model `gemini-1.5-flash` |
 | `@construe/provider-ollama` | Ollama — model required, runs locally |
 | `@construe/provider-vercel` | Vercel AI SDK adapter (supports 20+ LLM providers) |
-| `@construe/debug-ui` | `<IntentFormDebugPanel />` |
-| `@construe/server` | Web Fetch API route handler — `createIntentFormRoute` for Next.js, Hono, Cloudflare Workers |
-| `@construe/client` | Client-side engine — `createClientIntentForm` POSTs to a server endpoint; keeps API keys server-side |
+| `@construe/debug-ui` | `<ConstrueFormDebugPanel />` |
+| `@construe/server` | Web Fetch API route handler — `createConstrueFormRoute` for Next.js, Hono, Cloudflare Workers |
+| `@construe/client` | Client-side engine — `createClientConstrueForm` POSTs to a server endpoint; keeps API keys server-side |
 | `@construe/server-http` | Standalone HTTP sidecar — for Spring/Java/.NET/Go backends |
 | `@construe/test` | `mockProvider` / `mockErrorProvider` for testing |
 | `@construe/shared` | Shared TypeScript types (`ModelDefinition`, etc.) |
@@ -121,10 +121,10 @@ const accidentReport: ModelDefinition = {
 ### 2 — Create the engine
 
 ```tsx
-import { createIntentForm } from "@construe/engine"
+import { createConstrueForm } from "@construe/engine"
 import { openaiProvider }   from "@construe/provider-openai"
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
   models: [accidentReport],
 })
@@ -135,11 +135,11 @@ const engine = createIntentForm({
 ### 3 — Render
 
 ```tsx
-import { TanStackIntentForm } from "@construe/adapter-tanstack-form"
+import { TanStackConstrueForm } from "@construe/adapter-tanstack-form"
 
 function Page() {
   return (
-    <TanStackIntentForm
+    <TanStackConstrueForm
       engine={engine}
       prompt="I had a fender bender on Main Street this morning"
       onSubmit={values => console.log(values)}
@@ -217,10 +217,10 @@ The schema validates AI-returned values (with coercion) and blocks form submissi
 
 ## Confidence tier routing
 
-Use a cheap model for most requests, escalate to smarter models only when confidence is low. The same `tiers` primitive works in both `createIntentForm` and `createIntentQuery`:
+Use a cheap model for most requests, escalate to smarter models only when confidence is low. The same `tiers` primitive works in both `createConstrueForm` and `createIntentQuery`:
 
 ```tsx
-const engine = createIntentForm({
+const engine = createConstrueForm({
   models: [...],
   tiers: [
     { id: "fast",    provider: openaiProvider({ model: "gpt-4o-mini" }), threshold: 0.72 },
@@ -245,10 +245,10 @@ Available effects: `hide` · `show` · `require` · `unrequire`
 ## Debug panel
 
 ```tsx
-import { IntentFormDebugPanel } from "@construe/debug-ui"
+import { ConstrueFormDebugPanel } from "@construe/debug-ui"
 
 {import.meta.env.DEV && (
-  <IntentFormDebugPanel status={status} resolution={resolution} />
+  <ConstrueFormDebugPanel status={status} resolution={resolution} />
 )}
 ```
 
@@ -257,7 +257,7 @@ Shows: model selection · confidence bar · field relevance · applied rules · 
 ## Lifecycle hooks
 
 ```tsx
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
   models: [...],
   onResolutionStart: (prompt) => console.log("Resolving:", prompt),
@@ -274,19 +274,19 @@ Keep your API keys out of the browser by routing intent resolution through a ser
 
 ```ts
 // Next.js App Router — app/api/intent/route.ts
-import { createIntentFormRoute } from "@construe/server"
+import { createConstrueFormRoute } from "@construe/server"
 import { engine } from "@/lib/engine"
 
-const handler = createIntentFormRoute(engine)
+const handler = createConstrueFormRoute(engine)
 export { handler as POST }
 ```
 
 ```ts
 // Hono / Cloudflare Workers
-import { createIntentFormRoute } from "@construe/server"
+import { createConstrueFormRoute } from "@construe/server"
 
 app.post("/api/intent", (c) => {
-  const handler = createIntentFormRoute(engine)
+  const handler = createConstrueFormRoute(engine)
   return handler(c.req.raw)
 })
 ```
@@ -308,10 +308,10 @@ npx @construe/server-http
 On the client, use `@construe/client` pointing at the sidecar:
 
 ```ts
-import { createClientIntentForm } from "@construe/client"
+import { createClientConstrueForm } from "@construe/client"
 import { models } from "./models.js"
 
-const engine = createClientIntentForm({
+const engine = createClientConstrueForm({
   endpoint: "/api/intent",  // proxied through your Spring API
   models,
 })
@@ -380,7 +380,7 @@ pnpm changeset    # create a changeset for release
 - Persistent cache layer (localStorage / Redis adapter)
 - Voice input (`useVoicePrompt()` — Web Speech API)
 - React Native adapter (`@construe/react-native`)
-- CLI codegen (`intentform codegen` → typed `IntentResolution<TModel>`)
+- CLI codegen (`construe codegen` → typed `IntentResolution<TModel>`)
 - DevTools browser extension
 
 ## License

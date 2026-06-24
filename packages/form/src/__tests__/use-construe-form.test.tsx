@@ -1,8 +1,8 @@
-import type { IntentFormEngine } from "@construe/engine";
+import type { ConstrueFormEngine } from "@construe/engine";
 import type { IntentResolution } from "@construe/shared";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { useIntentForm } from "../use-intent-form.js";
+import { useConstrueForm } from "../use-construe-form.js";
 
 const mockResolution: IntentResolution = {
   confidence: 0.9,
@@ -13,7 +13,9 @@ const mockResolution: IntentResolution = {
   values: { name: "Alice" },
 };
 
-function makeEngine(overrides?: Partial<IntentFormEngine>): IntentFormEngine {
+function makeEngine(
+  overrides?: Partial<ConstrueFormEngine>
+): ConstrueFormEngine {
   return {
     config: {
       models: [],
@@ -26,9 +28,9 @@ function makeEngine(overrides?: Partial<IntentFormEngine>): IntentFormEngine {
   };
 }
 
-describe("useIntentForm", () => {
+describe("useConstrueForm", () => {
   it("starts idle", () => {
-    const { result } = renderHook(() => useIntentForm(makeEngine()));
+    const { result } = renderHook(() => useConstrueForm(makeEngine()));
     expect(result.current.status).toBe("idle");
     expect(result.current.resolution).toBeNull();
     expect(result.current.error).toBeNull();
@@ -36,7 +38,7 @@ describe("useIntentForm", () => {
 
   it("goes loading then resolved", async () => {
     const engine = makeEngine();
-    const { result } = renderHook(() => useIntentForm(engine));
+    const { result } = renderHook(() => useConstrueForm(engine));
 
     await act(async () => {
       await result.current.resolve("test prompt");
@@ -51,7 +53,7 @@ describe("useIntentForm", () => {
     const engine = makeEngine({
       resolveIntent: vi.fn().mockRejectedValue(new Error("AI failed")),
     });
-    const { result } = renderHook(() => useIntentForm(engine));
+    const { result } = renderHook(() => useConstrueForm(engine));
 
     await act(async () => {
       await result.current.resolve("prompt");
@@ -63,7 +65,7 @@ describe("useIntentForm", () => {
 
   it("updateValue merges into values", async () => {
     const engine = makeEngine();
-    const { result } = renderHook(() => useIntentForm(engine));
+    const { result } = renderHook(() => useConstrueForm(engine));
 
     await act(async () => {
       await result.current.resolve("prompt");
@@ -78,7 +80,7 @@ describe("useIntentForm", () => {
 
   it("reset returns to idle", async () => {
     const engine = makeEngine();
-    const { result } = renderHook(() => useIntentForm(engine));
+    const { result } = renderHook(() => useConstrueForm(engine));
 
     await act(async () => {
       await result.current.resolve("prompt");

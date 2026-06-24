@@ -13,9 +13,9 @@ pnpm add @construe/client
 ## Usage
 
 ```ts
-import { createClientIntentForm } from "@construe/client";
+import { createClientConstrueForm } from "@construe/client";
 
-const engine = createClientIntentForm({
+const engine = createClientConstrueForm({
   endpoint: "/api/intent", // Your backend route
   models: [
     {
@@ -34,12 +34,12 @@ const result = await engine.parse("user intent here");
 
 | Export | Purpose |
 | --- | --- |
-| `createClientIntentForm(config)` | Client engine factory |
+| `createClientConstrueForm(config)` | Client engine factory |
 
 ## See also
 
 - [Server](../server) — Backend route handler
-- [Deploy Docs](https://wraithyy.github.io/IntentForm/deploy/server-side/) — Server-side setup
+- [Deploy Docs](https://wraithyy.github.io/construe/deploy/server-side/) — Server-side setup
 
 ## License
 

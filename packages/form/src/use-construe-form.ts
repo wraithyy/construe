@@ -1,10 +1,12 @@
-import type { IntentFormEngine } from "@construe/engine";
+import type { ConstrueFormEngine } from "@construe/engine";
 import type { IntentResolution } from "@construe/shared";
 import { useCallback, useState } from "react";
-import type { IntentFormStatus, UseIntentFormReturn } from "./types.js";
+import type { ConstrueFormStatus, UseConstrueFormReturn } from "./types.js";
 
-export function useIntentForm(engine: IntentFormEngine): UseIntentFormReturn {
-  const [status, setStatus] = useState<IntentFormStatus>("idle");
+export function useConstrueForm(
+  engine: ConstrueFormEngine
+): UseConstrueFormReturn {
+  const [status, setStatus] = useState<ConstrueFormStatus>("idle");
   const [resolution, setResolution] = useState<IntentResolution | null>(null);
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [error, setError] = useState<string | null>(null);

@@ -1,6 +1,6 @@
 import type { IntentResolution } from "@construe/shared";
 
-export interface IntentFormDebugPanelProps {
+export interface ConstrueFormDebugPanelProps {
   confidence?: number;
   error?: string | null;
   fieldRelevance?: Record<string, number>;

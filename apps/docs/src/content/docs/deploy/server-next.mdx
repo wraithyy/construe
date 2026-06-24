@@ -15,27 +15,27 @@ pnpm add @construe/server @construe/client
 
 ```typescript
 // app/api/intent/route.ts
-import { createIntentFormNextHandler } from '@construe/server'
-import { createIntentForm } from '@construe/engine'
+import { createConstrueFormNextHandler } from '@construe/server'
+import { createConstrueForm } from '@construe/engine'
 import { openaiProvider } from '@construe/provider-openai'
 import { myModels } from '@/models'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: myModels,
 })
 
-export const { POST } = createIntentFormNextHandler(engine)
+export const { POST } = createConstrueFormNextHandler(engine)
 ```
 
 ## Browser client
 
 ```typescript
 // lib/engine.ts
-import { createClientIntentForm } from '@construe/client'
+import { createClientConstrueForm } from '@construe/client'
 import { myModels } from '@/models'
 
-export const engine = createClientIntentForm({
+export const engine = createClientConstrueForm({
   endpoint: '/api/intent',
   models: myModels,
 })
@@ -44,11 +44,11 @@ export const engine = createClientIntentForm({
 ```typescript
 // app/page.tsx (Client Component)
 'use client'
-import { IntentForm } from '@construe/form'
+import { ConstrueForm } from '@construe/form'
 import { engine } from '@/lib/engine'
 
 export default function Page() {
-  return <IntentForm engine={engine} onSubmit={(v) => console.log(v)} />
+  return <ConstrueForm engine={engine} onSubmit={(v) => console.log(v)} />
 }
 ```
 

@@ -3,7 +3,7 @@ title: TanStack Form adapter
 description: Render Construe Form fields using TanStack Form field components.
 ---
 
-Define a `components` map where each field renders via TanStack Form's `form.Field`, then pass it to `<IntentForm />`. Construe drives the form; TanStack Form handles field-level reactivity and validation.
+Define a `components` map where each field renders via TanStack Form's `form.Field`, then pass it to `<ConstrueForm />`. Construe drives the form; TanStack Form handles field-level reactivity and validation.
 
 ## Install
 
@@ -69,14 +69,14 @@ export function makeTanstackComponents(
 
 ```typescript
 // src/App.tsx
-import { createIntentForm } from '@construe/engine'
-import { IntentForm } from '@construe/form'
+import { createConstrueForm } from '@construe/engine'
+import { ConstrueForm } from '@construe/form'
 import { openaiProvider } from '@construe/provider-openai'
 import { useForm } from '@tanstack/react-form'
 import { makeTanstackComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [accidentReportModel],
 })
@@ -88,7 +88,7 @@ export default function App() {
   })
 
   return (
-    <IntentForm
+    <ConstrueForm
       engine={engine}
       components={makeTanstackComponents(form)}
     />

@@ -1,5 +1,5 @@
 import type { TanStackFormInstance } from "@construe/adapter-tanstack-form";
-import { createClientIntentForm } from "@construe/client";
+import { createClientConstrueForm } from "@construe/client";
 import type { IntentResolution } from "@construe/shared";
 import { useForm } from "@tanstack/react-form";
 import { createFileRoute } from "@tanstack/react-router";
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/")({
 
 const MODELS = [contactFormModel, accidentReportModel];
 
-const intentEngine = createClientIntentForm({
+const intentEngine = createClientConstrueForm({
   endpoint: "/api/intent",
   models: MODELS,
 });
@@ -63,7 +63,7 @@ function IndexPage() {
   return (
     <div className="mx-auto max-w-2xl p-8">
       <h1 className="mb-2 font-bold text-2xl">
-        IntentForm — TanStack Start SSR
+        ConstrueForm — TanStack Start SSR
       </h1>
       <p className="mb-6 text-gray-500">
         API key stays server-side. Only the resolved form reaches your browser.

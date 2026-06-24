@@ -25,7 +25,7 @@ flowchart TD
   F --> G["Construe Form"]
   F --> H["Construe Query"]
   G --> G1["evaluateRules(model.rules, values)<br/>→ hidden / required fields"]
-  G1 --> G2["&lt;IntentForm /&gt; renders<br/>pre-filled form"]
+  G1 --> G2["&lt;ConstrueForm /&gt; renders<br/>pre-filled form"]
   H --> H1["Map values → QuerySpec<br/>(whitelist-validated clauses)"]
   H1 --> H2["Appliers: applyToArray /<br/>toSQL / toTanStackTableState"]
   style A fill:#313244,stroke:#cba6f7,color:#cdd6f4
@@ -46,7 +46,7 @@ flowchart TD
 
 These steps are identical for both products — they live in `@construe/engine`.
 
-**1. Intent capture** — Some text arrives. Construe Form's `<IntentForm />`
+**1. Intent capture** — Some text arrives. Construe Form's `<ConstrueForm />`
 renders a text input; Construe Query takes a search string. Either way it is a
 free-form sentence.
 
@@ -81,7 +81,7 @@ The validated values flow into the renderer:
 **7a. Rule evaluation** — `evaluateRules(model.rules, values)` runs conditional
 rules against the values, producing per-field visibility and required state.
 
-**8a. Rendered form** — `<IntentForm />` (optionally via a TanStack Form or
+**8a. Rendered form** — `<ConstrueForm />` (optionally via a TanStack Form or
 React Hook Form adapter) initializes with the pre-filled values. Rules
 re-evaluate on every field change. The `fieldRelevance` map lets the UI
 highlight inferred vs. empty fields.

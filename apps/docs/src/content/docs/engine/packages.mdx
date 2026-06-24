@@ -11,14 +11,14 @@ The **engine** is the reusable kernel. Both products — **Construe Form** and *
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/engine` | `createIntentForm`, `createIntentQuery`, engine runtime, model registry, rule evaluator, tier routing | Always — the shared kernel |
+| `@construe/engine` | `createConstrueForm`, `createIntentQuery`, engine runtime, model registry, rule evaluator, tier routing | Always — the shared kernel |
 | `@construe/shared` | Shared TypeScript types (`FormModel`, `FieldDefinition`, `Rule`, `AiProvider`, etc.) | When defining models in a separate file or package |
 
 ## Form
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/form` | `<IntentForm />`, `useIntentForm`, `useIntentFormEngine` | Any React app that renders the intent input + form (Construe Form) |
+| `@construe/form` | `<ConstrueForm />`, `useConstrueForm`, `useConstrueFormEngine` | Any React app that renders the intent input + form (Construe Form) |
 
 ## Query
 
@@ -30,8 +30,8 @@ The **engine** is the reusable kernel. Both products — **Construe Form** and *
 
 | Package | Exports | Peer dep | Install when |
 |---------|---------|----------|--------------|
-| `@construe/adapter-tanstack-form` | `TanStackIntentForm`, `useTanStackIntentForm` | `@tanstack/react-form` | Greenfield — recommended for new projects |
-| `@construe/adapter-react-hook-form` | `RHFIntentForm`, `useRHFIntentForm` | `react-hook-form` | Migrating an existing RHF codebase |
+| `@construe/adapter-tanstack-form` | `TanStackConstrueForm`, `useTanStackConstrueForm` | `@tanstack/react-form` | Greenfield — recommended for new projects |
+| `@construe/adapter-react-hook-form` | `RHFConstrueForm`, `useRHFConstrueForm` | `react-hook-form` | Migrating an existing RHF codebase |
 
 Both adapters are optional. Without one, Construe Form uses its built-in uncontrolled renderer.
 
@@ -51,9 +51,9 @@ See [AI Providers](/engine/providers/) for per-provider guidance.
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/server` | `createIntentFormHonoRoute`, `createIntentFormNextHandler`, `createIntentFormServerFn`, `createIntentFormRoute` | Your backend is Node.js (Hono, Next.js, TanStack Start, or generic Web Fetch) |
+| `@construe/server` | `createConstrueFormHonoRoute`, `createConstrueFormNextHandler`, `createConstrueFormServerFn`, `createConstrueFormRoute` | Your backend is Node.js (Hono, Next.js, TanStack Start, or generic Web Fetch) |
 | `@construe/server-http` | Standalone HTTP server (CLI + Docker image) | Your backend is non-Node (Spring, .NET, Python, etc.) |
-| `@construe/client` | `createClientIntentForm()` | Browser client that talks to an `@construe/server` or `@construe/server-http` endpoint |
+| `@construe/client` | `createClientConstrueForm()` | Browser client that talks to an `@construe/server` or `@construe/server-http` endpoint |
 
 See [Server-Side Architecture](/deploy/server-side/) for when to use each pattern.
 
@@ -61,5 +61,5 @@ See [Server-Side Architecture](/deploy/server-side/) for when to use each patter
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/debug-ui` | `<IntentFormDebugPanel />` | Development — inspect confidence, model selection, field relevance |
+| `@construe/debug-ui` | `<ConstrueFormDebugPanel />` | Development — inspect confidence, model selection, field relevance |
 | `@construe/test` | Test helpers and vitest matchers | Writing unit/integration tests for your models and rules |

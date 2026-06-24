@@ -2,7 +2,7 @@
 
 // Re-export from shared for convenience
 export type { InferSchemaOutput } from "@construe/shared";
-export { createIntentForm } from "./create-intent-form.js";
+export { createConstrueForm } from "./create-construe-form.js";
 
 // Kernel types and utilities (domain-agnostic)
 export type {
@@ -38,7 +38,7 @@ export type { TierResult } from "./tier-router.js";
 export { routeThroughTiers } from "./tier-router.js";
 // Engine config and types
 export type {
+  ConstrueFormConfig,
+  ConstrueFormEngine,
   FieldComponentsMap,
-  IntentFormConfig,
-  IntentFormEngine,
 } from "./types.js";

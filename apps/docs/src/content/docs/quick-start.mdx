@@ -36,8 +36,8 @@ Define a `FormModel` (fields + Zod schema), create the engine, render it:
 
 ```typescript
 import { z } from 'zod'
-import { createIntentForm } from '@construe/engine'
-import { IntentForm } from '@construe/form'
+import { createConstrueForm } from '@construe/engine'
+import { ConstrueForm } from '@construe/form'
 import type { FormModel } from '@construe/form'
 import { openaiProvider } from '@construe/provider-openai'
 
@@ -68,13 +68,13 @@ const accidentReport: FormModel = {
   rules: [],
 }
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [accidentReport],
 })
 
 export default function App() {
-  return <IntentForm engine={engine} />
+  return <ConstrueForm engine={engine} />
 }
 ```
 

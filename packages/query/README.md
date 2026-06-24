@@ -32,7 +32,7 @@ appliers (`applyToArray`, `toTanStackTableState`, `toAgGridFilterModel`,
    generic provider prompt surfaces the constraints.
 2. Sends `{ prompt, models: [augmentedModel] }` through `config.provider`
    (or `routeThroughTiers(config.tiers, …)` when tiers are configured — exactly
-   one of `provider` / `tiers` is required, mirroring `createIntentForm`).
+   one of `provider` / `tiers` is required, mirroring `createConstrueForm`).
 3. Parses the output envelope with the engine's `parseStructuredOutput`.
 4. **Whitelist-validates** the parsed `values` into a `QuerySpec`.
 
@@ -88,7 +88,7 @@ contract, two domains.
 ## Public API
 
 ```ts
-// engine factory — mirrors createIntentForm, emits a QuerySpec instead of values
+// engine factory — mirrors createConstrueForm, emits a QuerySpec instead of values
 createIntentQuery(config): IntentQueryEngine            // engine.parse(input) → Promise<QuerySpec>
 
 // pure appliers — turn a validated spec into an executable artifact

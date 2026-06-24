@@ -22,10 +22,10 @@ ollama pull mistral  # or your preferred model
 Then use in Construe:
 
 ```ts
-import { createIntentForm } from "@construe/engine";
+import { createConstrueForm } from "@construe/engine";
 import { ollamaProvider } from "@construe/provider-ollama";
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: ollamaProvider({
     model: "mistral", // required
     baseUrl: "http://localhost:11434", // optional
@@ -61,7 +61,7 @@ const result = await engine.parse("user intent");
 
 ## See also
 
-- [Providers](https://wraithyy.github.io/IntentForm/engine/providers/) — All provider options
+- [Providers](https://wraithyy.github.io/construe/engine/providers/) — All provider options
 - [Ollama](https://ollama.ai/) — Local LLM runtime
 
 ## License

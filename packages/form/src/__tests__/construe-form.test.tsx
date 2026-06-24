@@ -1,8 +1,8 @@
-import type { IntentFormEngine } from "@construe/engine";
+import type { ConstrueFormEngine } from "@construe/engine";
 import type { IntentResolution } from "@construe/shared";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { IntentForm } from "../intent-form.js";
+import { ConstrueForm } from "../construe-form.js";
 import type { FormModel } from "../types.js";
 
 const mockModel: FormModel = {
@@ -26,7 +26,9 @@ const mockResolution: IntentResolution = {
   values: { age: 30, name: "Alice" },
 };
 
-function makeEngine(overrides?: Partial<IntentFormEngine>): IntentFormEngine {
+function makeEngine(
+  overrides?: Partial<ConstrueFormEngine>
+): ConstrueFormEngine {
   return {
     config: {
       models: [],
@@ -39,21 +41,21 @@ function makeEngine(overrides?: Partial<IntentFormEngine>): IntentFormEngine {
   };
 }
 
-describe("IntentForm", () => {
+describe("ConstrueForm", () => {
   it("renders idle state without prompt", () => {
     const engine = makeEngine();
-    render(<IntentForm engine={engine} />);
-    expect(screen.getByTestId("intent-form-idle")).toBeTruthy();
+    render(<ConstrueForm engine={engine} />);
+    expect(screen.getByTestId("construe-form-idle")).toBeTruthy();
   });
 
   it("auto-resolves on prompt prop and renders fields", async () => {
     const engine = makeEngine();
-    render(<IntentForm engine={engine} prompt="I need help" />);
+    render(<ConstrueForm engine={engine} prompt="I need help" />);
 
-    expect(screen.getByTestId("intent-form-loading")).toBeTruthy();
+    expect(screen.getByTestId("construe-form-loading")).toBeTruthy();
 
     await waitFor(() => {
-      expect(screen.getByTestId("intent-form")).toBeTruthy();
+      expect(screen.getByTestId("construe-form")).toBeTruthy();
     });
 
     expect(screen.getByLabelText("Name")).toBeTruthy();
@@ -67,10 +69,10 @@ describe("IntentForm", () => {
         hiddenFields: new Set<string>(["age"]),
       }),
     });
-    render(<IntentForm engine={engine} prompt="prompt" />);
+    render(<ConstrueForm engine={engine} prompt="prompt" />);
 
     await waitFor(() => {
-      expect(screen.getByTestId("intent-form")).toBeTruthy();
+      expect(screen.getByTestId("construe-form")).toBeTruthy();
     });
 
     expect(screen.getByLabelText("Name")).toBeTruthy();
@@ -81,13 +83,13 @@ describe("IntentForm", () => {
     const engine = makeEngine({
       resolveIntent: vi.fn().mockRejectedValue(new Error("Provider error")),
     });
-    render(<IntentForm engine={engine} prompt="prompt" />);
+    render(<ConstrueForm engine={engine} prompt="prompt" />);
 
     await waitFor(() => {
-      expect(screen.getByTestId("intent-form-error")).toBeTruthy();
+      expect(screen.getByTestId("construe-form-error")).toBeTruthy();
     });
 
-    expect(screen.getByTestId("intent-form-error").textContent).toBe(
+    expect(screen.getByTestId("construe-form-error").textContent).toBe(
       "Provider error"
     );
   });
@@ -95,10 +97,12 @@ describe("IntentForm", () => {
   it("calls onSubmit with current values", async () => {
     const engine = makeEngine();
     const onSubmit = vi.fn();
-    render(<IntentForm engine={engine} onSubmit={onSubmit} prompt="prompt" />);
+    render(
+      <ConstrueForm engine={engine} onSubmit={onSubmit} prompt="prompt" />
+    );
 
     await waitFor(() => {
-      expect(screen.getByTestId("intent-form")).toBeTruthy();
+      expect(screen.getByTestId("construe-form")).toBeTruthy();
     });
 
     await act(async () => {

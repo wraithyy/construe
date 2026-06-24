@@ -1,14 +1,14 @@
 import type { IntentResolution, StandardSchemaV1 } from "@construe/shared";
-import { IntentFormError, validateStandard } from "@construe/shared";
+import { ConstrueFormError, validateStandard } from "@construe/shared";
 import type { AiProviderInput, AiProviderOutput } from "./model.js";
 import { ModelRegistry } from "./model-registry.js";
 import { evaluateRules } from "./rule-engine.js";
 import { parseStructuredOutput } from "./structured-output-parser.js";
 import { routeThroughTiers } from "./tier-router.js";
 import type {
+  ConstrueFormConfig,
+  ConstrueFormEngine,
   FieldComponentsMap,
-  IntentFormConfig,
-  IntentFormEngine,
 } from "./types.js";
 
 function extractConfidence(output: AiProviderOutput): number {
@@ -16,22 +16,22 @@ function extractConfidence(output: AiProviderOutput): number {
   return parsed.confidence;
 }
 
-function validateConfig(config: IntentFormConfig): void {
+function validateConfig(config: ConstrueFormConfig): void {
   if (config.models.length === 0) {
-    throw new IntentFormError("CONFIG", "models must not be empty");
+    throw new ConstrueFormError("CONFIG", "models must not be empty");
   }
   const ids = config.models.map((m) => m.id);
   const unique = new Set(ids);
   if (unique.size !== ids.length) {
-    throw new IntentFormError("CONFIG", "model IDs must be unique");
+    throw new ConstrueFormError("CONFIG", "model IDs must be unique");
   }
   const hasProvider = config.provider !== undefined;
   const hasTiers = config.tiers !== undefined && config.tiers.length > 0;
   if (!(hasProvider || hasTiers)) {
-    throw new IntentFormError("CONFIG", "provide either provider or tiers");
+    throw new ConstrueFormError("CONFIG", "provide either provider or tiers");
   }
   if (hasProvider && hasTiers) {
-    throw new IntentFormError(
+    throw new ConstrueFormError(
       "CONFIG",
       "provide either provider or tiers, not both"
     );
@@ -39,7 +39,7 @@ function validateConfig(config: IntentFormConfig): void {
 }
 
 async function fetchProviderOutput(
-  config: IntentFormConfig,
+  config: ConstrueFormConfig,
   input: AiProviderInput
 ): Promise<{ output: AiProviderOutput; tierId?: string }> {
   if (config.tiers && config.tiers.length > 0) {
@@ -51,13 +51,15 @@ async function fetchProviderOutput(
     return { output: result.output, tierId: result.tierId };
   }
   if (!config.provider) {
-    throw new IntentFormError("PROVIDER", "No provider configured");
+    throw new ConstrueFormError("PROVIDER", "No provider configured");
   }
   return { output: await config.provider.generateStructured(input) };
 }
 
-/** Creates an IntentForm engine from the given configuration. */
-export function createIntentForm(config: IntentFormConfig): IntentFormEngine {
+/** Creates an ConstrueForm engine from the given configuration. */
+export function createConstrueForm(
+  config: ConstrueFormConfig
+): ConstrueFormEngine {
   validateConfig(config);
 
   const registry = new ModelRegistry();
@@ -98,7 +100,7 @@ export function createIntentForm(config: IntentFormConfig): IntentFormEngine {
 
           const model = registry.get(parsed.modelId);
           if (!model) {
-            throw new IntentFormError(
+            throw new ConstrueFormError(
               "UNKNOWN_MODEL",
               `Unknown model "${parsed.modelId}" returned by provider`
             );

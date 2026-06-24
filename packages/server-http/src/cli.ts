@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { createIntentForm } from "@construe/engine";
+import { createConstrueForm } from "@construe/engine";
 import type { AuthConfig } from "./auth.js";
 import { loadConfig } from "./config.js";
 import type { CorsConfig } from "./cors.js";
@@ -11,7 +11,7 @@ async function main(): Promise<void> {
 
   if (!config.authToken) {
     process.stderr.write(
-      "Warning: INTENTFORM_AUTH_TOKEN not set — server is unauthenticated\n"
+      "Warning: CONSTRUE_AUTH_TOKEN not set — server is unauthenticated\n"
     );
   }
 
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
 
   const provider = await providerMap[config.provider]();
 
-  const engine = createIntentForm({ provider, models });
+  const engine = createConstrueForm({ provider, models });
 
   const auth: AuthConfig = config.authToken
     ? { type: "bearer", token: config.authToken }

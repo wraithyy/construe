@@ -1,10 +1,10 @@
-import { createIntentForm } from "@construe/engine";
+import { createConstrueForm } from "@construe/engine";
 import type {
   FieldComponents,
   FieldRendererProps,
   FormModel,
 } from "@construe/form";
-import { IntentForm } from "@construe/form";
+import { ConstrueForm } from "@construe/form";
 import { openaiProvider } from "@construe/provider-openai";
 import { useMemo, useState } from "react";
 import { z } from "zod";
@@ -519,7 +519,7 @@ export default function Playground() {
     if (!apiKey.trim()) {
       return null;
     }
-    return createIntentForm({
+    return createConstrueForm({
       provider: openaiProvider({
         apiKey: apiKey.trim(),
         dangerouslyAllowBrowser: true,
@@ -657,7 +657,7 @@ export default function Playground() {
           >
             Form pre-filled from: "{activeIntent}"
           </p>
-          <IntentForm
+          <ConstrueForm
             components={components}
             engine={engine}
             prompt={activeIntent}

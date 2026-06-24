@@ -83,20 +83,20 @@ export const muiComponents: FieldComponents = {
 
 ```typescript
 // src/App.tsx
-import { createIntentForm } from '@construe/engine'
-import { IntentForm } from '@construe/form'
+import { createConstrueForm } from '@construe/engine'
+import { ConstrueForm } from '@construe/form'
 import { openaiProvider } from '@construe/provider-openai'
 import { muiComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [accidentReportModel],
 })
 
 export default function App() {
   return (
-    <IntentForm
+    <ConstrueForm
       engine={engine}
       components={muiComponents}
     />

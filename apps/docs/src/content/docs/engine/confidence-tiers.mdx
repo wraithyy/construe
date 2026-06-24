@@ -4,11 +4,11 @@ description: Automatically escalate to smarter models when AI confidence is low.
 ---
 
 ```typescript
-import { createIntentForm } from '@construe/engine'
+import { createConstrueForm } from '@construe/engine'
 import { openaiProvider } from '@construe/provider-openai'
 import { anthropicProvider } from '@construe/provider-anthropic'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   tiers: [
     {
       id: 'fast',
@@ -52,7 +52,7 @@ Escalation also triggers on:
 If you pass `provider` instead of `tiers`, all requests use that single provider:
 
 ```typescript
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ model: 'gpt-4o' }),
   models: [myModel],
 })

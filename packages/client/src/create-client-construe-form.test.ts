@@ -2,7 +2,7 @@ import type { FormModel } from "@construe/form";
 import type { IntentResolution } from "@construe/shared";
 import { serializeResolution } from "@construe/shared";
 import { describe, expect, it, vi } from "vitest";
-import { createClientIntentForm } from "./create-client-intent-form.js";
+import { createClientConstrueForm } from "./create-client-construe-form.js";
 
 const MODELS: FormModel[] = [
   {
@@ -36,11 +36,11 @@ function makeFetch(resolution: IntentResolution) {
   });
 }
 
-describe("createClientIntentForm", () => {
+describe("createClientConstrueForm", () => {
   describe("resolveIntent", () => {
     it("POSTs to the configured endpoint with the prompt", async () => {
       const fetchMock = makeFetch(makeResolution());
-      const engine = createClientIntentForm({
+      const engine = createClientConstrueForm({
         endpoint: "/api/intent",
         models: MODELS,
         fetch: fetchMock as unknown as typeof fetch,
@@ -58,7 +58,7 @@ describe("createClientIntentForm", () => {
 
     it("includes Content-Type header", async () => {
       const fetchMock = makeFetch(makeResolution());
-      const engine = createClientIntentForm({
+      const engine = createClientConstrueForm({
         endpoint: "/api/intent",
         models: MODELS,
         fetch: fetchMock as unknown as typeof fetch,
@@ -73,7 +73,7 @@ describe("createClientIntentForm", () => {
 
     it("forwards custom headers", async () => {
       const fetchMock = makeFetch(makeResolution());
-      const engine = createClientIntentForm({
+      const engine = createClientConstrueForm({
         endpoint: "/api/intent",
         models: MODELS,
         headers: { "X-CSRF-Token": "abc123" },
@@ -90,7 +90,7 @@ describe("createClientIntentForm", () => {
     it("deserializes the response into a full IntentResolution", async () => {
       const resolution = makeResolution();
       const fetchMock = makeFetch(resolution);
-      const engine = createClientIntentForm({
+      const engine = createClientConstrueForm({
         endpoint: "/api/intent",
         models: MODELS,
         fetch: fetchMock as unknown as typeof fetch,
@@ -112,7 +112,7 @@ describe("createClientIntentForm", () => {
         statusText: "Internal Server Error",
         json: vi.fn().mockResolvedValue({ error: "Provider timeout" }),
       });
-      const engine = createClientIntentForm({
+      const engine = createClientConstrueForm({
         endpoint: "/api/intent",
         models: MODELS,
         fetch: fetchMock as unknown as typeof fetch,
@@ -126,7 +126,7 @@ describe("createClientIntentForm", () => {
 
   describe("getModels", () => {
     it("returns the models passed in options", () => {
-      const engine = createClientIntentForm({
+      const engine = createClientConstrueForm({
         endpoint: "/api/intent",
         models: MODELS,
       });
@@ -136,7 +136,7 @@ describe("createClientIntentForm", () => {
 
   describe("getComponents", () => {
     it("returns an empty object when no components are provided", () => {
-      const engine = createClientIntentForm({
+      const engine = createClientConstrueForm({
         endpoint: "/api/intent",
         models: MODELS,
       });
@@ -145,7 +145,7 @@ describe("createClientIntentForm", () => {
 
     it("returns the components passed in options", () => {
       const components = { text: {} };
-      const engine = createClientIntentForm({
+      const engine = createClientConstrueForm({
         endpoint: "/api/intent",
         models: MODELS,
         components,

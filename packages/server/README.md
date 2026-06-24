@@ -14,10 +14,10 @@ pnpm add @construe/server @construe/engine @construe/provider-openai
 
 ```ts
 // app/api/intent/route.ts
-import { createIntentFormRoute } from "@construe/server";
+import { createConstrueFormRoute } from "@construe/server";
 import { openaiProvider } from "@construe/provider-openai";
 
-export const POST = createIntentFormRoute({
+export const POST = createConstrueFormRoute({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
   models: [
     {
@@ -35,12 +35,12 @@ export const POST = createIntentFormRoute({
 
 | Export | Purpose |
 | --- | --- |
-| `createIntentFormRoute(config)` | Returns Web Fetch API handler (Request → Response) |
+| `createConstrueFormRoute(config)` | Returns Web Fetch API handler (Request → Response) |
 
 ## See also
 
 - [Client](../client) — Browser-side integration
-- [Deploy Docs](https://wraithyy.github.io/IntentForm/deploy/server-side/) — Full setup guide
+- [Deploy Docs](https://wraithyy.github.io/construe/deploy/server-side/) — Full setup guide
 
 ## License
 

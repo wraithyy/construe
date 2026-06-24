@@ -13,10 +13,10 @@ pnpm add @construe/provider-anthropic
 ## Usage
 
 ```ts
-import { createIntentForm } from "@construe/engine";
+import { createConstrueForm } from "@construe/engine";
 import { anthropicProvider } from "@construe/provider-anthropic";
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: anthropicProvider({
     apiKey: process.env.ANTHROPIC_API_KEY,
     model: "claude-3-5-sonnet-20241022", // optional; default: claude-3-5-haiku-20241022
@@ -52,7 +52,7 @@ const result = await engine.parse("user intent");
 
 ## See also
 
-- [Providers](https://wraithyy.github.io/IntentForm/engine/providers/) — All provider options
+- [Providers](https://wraithyy.github.io/construe/engine/providers/) — All provider options
 - [Anthropic API Docs](https://docs.anthropic.com/)
 
 ## License

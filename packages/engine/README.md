@@ -2,7 +2,7 @@
 
 > The kernel: transforms natural language intent into structured output via pluggable AI providers and a reusable rule engine.
 
-[Construe](https://wraithyy.github.io/IntentForm/) — AI-powered structured output. The `@construe/engine` is the domain-agnostic kernel shared by both products: [`@construe/form`](../form) (intent→validated form) and [`@construe/query`](../query) (intent→query spec).
+[Construe](https://wraithyy.github.io/construe/) — AI-powered structured output. The `@construe/engine` is the domain-agnostic kernel shared by both products: [`@construe/form`](../form) (intent→validated form) and [`@construe/query`](../query) (intent→query spec).
 
 **Golden rule:** The AI emits only structured JSON. Never JSX, HTML, SQL, imperative actions, or side effects. Models validate and route the output; adapters render it.
 
@@ -15,7 +15,7 @@ pnpm add @construe/engine
 ## Usage
 
 ```ts
-import { createIntentForm, defineModel } from "@construe/engine";
+import { createConstrueForm, defineModel } from "@construe/engine";
 import { openaiProvider } from "@construe/provider-openai";
 import { z } from "zod";
 
@@ -50,7 +50,7 @@ const accidentModel = defineModel({
   ],
 });
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
   models: [accidentModel],
 });
@@ -71,7 +71,7 @@ const result = await engine.parse(
 Escalate from cheap to premium LLMs based on confidence:
 
 ```ts
-const engine = createIntentForm({
+const engine = createConstrueForm({
   tiers: [
     { id: "fast", threshold: 0.72, provider: fastProvider },
     { id: "smart", threshold: 0.88, provider: smartProvider },
@@ -100,7 +100,7 @@ when("field").has("substring").require("field2");
 
 | Export | Purpose |
 | --- | --- |
-| `createIntentForm(config)` | Engine factory; returns resolver that parses intent → `ParseResult` |
+| `createConstrueForm(config)` | Engine factory; returns resolver that parses intent → `ParseResult` |
 | `defineModel(spec)` | Type-safe model definition helper |
 | `when(field, value)` | Start a conditional rule builder |
 | `rules: { evaluate }` | Rule evaluation; used internally and in tests |
@@ -118,8 +118,8 @@ when("field").has("substring").require("field2");
 
 ## See also
 
-- [Engine Docs](https://wraithyy.github.io/IntentForm/engine/intent-flow/) — full architecture, intent flow, rule system
-- [Providers](https://wraithyy.github.io/IntentForm/engine/providers/) — OpenAI, Anthropic, Google, Ollama, Vercel
+- [Engine Docs](https://wraithyy.github.io/construe/engine/intent-flow/) — full architecture, intent flow, rule system
+- [Providers](https://wraithyy.github.io/construe/engine/providers/) — OpenAI, Anthropic, Google, Ollama, Vercel
 - [Form](../form) — React renderer for `@construe/form`
 - [Query](../query) — Intent resolver for query specs
 

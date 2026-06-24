@@ -13,10 +13,10 @@ pnpm add @construe/provider-google
 ## Usage
 
 ```ts
-import { createIntentForm } from "@construe/engine";
+import { createConstrueForm } from "@construe/engine";
 import { googleProvider } from "@construe/provider-google";
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: googleProvider({
     apiKey: process.env.GOOGLE_API_KEY,
     model: "gemini-2.0-flash", // optional; default: gemini-1.5-flash
@@ -52,7 +52,7 @@ const result = await engine.parse("user intent");
 
 ## See also
 
-- [Providers](https://wraithyy.github.io/IntentForm/engine/providers/) — All provider options
+- [Providers](https://wraithyy.github.io/construe/engine/providers/) — All provider options
 - [Google AI Docs](https://ai.google.dev/)
 
 ## License

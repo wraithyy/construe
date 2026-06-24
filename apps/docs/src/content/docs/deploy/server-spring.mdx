@@ -27,7 +27,7 @@ public class IntentController {
         String intent = body.get("intent");
 
         // Call OpenAI directly or via Spring AI
-        // Return the same shape IntentForm expects:
+        // Return the same shape ConstrueForm expects:
         // { model, values, fieldRelevance, confidence }
         Map<String, Object> result = callOpenAi(intent, apiKey);
         return ResponseEntity.ok(result);
@@ -65,18 +65,18 @@ export function springProvider(baseUrl: string): AiProvider {
 
 ```typescript
 // src/App.tsx
-import { createIntentForm } from '@construe/engine'
-import { IntentForm } from '@construe/form'
+import { createConstrueForm } from '@construe/engine'
+import { ConstrueForm } from '@construe/form'
 import { springProvider } from './providers/spring-provider'
 import { accidentReportModel } from './models/accident-report'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: springProvider('http://localhost:8080'),
   models: [accidentReportModel],
 })
 
 export default function App() {
-  return <IntentForm engine={engine} />
+  return <ConstrueForm engine={engine} />
 }
 ```
 

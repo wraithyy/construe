@@ -1,5 +1,5 @@
-import { useRHFIntentForm } from "@construe/adapter-react-hook-form";
-import { createIntentForm } from "@construe/engine";
+import { useRHFConstrueForm } from "@construe/adapter-react-hook-form";
+import { createConstrueForm } from "@construe/engine";
 import type { FieldType } from "@construe/form";
 import { openaiProvider } from "@construe/provider-openai";
 import {
@@ -29,7 +29,7 @@ export function App() {
 
   const engine = useMemo(
     () =>
-      createIntentForm({
+      createConstrueForm({
         components: muiComponents,
         models: MODELS,
         provider: openaiProvider({ apiKey, dangerouslyAllowBrowser: true }),
@@ -38,7 +38,7 @@ export function App() {
   );
 
   const { error, form, onSubmit, resolution, resolve, status } =
-    useRHFIntentForm(engine, {
+    useRHFConstrueForm(engine, {
       onSubmit: (values) => {
         setSubmittedValues(values);
       },
@@ -57,7 +57,7 @@ export function App() {
   return (
     <Box maxWidth={680} mx="auto" px={2} py={4}>
       <Typography fontWeight={700} mb={1} variant="h4">
-        IntentForm — MUI Example
+        ConstrueForm — MUI Example
       </Typography>
       <Typography color="text.secondary" mb={4} variant="body1">
         Type your intent, get a prefilled MUI form

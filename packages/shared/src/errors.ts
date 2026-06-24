@@ -1,20 +1,20 @@
-export type IntentFormErrorCode =
+export type ConstrueFormErrorCode =
   | "CONFIG"
   | "PARSE"
   | "PROVIDER"
   | "UNKNOWN_MODEL"
   | "VALIDATION";
 
-export class IntentFormError extends Error {
-  readonly code: IntentFormErrorCode;
+export class ConstrueFormError extends Error {
+  readonly code: ConstrueFormErrorCode;
 
   constructor(
-    code: IntentFormErrorCode,
+    code: ConstrueFormErrorCode,
     message: string,
     options?: ErrorOptions
   ) {
     super(message, options);
-    this.name = "IntentFormError";
+    this.name = "ConstrueFormError";
     this.code = code;
   }
 }

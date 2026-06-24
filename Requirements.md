@@ -1,12 +1,12 @@
 :::writing{variant=“standard” id=“48220”}
 
-IntentForm — Full Development Brief for AI Engineering Agent
+ConstrueForm — Full Development Brief for AI Engineering Agent
 
 Mission
 
-Build IntentForm, a production-grade open-source library for React ecosystems that transforms natural language user intent into dynamic, validated forms using pluggable AI providers.
+Build ConstrueForm, a production-grade open-source library for React ecosystems that transforms natural language user intent into dynamic, validated forms using pluggable AI providers.
 
-IntentForm should become the leading OSS solution for:
+ConstrueForm should become the leading OSS solution for:
 
 Intent → Structured Form → Validated Submission
 
@@ -25,7 +25,7 @@ Developers provide:
 	4.	Conditional visibility rules
 	5.	AI model providers / confidence tiers
 
-IntentForm handles:
+ConstrueForm handles:
 	•	intent detection
 	•	form model selection
 	•	field relevance scoring
@@ -51,7 +51,7 @@ AI may only generate structured JSON outputs.
 
 Primary Example
 
-<IntentForm prompt="I hit a deer near Prague." />
+<ConstrueForm prompt="I hit a deer near Prague." />
 
 System output:
 	•	model = accidentReport
@@ -65,7 +65,7 @@ System output:
 
 Strategic Product Positioning
 
-IntentForm should be:
+ConstrueForm should be:
 	•	developer-first
 	•	TypeScript-first
 	•	framework-friendly
@@ -135,7 +135,7 @@ Use subagents frequently where parallelization or specialization improves qualit
 
 Non-Negotiable Open Source Standards
 
-IntentForm must feel like a serious OSS project suitable for GitHub traction.
+ConstrueForm must feel like a serious OSS project suitable for GitHub traction.
 
 Must include:
 	•	clean architecture
@@ -231,7 +231,7 @@ Features
 
 Deliverables
 
-createIntentForm(...)
+createConstrueForm(...)
 registerModels(...)
 registerProviders(...)
 
@@ -248,7 +248,7 @@ Goal
 Usable React experience.
 
 Features
-	•	<IntentForm />
+	•	<ConstrueForm />
 	•	hooks
 	•	renderer engine
 	•	loading states
@@ -349,7 +349,7 @@ Phase 7 — Debugging & Developer Tools
 
 Features
 
-<IntentFormDebugPanel />
+<ConstrueFormDebugPanel />
 
 Display:
 	•	provider used
@@ -419,13 +419,13 @@ Public API Goals
 
 Should feel elegant:
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   adapter: tanstackAdapter(),
   provider: openaiProvider(),
   models: [...]
 })
 
-<IntentForm engine={engine} />
+<ConstrueForm engine={engine} />
 
 
 ⸻
@@ -464,7 +464,7 @@ Model Definition Contract
 
 Success Metrics
 
-IntentForm should be considered successful if:
+ConstrueForm should be considered successful if:
 	•	developer can integrate in under 15 minutes
 	•	examples run instantly
 	•	JSON outputs are reliable

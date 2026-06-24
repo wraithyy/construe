@@ -1,6 +1,6 @@
-import type { IntentFormEngine } from "@construe/engine";
-import type { IntentFormStatus } from "@construe/form";
-import { useIntentForm } from "@construe/form";
+import type { ConstrueFormEngine } from "@construe/engine";
+import type { ConstrueFormStatus } from "@construe/form";
+import { useConstrueForm } from "@construe/form";
 import type { IntentResolution, StandardSchemaV1 } from "@construe/shared";
 import { validateStandard } from "@construe/shared";
 import type { ReactFormApi } from "@tanstack/react-form";
@@ -12,24 +12,24 @@ export type TanStackFormInstance = ReturnType<
 > &
   ReactFormApi<Record<string, unknown>, undefined>;
 
-export interface UseTanStackIntentFormOptions {
+export interface UseTanStackConstrueFormOptions {
   onSubmit?: (values: Record<string, unknown>) => void | Promise<void>;
 }
 
-export interface UseTanStackIntentFormReturn {
+export interface UseTanStackConstrueFormReturn {
   error: string | null;
   form: TanStackFormInstance;
   reset: () => void;
   resolution: IntentResolution | null;
   resolve: (prompt: string) => Promise<void>;
-  status: IntentFormStatus;
+  status: ConstrueFormStatus;
 }
 
-export function useTanStackIntentForm(
-  engine: IntentFormEngine,
-  options?: UseTanStackIntentFormOptions
-): UseTanStackIntentFormReturn {
-  const { error, resolution, reset, resolve, status } = useIntentForm(engine);
+export function useTanStackConstrueForm(
+  engine: ConstrueFormEngine,
+  options?: UseTanStackConstrueFormOptions
+): UseTanStackConstrueFormReturn {
+  const { error, resolution, reset, resolve, status } = useConstrueForm(engine);
   const onSubmitRef = useRef(options?.onSubmit);
   onSubmitRef.current = options?.onSubmit;
 

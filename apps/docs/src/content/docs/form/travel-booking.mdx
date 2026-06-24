@@ -88,19 +88,19 @@ export const travelBookingModel: FormModel = {
 
 ```typescript
 // App.tsx
-import { createIntentForm } from '@construe/engine'
-import { IntentForm } from '@construe/form'
+import { createConstrueForm } from '@construe/engine'
+import { ConstrueForm } from '@construe/form'
 import { openaiProvider } from '@construe/provider-openai'
 import { travelBookingModel } from './models/travel-booking'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [travelBookingModel],
 })
 
 export default function TravelBookingPage() {
   return (
-    <IntentForm
+    <ConstrueForm
       engine={engine}
       onSubmit={(values) => console.log('Booking:', values)}
     />

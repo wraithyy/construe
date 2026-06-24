@@ -1,6 +1,6 @@
 import type React from "react";
 import { useState } from "react";
-import type { IntentFormDebugPanelProps } from "./types.js";
+import type { ConstrueFormDebugPanelProps } from "./types.js";
 
 const STATUS_COLORS: Record<string, string> = {
   idle: "#6b7280",
@@ -378,8 +378,8 @@ function DebugPanelContent(p: DebugContentProps): React.ReactElement {
   );
 }
 
-export function IntentFormDebugPanel(
-  props: IntentFormDebugPanelProps
+export function ConstrueFormDebugPanel(
+  props: ConstrueFormDebugPanelProps
 ): React.ReactElement {
   const [open, setOpen] = useState(false);
 
@@ -436,7 +436,7 @@ export function IntentFormDebugPanel(
           {open ? "▼" : "▶"}
         </span>
         <span style={{ color: "#888", fontSize: "11px", fontWeight: 700 }}>
-          IntentForm Debug
+          ConstrueForm Debug
         </span>
         <StatusBadge status={status} />
         {modelId && (

@@ -13,15 +13,15 @@ pnpm add @construe/adapter-tanstack-form @tanstack/react-form @construe/engine @
 ## Usage
 
 ```tsx
-import { useTanStackIntentForm } from "@construe/adapter-tanstack-form";
+import { useTanStackConstrueForm } from "@construe/adapter-tanstack-form";
 import { useForm } from "@tanstack/react-form";
-import { createIntentForm } from "@construe/engine";
+import { createConstrueForm } from "@construe/engine";
 
-const engine = createIntentForm({ /* ... */ });
+const engine = createConstrueForm({ /* ... */ });
 
 export function MyForm() {
   const form = useForm({ defaultValues: {} });
-  const { setFormValues, isLoading } = useTanStackIntentForm(
+  const { setFormValues, isLoading } = useTanStackConstrueForm(
     engine,
     form,
     "myModel"
@@ -35,8 +35,8 @@ export function MyForm() {
 
 | Export | Purpose |
 | --- | --- |
-| `TanStackIntentForm` | Component wrapper |
-| `useTanStackIntentForm` | Hook; syncs engine results to TanStack Form |
+| `TanStackConstrueForm` | Component wrapper |
+| `useTanStackConstrueForm` | Hook; syncs engine results to TanStack Form |
 
 ## Peer dependencies
 
@@ -44,7 +44,7 @@ export function MyForm() {
 
 ## See also
 
-- [Adapters](https://wraithyy.github.io/IntentForm/form/adapters/) — Adapter patterns
+- [Adapters](https://wraithyy.github.io/construe/form/adapters/) — Adapter patterns
 - [TanStack Form Docs](https://tanstack.com/form/latest)
 
 ## License

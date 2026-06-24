@@ -87,20 +87,20 @@ export const shadcnComponents: FieldComponents = {
 
 ```typescript
 // src/App.tsx
-import { createIntentForm } from '@construe/engine'
-import { IntentForm } from '@construe/form'
+import { createConstrueForm } from '@construe/engine'
+import { ConstrueForm } from '@construe/form'
 import { openaiProvider } from '@construe/provider-openai'
 import { shadcnComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [accidentReportModel],
 })
 
 export default function App() {
   return (
-    <IntentForm
+    <ConstrueForm
       engine={engine}
       components={shadcnComponents}
     />
@@ -109,5 +109,5 @@ export default function App() {
 ```
 
 :::tip
-Wrap the `<IntentForm />` in a shadcn `<Card>` or `<Form>` shell to match the rest of your app's form styling conventions.
+Wrap the `<ConstrueForm />` in a shadcn `<Card>` or `<Form>` shell to match the rest of your app's form styling conventions.
 :::

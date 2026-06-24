@@ -1,5 +1,5 @@
-import { createIntentForm } from "@construe/engine";
-import { IntentForm } from "@construe/form";
+import { createConstrueForm } from "@construe/engine";
+import { ConstrueForm } from "@construe/form";
 import { openaiProvider } from "@construe/provider-openai";
 import { useMemo, useState } from "react";
 import { accidentReportModel, contactFormModel } from "./models.js";
@@ -24,7 +24,7 @@ function FormDemo() {
 
   const engine = useMemo(
     () =>
-      createIntentForm({
+      createConstrueForm({
         models: MODELS,
         provider: openaiProvider({ apiKey, dangerouslyAllowBrowser: true }),
       }),
@@ -128,7 +128,7 @@ function FormDemo() {
             border: "1px solid #e5e5e5",
           }}
         >
-          <IntentForm
+          <ConstrueForm
             engine={engine}
             onSubmit={handleSubmit}
             prompt={activePrompt}
@@ -186,7 +186,7 @@ export function App() {
       }}
     >
       <h1 style={{ margin: "0 0 16px", fontSize: 28, fontWeight: 700 }}>
-        IntentForm Playground
+        ConstrueForm Playground
       </h1>
 
       <div style={{ display: "flex", gap: 10, marginBottom: 24 }}>

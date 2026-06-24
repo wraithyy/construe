@@ -26,7 +26,7 @@ function resolveApiKey(
     ollama: undefined,
   };
   const providerKey = providerKeyMap[provider];
-  const fallback = env.INTENTFORM_API_KEY;
+  const fallback = env.CONSTRUE_API_KEY;
   const resolved = providerKey ?? fallback ?? "";
   return resolved;
 }
@@ -42,21 +42,19 @@ function parseCorsOrigins(raw: string | undefined): string[] | undefined {
 }
 
 const envSchema = z.object({
-  INTENTFORM_PROVIDER: z
+  CONSTRUE_PROVIDER: z
     .string()
     .optional()
     .default("openai")
     .pipe(providerSchema),
-  INTENTFORM_MODELS_PATH: z
-    .string()
-    .min(1, "INTENTFORM_MODELS_PATH is required"),
-  INTENTFORM_PORT: z.coerce.number().int().positive().default(3001),
-  INTENTFORM_HOST: z.string().optional().default("0.0.0.0"),
-  INTENTFORM_PATH: z.string().optional().default("/api/intent"),
-  INTENTFORM_AUTH_TOKEN: z.string().optional(),
-  INTENTFORM_CORS_ORIGIN: z.string().optional(),
-  INTENTFORM_OLLAMA_BASE_URL: z.string().url().optional(),
-  INTENTFORM_LOG_LEVEL: z
+  CONSTRUE_MODELS_PATH: z.string().min(1, "CONSTRUE_MODELS_PATH is required"),
+  CONSTRUE_PORT: z.coerce.number().int().positive().default(3001),
+  CONSTRUE_HOST: z.string().optional().default("0.0.0.0"),
+  CONSTRUE_PATH: z.string().optional().default("/api/intent"),
+  CONSTRUE_AUTH_TOKEN: z.string().optional(),
+  CONSTRUE_CORS_ORIGIN: z.string().optional(),
+  CONSTRUE_OLLAMA_BASE_URL: z.string().url().optional(),
+  CONSTRUE_LOG_LEVEL: z
     .enum(["debug", "info", "warn", "error"])
     .optional()
     .default("info"),
@@ -74,13 +72,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   }
 
   const data = result.data;
-  const provider = data.INTENTFORM_PROVIDER;
+  const provider = data.CONSTRUE_PROVIDER;
   const apiKey = resolveApiKey(provider, env);
 
   if (provider !== "ollama" && !apiKey) {
     process.stderr.write(
       `Configuration error — API key required for provider "${provider}". ` +
-        `Set ${provider.toUpperCase()}_API_KEY or INTENTFORM_API_KEY.\n`
+        `Set ${provider.toUpperCase()}_API_KEY or CONSTRUE_API_KEY.\n`
     );
     process.exit(1);
   }
@@ -88,13 +86,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   return {
     provider,
     apiKey,
-    ollamaBaseUrl: data.INTENTFORM_OLLAMA_BASE_URL,
-    modelsPath: data.INTENTFORM_MODELS_PATH,
-    port: data.INTENTFORM_PORT,
-    host: data.INTENTFORM_HOST,
-    path: data.INTENTFORM_PATH,
-    authToken: data.INTENTFORM_AUTH_TOKEN,
-    corsOrigins: parseCorsOrigins(data.INTENTFORM_CORS_ORIGIN),
-    logLevel: data.INTENTFORM_LOG_LEVEL,
+    ollamaBaseUrl: data.CONSTRUE_OLLAMA_BASE_URL,
+    modelsPath: data.CONSTRUE_MODELS_PATH,
+    port: data.CONSTRUE_PORT,
+    host: data.CONSTRUE_HOST,
+    path: data.CONSTRUE_PATH,
+    authToken: data.CONSTRUE_AUTH_TOKEN,
+    corsOrigins: parseCorsOrigins(data.CONSTRUE_CORS_ORIGIN),
+    logLevel: data.CONSTRUE_LOG_LEVEL,
   };
 }

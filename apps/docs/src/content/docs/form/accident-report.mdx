@@ -80,11 +80,11 @@ export const accidentReportModel: FormModel = {
 
 ```typescript
 // engine.ts
-import { createIntentForm } from '@construe/engine'
+import { createConstrueForm } from '@construe/engine'
 import { openaiProvider } from '@construe/provider-openai'
 import { accidentReportModel } from './models/accident-report'
 
-export const engine = createIntentForm({
+export const engine = createConstrueForm({
   provider: openaiProvider({
     apiKey: process.env.OPENAI_API_KEY!,
   }),
@@ -96,7 +96,7 @@ export const engine = createIntentForm({
 
 ```typescript
 // AccidentReportPage.tsx
-import { IntentForm } from '@construe/form'
+import { ConstrueForm } from '@construe/form'
 import { engine } from './engine'
 
 export default function AccidentReportPage() {
@@ -104,7 +104,7 @@ export default function AccidentReportPage() {
     <div style={{ maxWidth: 600, margin: '0 auto', padding: 24 }}>
       <h1>Report an Incident</h1>
       <p>Describe what happened and the form will pre-fill based on your description.</p>
-      <IntentForm
+      <ConstrueForm
         engine={engine}
         onSubmit={(values) => {
           console.log('Submitted:', values)

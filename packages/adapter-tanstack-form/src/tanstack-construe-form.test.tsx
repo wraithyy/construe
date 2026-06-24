@@ -1,9 +1,9 @@
-import type { IntentFormEngine } from "@construe/engine";
+import type { ConstrueFormEngine } from "@construe/engine";
 import type { FormModel } from "@construe/form";
 import type { IntentResolution } from "@construe/shared";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { RHFIntentForm } from "./rhf-intent-form.js";
+import { TanStackConstrueForm } from "./tanstack-construe-form.js";
 
 const mockModel: FormModel = {
   id: "claim",
@@ -24,10 +24,12 @@ const mockResolution: IntentResolution = {
   hiddenFields: new Set<string>(),
   modelId: "claim",
   requiredFields: new Set<string>(["name"]),
-  values: { name: "Jane Doe", email: "jane@example.com", description: "" },
+  values: { name: "John Doe", email: "john@example.com", description: "" },
 };
 
-function makeEngine(overrides?: Partial<IntentFormEngine>): IntentFormEngine {
+function makeEngine(
+  overrides?: Partial<ConstrueFormEngine>
+): ConstrueFormEngine {
   return {
     config: {
       models: [mockModel],
@@ -40,25 +42,29 @@ function makeEngine(overrides?: Partial<IntentFormEngine>): IntentFormEngine {
   };
 }
 
-describe("RHFIntentForm", () => {
+describe("TanStackConstrueForm", () => {
   it("renders idle state when no prompt prop is given", () => {
     const engine = makeEngine();
-    render(<RHFIntentForm engine={engine} />);
-    screen.getByTestId("rhf-intent-form-idle");
+    render(<TanStackConstrueForm engine={engine} />);
+    screen.getByTestId("tanstack-construe-form-idle");
   });
 
   it("renders form after resolving a prompt", async () => {
     const engine = makeEngine();
-    render(<RHFIntentForm engine={engine} prompt="I need to file a claim" />);
-    await waitFor(() => screen.getByTestId("rhf-intent-form"));
+    render(
+      <TanStackConstrueForm engine={engine} prompt="I need to file a claim" />
+    );
+    await waitFor(() => screen.getByTestId("tanstack-construe-form"));
   });
 
   it("prefills input values from resolution.values", async () => {
     const engine = makeEngine();
-    render(<RHFIntentForm engine={engine} prompt="I need to file a claim" />);
-    await waitFor(() => screen.getByTestId("rhf-intent-form"));
+    render(
+      <TanStackConstrueForm engine={engine} prompt="I need to file a claim" />
+    );
+    await waitFor(() => screen.getByTestId("tanstack-construe-form"));
     const nameInput = screen.getByLabelText("Full Name") as HTMLInputElement;
-    expect(nameInput.value).toBe("Jane Doe");
+    expect(nameInput.value).toBe("John Doe");
   });
 
   it("does not render hidden fields", async () => {
@@ -69,8 +75,10 @@ describe("RHFIntentForm", () => {
     const engine = makeEngine({
       resolveIntent: vi.fn().mockResolvedValue(resolution),
     });
-    render(<RHFIntentForm engine={engine} prompt="I need to file a claim" />);
-    await waitFor(() => screen.getByTestId("rhf-intent-form"));
+    render(
+      <TanStackConstrueForm engine={engine} prompt="I need to file a claim" />
+    );
+    await waitFor(() => screen.getByTestId("tanstack-construe-form"));
     expect(screen.queryByLabelText("Email")).toBeNull();
   });
 
@@ -80,21 +88,23 @@ describe("RHFIntentForm", () => {
         .fn()
         .mockRejectedValue(new Error("Provider unavailable")),
     });
-    render(<RHFIntentForm engine={engine} prompt="I need to file a claim" />);
-    await waitFor(() => screen.getByTestId("rhf-intent-form-error"));
+    render(
+      <TanStackConstrueForm engine={engine} prompt="I need to file a claim" />
+    );
+    await waitFor(() => screen.getByTestId("tanstack-construe-form-error"));
   });
 
   it("calls onSubmit with form values when the form is submitted", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     const engine = makeEngine();
     render(
-      <RHFIntentForm
+      <TanStackConstrueForm
         engine={engine}
         onSubmit={onSubmit}
         prompt="I need to file a claim"
       />
     );
-    await waitFor(() => screen.getByTestId("rhf-intent-form"));
+    await waitFor(() => screen.getByTestId("tanstack-construe-form"));
     await act(async () => {
       screen.getByRole("button", { name: "Submit" }).click();
     });

@@ -1,5 +1,5 @@
-export type { IntentFormErrorCode } from "./errors.js";
-export { IntentFormError } from "./errors.js";
+export type { ConstrueFormErrorCode } from "./errors.js";
+export { ConstrueFormError } from "./errors.js";
 export type { SerializableResolution } from "./serialization.js";
 export {
   deserializeResolution,

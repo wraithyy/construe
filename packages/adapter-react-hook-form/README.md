@@ -13,15 +13,15 @@ pnpm add @construe/adapter-react-hook-form react-hook-form @construe/engine @con
 ## Usage
 
 ```tsx
-import { useRHFIntentForm } from "@construe/adapter-react-hook-form";
+import { useRHFConstrueForm } from "@construe/adapter-react-hook-form";
 import { useForm } from "react-hook-form";
-import { createIntentForm } from "@construe/engine";
+import { createConstrueForm } from "@construe/engine";
 
-const engine = createIntentForm({ /* ... */ });
+const engine = createConstrueForm({ /* ... */ });
 
 export function MyForm() {
   const methods = useForm({});
-  const { setFormValues, isLoading } = useRHFIntentForm(
+  const { setFormValues, isLoading } = useRHFConstrueForm(
     engine,
     methods,
     "myModel"
@@ -35,8 +35,8 @@ export function MyForm() {
 
 | Export | Purpose |
 | --- | --- |
-| `RHFIntentForm` | Component wrapper |
-| `useRHFIntentForm` | Hook; syncs engine results to React Hook Form |
+| `RHFConstrueForm` | Component wrapper |
+| `useRHFConstrueForm` | Hook; syncs engine results to React Hook Form |
 
 ## Peer dependencies
 
@@ -44,7 +44,7 @@ export function MyForm() {
 
 ## See also
 
-- [Adapters](https://wraithyy.github.io/IntentForm/form/adapters/) — Adapter patterns
+- [Adapters](https://wraithyy.github.io/construe/form/adapters/) — Adapter patterns
 - [React Hook Form Docs](https://react-hook-form.com/)
 
 ## License

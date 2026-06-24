@@ -2,20 +2,20 @@ import type { FormEvent, ReactElement } from "react";
 import { useEffect } from "react";
 import { FieldRenderer } from "./field-renderer.js";
 import type {
+  ConstrueFormProps,
   FieldComponents,
   FieldDefinition,
-  IntentFormProps,
 } from "./types.js";
-import { useIntentForm } from "./use-intent-form.js";
+import { useConstrueForm } from "./use-construe-form.js";
 
-export function IntentForm({
+export function ConstrueForm({
   components,
   engine,
   onSubmit,
   prompt,
-}: IntentFormProps): ReactElement {
+}: ConstrueFormProps): ReactElement {
   const { error, resolution, resolve, status, updateValue, values } =
-    useIntentForm(engine);
+    useConstrueForm(engine);
 
   useEffect(() => {
     if (prompt) {
@@ -24,20 +24,20 @@ export function IntentForm({
   }, [prompt, resolve]);
 
   if (status === "loading") {
-    return <div data-testid="intent-form-loading">Loading…</div>;
+    return <div data-testid="construe-form-loading">Loading…</div>;
   }
 
   if (status === "error") {
-    return <div data-testid="intent-form-error">{error}</div>;
+    return <div data-testid="construe-form-error">{error}</div>;
   }
 
   if (!resolution) {
-    return <div data-testid="intent-form-idle" />;
+    return <div data-testid="construe-form-idle" />;
   }
 
   const model = engine.getModels().find((m) => m.id === resolution.modelId);
   if (!model) {
-    return <div data-testid="intent-form-idle" />;
+    return <div data-testid="construe-form-idle" />;
   }
 
   // Fields are guaranteed to be FieldDefinition[] at runtime (FormModel uses FieldDefinition)
@@ -59,7 +59,7 @@ export function IntentForm({
   };
 
   return (
-    <form data-testid="intent-form" onSubmit={handleSubmit}>
+    <form data-testid="construe-form" onSubmit={handleSubmit}>
       {visibleFields.map((field: FieldDefinition) => (
         <div key={field.id}>
           <label htmlFor={field.id}>{field.label}</label>

@@ -41,7 +41,7 @@ const model: ModelDefinition<{ id: string }, MyField> = defineModel({
 ## See also
 
 - [Engine](../engine) — core Model contract
-- [Shared Docs](https://wraithyy.github.io/IntentForm/engine/models/) — type documentation
+- [Shared Docs](https://wraithyy.github.io/construe/engine/models/) — type documentation
 
 ## License
 

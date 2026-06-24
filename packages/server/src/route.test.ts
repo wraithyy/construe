@@ -1,7 +1,7 @@
-import type { IntentFormEngine } from "@construe/engine";
+import type { ConstrueFormEngine } from "@construe/engine";
 import type { IntentResolution } from "@construe/shared";
 import { describe, expect, it, vi } from "vitest";
-import { createIntentFormRoute } from "./route.js";
+import { createConstrueFormRoute } from "./route.js";
 
 function makeResolution(): IntentResolution {
   return {
@@ -15,7 +15,9 @@ function makeResolution(): IntentResolution {
   };
 }
 
-function makeEngine(overrides?: Partial<IntentFormEngine>): IntentFormEngine {
+function makeEngine(
+  overrides?: Partial<ConstrueFormEngine>
+): ConstrueFormEngine {
   return {
     config: { models: [], provider: { generateStructured: vi.fn() } },
     getComponents: vi.fn().mockReturnValue({}),
@@ -25,10 +27,10 @@ function makeEngine(overrides?: Partial<IntentFormEngine>): IntentFormEngine {
   };
 }
 
-describe("createIntentFormRoute", () => {
+describe("createConstrueFormRoute", () => {
   it("returns 200 with serialized resolution JSON on success", async () => {
     const engine = makeEngine();
-    const handler = createIntentFormRoute(engine);
+    const handler = createConstrueFormRoute(engine);
 
     const req = new Request("http://localhost/api/intent", {
       method: "POST",
@@ -52,7 +54,7 @@ describe("createIntentFormRoute", () => {
 
   it("returns 400 when body is not valid JSON", async () => {
     const engine = makeEngine();
-    const handler = createIntentFormRoute(engine);
+    const handler = createConstrueFormRoute(engine);
 
     const req = new Request("http://localhost/api/intent", {
       method: "POST",
@@ -69,7 +71,7 @@ describe("createIntentFormRoute", () => {
 
   it("returns 400 when prompt field is missing", async () => {
     const engine = makeEngine();
-    const handler = createIntentFormRoute(engine);
+    const handler = createConstrueFormRoute(engine);
 
     const req = new Request("http://localhost/api/intent", {
       method: "POST",
@@ -88,7 +90,7 @@ describe("createIntentFormRoute", () => {
     const engine = makeEngine({
       resolveIntent: vi.fn().mockRejectedValue(new Error("Provider timeout")),
     });
-    const handler = createIntentFormRoute(engine);
+    const handler = createConstrueFormRoute(engine);
 
     const req = new Request("http://localhost/api/intent", {
       method: "POST",

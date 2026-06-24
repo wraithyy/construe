@@ -34,7 +34,7 @@ apps/
 
 packages/ (@construe/* scope)
   engine/           # Kernel: model registry, provider interface, parser, rule engine
-  form/             # Construe Form: <IntentForm />, hooks, React renderer
+  form/             # Construe Form: <ConstrueForm />, hooks, React renderer
   query/            # Construe Query: intent→query spec (reuses engine)
   adapter-tanstack-form/  # TanStack Form integration
   adapter-react-hook-form/  # React Hook Form integration
@@ -43,7 +43,7 @@ packages/ (@construe/* scope)
   provider-google/  # Google AI adapter
   provider-ollama/  # Ollama adapter
   provider-vercel/  # Vercel AI SDK adapter (20+ LLM providers)
-  debug-ui/         # <IntentFormDebugPanel />
+  debug-ui/         # <ConstrueFormDebugPanel />
   server/           # Web Fetch API route handler (Next.js, Hono)
   server-http/      # Standalone HTTP sidecar (Spring, Java, .NET, Go)
   client/           # Client-side engine (POST to server)
@@ -102,13 +102,13 @@ interface AiProvider {
 ## Public API Shape
 
 ```typescript
-const engine = createIntentForm({
+const engine = createConstrueForm({
   adapter: tanstackAdapter(),
   provider: openaiProvider(),
   models: [...]
 })
 
-<IntentForm engine={engine} />
+<ConstrueForm engine={engine} />
 ```
 
 ## Phased Execution Plan
@@ -116,13 +116,13 @@ const engine = createIntentForm({
 | Phase | Goal |
 |-------|------|
 | 0 | Architecture RFC, package map, naming conventions, public API draft |
-| 1 | Core runtime: `createIntentForm`, model registry, provider interface, parser |
-| 2 | React MVP: `<IntentForm />`, hooks, renderer, loading/apply flow |
+| 1 | Core runtime: `createConstrueForm`, model registry, provider interface, parser |
+| 2 | React MVP: `<ConstrueForm />`, hooks, renderer, loading/apply flow |
 | 3 | TanStack Form adapter (first adapter) |
 | 4 | Smart intent resolution: model selection, field scoring, suggested values |
 | 5 | Confidence tier routing (cheap→smart→premium escalation) |
 | 6 | Conditional logic engine: `when("field", "val").hide("otherField")` |
-| 7 | Debug UI: `<IntentFormDebugPanel />` |
+| 7 | Debug UI: `<ConstrueFormDebugPanel />` |
 | 8 | Provider adapters: OpenAI, Anthropic, Google, Ollama |
 | 9 | Docs site, examples (accident report, travel, HR, support, insurance) |
 | 10 | v1 readiness: stable API, benchmarks, CI, releases |

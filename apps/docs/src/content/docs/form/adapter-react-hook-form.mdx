@@ -3,7 +3,7 @@ title: React Hook Form adapter
 description: Render Construe Form fields using React Hook Form Controller components.
 ---
 
-Define a `components` map where each field uses RHF's `Controller` for controlled input, then pass it to `<IntentForm />`. Construe handles form state; RHF wires validation per field.
+Define a `components` map where each field uses RHF's `Controller` for controlled input, then pass it to `<ConstrueForm />`. Construe handles form state; RHF wires validation per field.
 
 ## Install
 
@@ -80,14 +80,14 @@ export const rhfComponents: FieldComponents = {
 
 ```typescript
 // src/App.tsx
-import { createIntentForm } from '@construe/engine'
-import { IntentForm } from '@construe/form'
+import { createConstrueForm } from '@construe/engine'
+import { ConstrueForm } from '@construe/form'
 import { openaiProvider } from '@construe/provider-openai'
 import { FormProvider, useForm } from 'react-hook-form'
 import { rhfComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [accidentReportModel],
 })
@@ -97,7 +97,7 @@ export default function App() {
 
   return (
     <FormProvider {...form}>
-      <IntentForm
+      <ConstrueForm
         engine={engine}
         components={rhfComponents}
       />

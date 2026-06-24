@@ -1,15 +1,15 @@
 import type {
-  IntentFormConfig,
-  IntentFormEngine,
+  ConstrueFormConfig,
+  ConstrueFormEngine,
   Model,
 } from "@construe/engine";
 import type { IntentResolution } from "@construe/shared";
 import { deserializeResolution } from "@construe/shared";
 
-/** Options for creating a client-side IntentForm engine that fetches from a server endpoint. */
-export interface ClientIntentFormOptions {
+/** Options for creating a client-side ConstrueForm engine that fetches from a server endpoint. */
+export interface ClientConstrueFormOptions {
   /** Optional field-type → component map forwarded via getComponents(). */
-  components?: NonNullable<IntentFormConfig["components"]>;
+  components?: NonNullable<ConstrueFormConfig["components"]>;
   /** Server endpoint that accepts POST { prompt: string } and returns SerializableResolution. */
   endpoint: string;
   /** Custom fetch implementation. Defaults to globalThis.fetch. */
@@ -21,13 +21,13 @@ export interface ClientIntentFormOptions {
 }
 
 /**
- * Creates a client-side IntentFormEngine that resolves intent by posting to a
+ * Creates a client-side ConstrueFormEngine that resolves intent by posting to a
  * server endpoint. The API key never leaves the server — only the resolved
  * SerializableResolution is transmitted and deserialized on the client.
  */
-export function createClientIntentForm(
-  options: ClientIntentFormOptions
-): IntentFormEngine {
+export function createClientConstrueForm(
+  options: ClientConstrueFormOptions
+): ConstrueFormEngine {
   const fetchFn = options.fetch ?? globalThis.fetch;
 
   async function resolveIntent(prompt: string): Promise<IntentResolution> {
@@ -59,7 +59,7 @@ export function createClientIntentForm(
     );
   }
 
-  const config: IntentFormConfig = {
+  const config: ConstrueFormConfig = {
     models: options.models,
     ...(options.components === undefined
       ? {}

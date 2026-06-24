@@ -1,4 +1,4 @@
-# @intentform/shared
+# @construe/shared
 
 ## 0.1.0
 

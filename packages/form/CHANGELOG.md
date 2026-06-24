@@ -1,4 +1,4 @@
-# @intentform/react
+# @construe/react
 
 ## 0.1.0
 
@@ -11,5 +11,5 @@
 - First release
 - Updated dependencies [25962cd]
 - Updated dependencies
-  - @intentform/core@0.1.0
-  - @intentform/shared@0.1.0
+  - @construe/core@0.1.0
+  - @construe/shared@0.1.0

@@ -3,7 +3,7 @@ title: Native HTML inputs
 description: Render Construe Form fields with plain HTML input, select, and textarea elements — no UI library required.
 ---
 
-Pass a `components` map to `<IntentForm />` to render every field with native HTML elements. Good for projects that avoid UI library dependencies or need maximum control over markup.
+Pass a `components` map to `<ConstrueForm />` to render every field with native HTML elements. Good for projects that avoid UI library dependencies or need maximum control over markup.
 
 ## Install
 
@@ -77,20 +77,20 @@ export const nativeComponents: FieldComponents = {
 
 ```typescript
 // src/App.tsx
-import { createIntentForm } from '@construe/engine'
-import { IntentForm } from '@construe/form'
+import { createConstrueForm } from '@construe/engine'
+import { ConstrueForm } from '@construe/form'
 import { openaiProvider } from '@construe/provider-openai'
 import { nativeComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [accidentReportModel],
 })
 
 export default function App() {
   return (
-    <IntentForm
+    <ConstrueForm
       engine={engine}
       components={nativeComponents}
     />

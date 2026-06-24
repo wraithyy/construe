@@ -1,6 +1,6 @@
-import type { IntentFormEngine } from "@construe/engine";
-import type { IntentFormStatus } from "@construe/form";
-import { useIntentForm } from "@construe/form";
+import type { ConstrueFormEngine } from "@construe/engine";
+import type { ConstrueFormStatus } from "@construe/form";
+import { useConstrueForm } from "@construe/form";
 import type { IntentResolution, StandardSchemaV1 } from "@construe/shared";
 import { validateStandard } from "@construe/shared";
 import type React from "react";
@@ -13,18 +13,18 @@ import type {
 } from "react-hook-form";
 import { useForm } from "react-hook-form";
 
-export interface UseRHFIntentFormOptions {
+export interface UseRHFConstrueFormOptions {
   onSubmit?: (values: Record<string, unknown>) => void | Promise<void>;
 }
 
-export interface UseRHFIntentFormReturn {
+export interface UseRHFConstrueFormReturn {
   error: string | null;
   form: UseFormReturn<Record<string, unknown>>;
   onSubmit: (e?: React.BaseSyntheticEvent) => Promise<void>;
   reset: () => void;
   resolution: IntentResolution | null;
   resolve: (prompt: string) => Promise<void>;
-  status: IntentFormStatus;
+  status: ConstrueFormStatus;
 }
 
 function makeStandardSchemaResolver(
@@ -59,11 +59,11 @@ function makeStandardSchemaResolver(
   };
 }
 
-export function useRHFIntentForm(
-  engine: IntentFormEngine,
-  options?: UseRHFIntentFormOptions
-): UseRHFIntentFormReturn {
-  const { error, resolution, reset, resolve, status } = useIntentForm(engine);
+export function useRHFConstrueForm(
+  engine: ConstrueFormEngine,
+  options?: UseRHFConstrueFormOptions
+): UseRHFConstrueFormReturn {
+  const { error, resolution, reset, resolve, status } = useConstrueForm(engine);
   const onSubmitRef = useRef(options?.onSubmit);
   onSubmitRef.current = options?.onSubmit;
 
