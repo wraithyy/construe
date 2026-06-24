@@ -5,9 +5,9 @@ description: How to define form models with schema, fields, and use cases.
 
 ```typescript
 import { z } from 'zod'
-import type { ModelDefinition } from '@construe/shared'
+import type { FormModel } from '@construe/form'
 
-const supportTicketModel: ModelDefinition = {
+const supportTicketModel: FormModel = {
   id: 'supportTicket',
   label: 'Support Ticket',
   description: 'Customer support request or bug report',
@@ -50,23 +50,85 @@ const supportTicketModel: ModelDefinition = {
 | `useCases` | `string[]` | Keywords used for model selection when AI doesn't specify a model ID |
 | `schema` | `ZodSchema` | Validates and types the AI output values |
 | `fields` | `FieldDefinition[]` | Ordered list of fields to render |
-| `rules` | `Rule[]` | Conditional logic — see [Rules](./rules/) |
+| `rules` | `Rule[]` | Conditional logic — see [Rules](/concepts/rules/) |
 
 ## Field definition
 
 ```typescript
 type FieldDefinition = {
-  name: string          // must match a key in the Zod schema
-  type: 'text' | 'textarea' | 'select' | 'radio' | 'checkbox' | 'date' | 'number'
+  id: string            // must match a key in the Zod schema
+  type: 'text' | 'textarea' | 'number' | 'date' | 'select'
+      | 'multiselect' | 'boolean' | 'email' | 'phone'
   label: string
   required?: boolean
-  options?: { value: string; label: string }[]  // for select/radio
+  placeholder?: string
+  options?: { value: string; label: string }[]  // for select/multiselect
+  description?: string   // inherited from the engine's BaseField
 }
 ```
 
+## Model anatomy: FormModel vs QueryModel
+
+Both products define models against the **same** engine contract,
+`Model<TSchema, TField extends BaseField>`. The shared part is identical; only
+the field metadata type changes. That is exactly what makes the engine reusable
+— and how you would build your own product on top of it.
+
+```typescript
+// @construe/engine — the shared, domain-agnostic contract
+interface BaseField { id: string; description?: string }
+
+interface Model<TSchema, TField extends BaseField> {
+  id: string
+  label: string
+  description: string
+  useCases: string[]
+  rules: Rule[]
+  schema?: TSchema
+  fields: TField[]   // ← the only part each product specializes
+}
+```
+
+Each product narrows `TField` to a richer descriptor:
+
+| | `FormModel` (`@construe/form`) | `QueryModel` (`@construe/query`) |
+|---|---|---|
+| Field type | `FieldDefinition` | `QueryField` |
+| Concern | UI rendering | data / querying |
+| `type` | `text`, `number`, `date`, `select`, `multiselect`, `boolean`, `email`, `phone`, `textarea` | `string`, `number`, `boolean`, `date`, `enum` |
+| Field metadata | `label`, `options`, `placeholder`, `required` | `operators`, `filterable`, `sortable`, `enumValues` |
+| Output | pre-filled, rule-aware form values | a validated `QuerySpec` (filters + sort) |
+
+Side by side, the divergence is only in `fields[]`:
+
+```typescript
+// FormModel field — UI-facing
+const formField: FieldDefinition = {
+  id: 'injuryType',
+  type: 'select',          // UI control to render
+  label: 'Injury Severity',
+  required: true,
+  options: [{ value: 'minor', label: 'Minor' }],
+}
+
+// QueryModel field — data-facing
+const queryField: QueryField = {
+  id: 'total',
+  type: 'number',          // primitive data type
+  operators: ['gt', 'gte', 'lt', 'between'], // allowed comparisons
+  filterable: true,
+  sortable: true,
+}
+```
+
+To build a third product on the engine, declare your own `TField extends
+BaseField` and specialize `Model<TSchema, YourField>` — everything else
+(registry, provider interface, tier routing, `parseStructuredOutput`) is reused
+unchanged.
+
 ## How schema maps to fields
 
-Each `name` in `fields` must correspond to a key in the Zod `schema`. The schema is used to:
+Each field `id` in `fields` must correspond to a key in the Zod `schema`. The schema is used to:
 1. Validate AI-returned values before pre-filling
 2. Type the form values for adapters
 3. Provide the AI with allowed enum values (e.g. for `select` fields)

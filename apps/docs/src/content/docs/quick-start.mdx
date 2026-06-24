@@ -1,41 +1,57 @@
 ---
 title: Quick Start
-description: Set up Construe in 5 minutes with a working accident report example.
+description: Install the Construe engine and a provider, then pick your product — Form or Query.
 ---
 
-Construe is a family built on one kernel, `@construe/engine`. You install the
-engine plus a product: `@construe/form` (this guide) or
-[`@construe/query`](./concepts/query/). The engine, provider interface, and
-confidence-tier routing are identical for both.
+import { Tabs, TabItem } from '@astrojs/starlight/components'
 
-## 1. Install packages
+Construe is a family built on one kernel, `@construe/engine`. You always install
+the engine plus a provider, then add **one product**: `@construe/form` to render
+intent-driven forms, or `@construe/query` to turn intent into safe queries. The
+engine, provider interface, and confidence-tier routing are identical for both.
+
+## 1. Install the engine + a provider
 
 ```bash
-pnpm add @construe/engine @construe/form @construe/provider-openai zod
+pnpm add @construe/engine @construe/provider-openai zod
 ```
 
-## 2. Define a model
+:::caution[API key]
+Never put `OPENAI_API_KEY` in client-side code. Use environment variables or a
+server-side proxy. See [Keep API Key Server-Side](/recipes/server-side-key/).
+:::
 
-A model tells Construe what fields to render and what Zod schema to validate against.
+## 2. Pick your product
+
+<Tabs>
+<TabItem label="Construe Form">
+
+Add the form package:
+
+```bash
+pnpm add @construe/form
+```
+
+Define a `FormModel` (fields + Zod schema), create the engine, render it:
 
 ```typescript
-// models/accident-report.ts
 import { z } from 'zod'
-import type { ModelDefinition } from '@construe/shared'
+import { createIntentForm } from '@construe/engine'
+import { IntentForm } from '@construe/form'
+import type { FormModel } from '@construe/form'
+import { openaiProvider } from '@construe/provider-openai'
 
-export const accidentReportModel: ModelDefinition = {
+const accidentReport: FormModel = {
   id: 'accidentReport',
   label: 'Accident Report',
   description: 'Workplace or public incident report',
   useCases: ['accident', 'injury', 'incident', 'fall', 'workplace'],
   schema: z.object({
-    reporterName: z.string(),
     incidentDate: z.string(),
     description: z.string(),
     injuryType: z.enum(['none', 'minor', 'moderate', 'severe']),
   }),
   fields: [
-    { id: 'reporterName', type: 'text', label: 'Your Name', required: true },
     { id: 'incidentDate', type: 'date', label: 'Date of Incident', required: true },
     { id: 'description', type: 'textarea', label: 'What happened?' },
     {
@@ -45,75 +61,86 @@ export const accidentReportModel: ModelDefinition = {
       options: [
         { value: 'none', label: 'No injury' },
         { value: 'minor', label: 'Minor' },
-        { value: 'moderate', label: 'Moderate' },
         { value: 'severe', label: 'Severe' },
       ],
     },
   ],
   rules: [],
 }
-```
 
-## 3. Create the engine
-
-```typescript
-// engine.ts
-import { createIntentForm } from '@construe/engine'
-import { openaiProvider } from '@construe/provider-openai'
-import { accidentReportModel } from './models/accident-report'
-
-export const engine = createIntentForm({
-  provider: openaiProvider({
-    apiKey: process.env.OPENAI_API_KEY!,
-    model: 'gpt-4o-mini', // optional, defaults to gpt-4o-mini
-  }),
-  models: [accidentReportModel],
+const engine = createIntentForm({
+  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  models: [accidentReport],
 })
-```
-
-:::caution[API key]
-Never put `OPENAI_API_KEY` in client-side code. Use environment variables or a server-side proxy. See [Keep API Key Server-Side](./recipes/server-side-key/).
-:::
-
-## 4. Render the form
-
-```typescript
-// App.tsx
-import { IntentForm } from '@construe/form'
-import { engine } from './engine'
 
 export default function App() {
-  return (
-    <div>
-      <h1>Report an Incident</h1>
-      <IntentForm engine={engine} />
-    </div>
-  )
+  return <IntentForm engine={engine} />
 }
 ```
 
-## 5. Try it
+Type _"I fell down stairs at work yesterday, minor bruise"_ into the intent
+input and the form pre-fills the date, description, and severity. The user
+reviews, adjusts, and submits as a normal form.
 
-Type this into the intent input that appears:
+</TabItem>
+<TabItem label="Construe Query">
 
-> "I fell down stairs at work yesterday, minor bruise on left knee"
+Add the query package:
 
-The form pre-fills:
-- **Date of Incident** → yesterday's date
-- **What happened?** → "Fell down stairs at work"
-- **Injury Severity** → Minor
+```bash
+pnpm add @construe/query
+```
 
-That's it. The user can review, adjust, and submit as a normal form.
+Define a `QueryModel` (queryable fields), create the engine, parse + apply:
+
+```typescript
+import { createIntentQuery, applyToArray } from '@construe/query'
+import { openaiProvider } from '@construe/provider-openai'
+
+const ordersQuery = createIntentQuery({
+  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  model: {
+    id: 'orders',
+    label: 'Orders',
+    description: 'Customer orders',
+    useCases: ['filter and sort orders by amount, status, and date'],
+    rules: [],
+    fields: [
+      { id: 'total', type: 'number', operators: ['gt', 'gte', 'lt', 'between'] },
+      { id: 'status', type: 'enum', enumValues: ['open', 'shipped', 'cancelled'] },
+      { id: 'createdAt', type: 'date', sortable: true },
+    ],
+  },
+})
+
+const spec = await ordersQuery.parse('orders over $100, shipped, newest first')
+// → { filters: [...], sort: [{ field: 'createdAt', direction: 'desc' }], confidence }
+
+const visibleRows = applyToArray(orders, spec) // safe, immutable filter + sort
+```
+
+The AI emits only a data `QuerySpec` — never SQL. Apply it to an array, TanStack
+Table state, or parameterized SQL.
+
+</TabItem>
+</Tabs>
 
 ## Next steps
 
-- Add [conditional rules](./concepts/rules/) — hide fields based on other values
-- Switch to [TanStack Form adapter](./concepts/adapters/) for full form control
-- Configure [confidence tiers](./concepts/confidence-tiers/) to use cheaper models first
+**Both products**
 
-:::tip[…or build a query]
-Need search and filtering instead of a form? The same engine powers
-**Construe Query** — turn _"orders over $100, newest first"_ into a safe
-`QuerySpec`. See [Construe Query](./concepts/query/) and the
-[Product Search example](./query/product-search/).
-:::
+- Understand the shared pipeline — [How It Works](/concepts/intent-flow/)
+- Configure [confidence tiers](/concepts/confidence-tiers/) to use cheaper models first
+- See every [package](/concepts/packages/) and when to install it
+
+**Construe Form**
+
+- Define richer [models](/concepts/models/) and [conditional rules](/concepts/rules/)
+- Switch to the [TanStack Form](/recipes/adapter-tanstack-form/) or [React Hook Form](/recipes/adapter-react-hook-form/) adapter
+- Full [accident report example](/recipes/accident-report/)
+
+**Construe Query**
+
+- Read the [Construe Query](/concepts/query/) concept and whitelist safety model
+- Apply specs with [`applyToArray`](/query/appliers/apply-to-array/), [`toSQL`](/query/appliers/to-sql/), or [`toTanStackState`](/query/appliers/to-tanstack/)
+- Full [product search example](/query/product-search/)

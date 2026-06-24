@@ -3,7 +3,7 @@ title: Native HTML inputs
 description: Render Construe Form fields with plain HTML input, select, and textarea elements — no UI library required.
 ---
 
-Pass a `fieldComponents` map to `<IntentForm />` to render every field with native HTML elements. Good for projects that avoid UI library dependencies or need maximum control over markup.
+Pass a `components` map to `<IntentForm />` to render every field with native HTML elements. Good for projects that avoid UI library dependencies or need maximum control over markup.
 
 ## Install
 
@@ -15,9 +15,9 @@ pnpm add @construe/engine @construe/form zod
 
 ```typescript
 // src/field-components.tsx
-import type { FieldComponentsMap } from '@construe/form'
+import type { FieldComponents } from '@construe/form'
 
-export const nativeComponents: FieldComponentsMap = {
+export const nativeComponents: FieldComponents = {
   text: ({ field, value, onChange }) => (
     <div>
       <label htmlFor={field.id}>{field.label}</label>
@@ -92,12 +92,12 @@ export default function App() {
   return (
     <IntentForm
       engine={engine}
-      fieldComponents={nativeComponents}
+      components={nativeComponents}
     />
   )
 }
 ```
 
 :::tip
-If you don't pass `fieldComponents`, Construe Form renders a minimal built-in fallback. The native HTML map above is useful when you want full styling control without a dependency.
+If you don't pass `components`, Construe Form renders a minimal built-in fallback. The native HTML map above is useful when you want full styling control without a dependency.
 :::

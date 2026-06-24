@@ -3,7 +3,7 @@ title: toSorter
 description: Compile a validated QuerySpec into a reusable multi-key comparator — an (a, b) => number function for native Array.prototype.sort. The ordering counterpart to toPredicate.
 ---
 
-`toSorter` compiles a [`QuerySpec`](../) into a plain JavaScript comparator —
+`toSorter` compiles a [`QuerySpec`](/query/appliers/) into a plain JavaScript comparator —
 an `(a, b) => number` function you can hand straight to native
 `Array.prototype.sort`.
 
@@ -28,8 +28,8 @@ const ordered = [...products].sort(compare)
 ## Direction & comparison semantics
 
 Each directive is `{ field, direction }` where `direction` is `"asc"` or
-`"desc"`. Cells compare with the same rules [`applyToArray`](../apply-to-array/)
-and [`toPredicate`](../to-predicate/) use for ordered operators:
+`"desc"`. Cells compare with the same rules [`applyToArray`](/query/appliers/apply-to-array/)
+and [`toPredicate`](/query/appliers/to-predicate/) use for ordered operators:
 
 | Cell kind | Compared as |
 | --- | --- |
@@ -60,8 +60,8 @@ Rows with an equal `total` fall back to newest `createdAt` first.
 
 ## `applyToArray` = filter + sort
 
-`toSorter` is the ordering counterpart of [`toPredicate`](../to-predicate/) (the
-filter primitive). [`applyToArray`](../apply-to-array/) is exactly their
+`toSorter` is the ordering counterpart of [`toPredicate`](/query/appliers/to-predicate/) (the
+filter primitive). [`applyToArray`](/query/appliers/apply-to-array/) is exactly their
 composition:
 
 ```ts
@@ -112,8 +112,8 @@ const ordered = [...orders].sort(compare)
 
 ## See also
 
-- [`toPredicate`](../to-predicate/) — the filter counterpart, `(row) => boolean`.
-- [`applyToArray`](../apply-to-array/) — filter **and** sort in one call (`toPredicate` + `toSorter`).
-- [`toSQL`](../to-sql/) — push the same spec (incl. `ORDER BY`) to a database.
-- [`toTanStackState`](../to-tanstack/) — drive a TanStack Table's `sorting` state.
-- [Query Playground](../../../query-playground/) — try it live, offline.
+- [`toPredicate`](/query/appliers/to-predicate/) — the filter counterpart, `(row) => boolean`.
+- [`applyToArray`](/query/appliers/apply-to-array/) — filter **and** sort in one call (`toPredicate` + `toSorter`).
+- [`toSQL`](/query/appliers/to-sql/) — push the same spec (incl. `ORDER BY`) to a database.
+- [`toTanStackState`](/query/appliers/to-tanstack/) — drive a TanStack Table's `sorting` state.
+- [Query Playground](/query-playground/) — try it live, offline.

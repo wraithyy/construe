@@ -3,7 +3,7 @@ title: toTanStackState
 description: Project a validated QuerySpec onto the controlled TanStack Table state — { columnFilters, sorting } — so a natural-language query can drive a table directly.
 ---
 
-`toTanStackState` maps a [`QuerySpec`](../) onto the subset of TanStack Table
+`toTanStackState` maps a [`QuerySpec`](/query/appliers/) onto the subset of TanStack Table
 controlled state that filtering and sorting need, so a natural-language query can
 drive a `<table>` directly.
 
@@ -96,6 +96,6 @@ const operatorFilter: FilterFn<Row> = (row, columnId, filterValue) => {
 
 ## See also
 
-- [`applyToArray`](../apply-to-array/) — apply the same spec directly to an array.
-- [`toSQL`](../to-sql/) — push the spec to a database.
-- [Query Playground](../../../query-playground/) — try it live, offline.
+- [`applyToArray`](/query/appliers/apply-to-array/) — apply the same spec directly to an array.
+- [`toSQL`](/query/appliers/to-sql/) — push the spec to a database.
+- [Query Playground](/query-playground/) — try it live, offline.

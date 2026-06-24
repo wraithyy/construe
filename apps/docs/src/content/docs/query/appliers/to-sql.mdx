@@ -3,7 +3,7 @@ title: toSQL
 description: Compile a validated QuerySpec into a parameterized, injection-safe SQL statement across postgres, mysql, and sqlite. Values go into params, never the text.
 ---
 
-`toSQL` compiles a [`QuerySpec`](../) into a `WHERE` + `ORDER BY` statement for a
+`toSQL` compiles a [`QuerySpec`](/query/appliers/) into a `WHERE` + `ORDER BY` statement for a
 real database.
 
 ```ts
@@ -90,6 +90,6 @@ const { text, params } = toSQL(spec, { table: 'orders', dialect: 'mysql' })
 
 ## See also
 
-- [`applyToArray`](../apply-to-array/) — run the same spec over an in-memory array.
-- [`toTanStackState`](../to-tanstack/) — drive a TanStack Table.
-- [Query Playground](../../../query-playground/) — try it live, offline.
+- [`applyToArray`](/query/appliers/apply-to-array/) — run the same spec over an in-memory array.
+- [`toTanStackState`](/query/appliers/to-tanstack/) — drive a TanStack Table.
+- [Query Playground](/query-playground/) — try it live, offline.

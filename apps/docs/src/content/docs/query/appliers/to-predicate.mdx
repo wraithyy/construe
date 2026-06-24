@@ -3,7 +3,7 @@ title: toPredicate
 description: Compile a validated QuerySpec into a reusable JS filter predicate — a (row) => boolean function for native Array.prototype.filter. Compose, stream, and reuse the match test.
 ---
 
-`toPredicate` compiles a [`QuerySpec`](../) into a plain JavaScript predicate —
+`toPredicate` compiles a [`QuerySpec`](/query/appliers/) into a plain JavaScript predicate —
 a `(row) => boolean` function you can hand straight to native
 `Array.prototype.filter`, `find`, `some`, or any code that takes a row test.
 
@@ -25,7 +25,7 @@ const rows = products.filter(isMatch)
 ## Operators
 
 The predicate uses exactly the same operator semantics as
-[`applyToArray`](../apply-to-array/) — they share one internal matcher:
+[`applyToArray`](/query/appliers/apply-to-array/) — they share one internal matcher:
 
 | Operator | Semantics |
 | --- | --- |
@@ -46,7 +46,7 @@ Both filter the same way — pick by what you need next:
 | Reach for | When you want to |
 | --- | --- |
 | `toPredicate` | **Compose, stream, or reuse** the match test — pass it to `filter`/`find`/`some`, combine it with other predicates, or apply it row-by-row. Sorting is your responsibility. |
-| [`applyToArray`](../apply-to-array/) | **Filter and sort in one call**, getting back a new, already-ordered array. |
+| [`applyToArray`](/query/appliers/apply-to-array/) | **Filter and sort in one call**, getting back a new, already-ordered array. |
 
 In fact `applyToArray` is just `rows.filter(toPredicate(spec))` followed by the
 `spec.sort` step — so `toPredicate` is the smaller, more composable primitive.
@@ -99,7 +99,7 @@ const count = orders.filter(isMatch).length
 
 ## See also
 
-- [`applyToArray`](../apply-to-array/) — filter **and** sort in one call.
-- [`toSQL`](../to-sql/) — push the same spec to a database instead.
-- [`toTanStackState`](../to-tanstack/) — drive a TanStack Table.
-- [Query Playground](../../../query-playground/) — try it live, offline.
+- [`applyToArray`](/query/appliers/apply-to-array/) — filter **and** sort in one call.
+- [`toSQL`](/query/appliers/to-sql/) — push the same spec to a database instead.
+- [`toTanStackState`](/query/appliers/to-tanstack/) — drive a TanStack Table.
+- [Query Playground](/query-playground/) — try it live, offline.

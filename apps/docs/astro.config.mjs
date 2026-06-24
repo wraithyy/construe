@@ -78,6 +78,7 @@ export default defineConfig({
             {
               label: "Form adapters",
               items: [
+                { label: "Overview", link: "/concepts/adapters/" },
                 {
                   label: "TanStack Form",
                   link: "/recipes/adapter-tanstack-form/",
@@ -162,6 +163,7 @@ export default defineConfig({
             collapsed: true,
           },
           typeDocOptions: {
+            name: "Construe API",
             skipErrorChecking: true,
             entryPointStrategy: "resolve",
           },

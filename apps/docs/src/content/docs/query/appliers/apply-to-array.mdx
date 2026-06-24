@@ -4,7 +4,7 @@ description: Apply a validated QuerySpec to an in-memory array — filter (all f
 ---
 
 `applyToArray` filters and multi-key sorts an in-memory array against a
-[`QuerySpec`](../). It is the right applier when a client already holds its rows
+[`QuerySpec`](/query/appliers/). It is the right applier when a client already holds its rows
 in memory — a fetched list, a cached dataset, a static catalogue.
 
 ```ts
@@ -80,6 +80,6 @@ const visibleRows = applyToArray(orders, spec)
 
 ## See also
 
-- [`toSQL`](../to-sql/) — push the same spec to a database instead.
-- [`toTanStackState`](../to-tanstack/) — drive a TanStack Table.
-- [Query Playground](../../../query-playground/) — try it live, offline.
+- [`toSQL`](/query/appliers/to-sql/) — push the same spec to a database instead.
+- [`toTanStackState`](/query/appliers/to-tanstack/) — drive a TanStack Table.
+- [Query Playground](/query-playground/) — try it live, offline.

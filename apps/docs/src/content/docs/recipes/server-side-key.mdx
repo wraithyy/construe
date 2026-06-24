@@ -56,11 +56,11 @@ Pass a custom provider to the client-side engine. The provider calls your server
 
 ```typescript
 // providers/server-provider.ts
-import type { AiProvider, GenerateInput } from '@construe/engine'
+import type { AiProvider, AiProviderInput } from '@construe/engine'
 
 export function serverProvider(endpoint = '/api/intent'): AiProvider {
   return {
-    async generateStructured(input: GenerateInput) {
+    async generateStructured(input: AiProviderInput) {
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

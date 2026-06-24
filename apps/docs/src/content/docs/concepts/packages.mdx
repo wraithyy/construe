@@ -12,7 +12,7 @@ The **engine** is the reusable kernel. Both products — **Construe Form** and *
 | Package | Exports | Install when |
 |---------|---------|--------------|
 | `@construe/engine` | `createIntentForm`, `createIntentQuery`, engine runtime, model registry, rule evaluator, tier routing | Always — the shared kernel |
-| `@construe/shared` | Shared TypeScript types (`ModelDefinition`, `FieldDefinition`, `Rule`, `AiProvider`, etc.) | When defining models in a separate file or package |
+| `@construe/shared` | Shared TypeScript types (`FormModel`, `FieldDefinition`, `Rule`, `AiProvider`, etc.) | When defining models in a separate file or package |
 
 ## Form
 
@@ -24,7 +24,7 @@ The **engine** is the reusable kernel. Both products — **Construe Form** and *
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/query` | `createIntentQuery`, `applyToArray`, `toSQL`, `toTanStackState`, `QueryModel`, `QuerySpec` types | Turning natural language into a safe, structured query (Construe Query) — see [Construe Query](./query/) |
+| `@construe/query` | `createIntentQuery`, `applyToArray`, `toSQL`, `toTanStackState`, `QueryModel`, `QuerySpec` types | Turning natural language into a safe, structured query (Construe Query) — see [Construe Query](/query/) |
 
 ## Form adapters
 
@@ -45,7 +45,7 @@ Both adapters are optional. Without one, Construe Form uses its built-in uncontr
 | `@construe/provider-ollama` | `ollamaProvider()` | `llama3.2` | Local/offline inference (dev/testing) |
 | `@construe/provider-vercel` | `vercelProvider()` | (per model) | Routing through the Vercel AI SDK (20+ models) |
 
-See [AI Providers](./providers/) for per-provider guidance.
+See [AI Providers](/concepts/providers/) for per-provider guidance.
 
 ## Server-side
 
@@ -55,7 +55,7 @@ See [AI Providers](./providers/) for per-provider guidance.
 | `@construe/server-http` | Standalone HTTP server (CLI + Docker image) | Your backend is non-Node (Spring, .NET, Python, etc.) |
 | `@construe/client` | `createClientIntentForm()` | Browser client that talks to an `@construe/server` or `@construe/server-http` endpoint |
 
-See [Server-Side Architecture](./server-side/) for when to use each pattern.
+See [Server-Side Architecture](/concepts/server-side/) for when to use each pattern.
 
 ## Tooling
 

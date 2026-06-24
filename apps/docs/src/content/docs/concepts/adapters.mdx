@@ -73,19 +73,19 @@ export default function App() {
 
 ## Custom field rendering
 
-Both adapters accept a `fieldComponents` prop to override how specific field types are rendered:
+Both adapters accept a `components` prop to override how specific field types are rendered:
 
 ```typescript
 import type { FieldComponents } from '@construe/form'
 
-const fieldComponents: FieldComponents = {
+const components: FieldComponents = {
   select: ({ field, options }) => (
     <MyCustomSelect field={field} options={options} />
   ),
   text: ({ field }) => <MyInput field={field} />,
 }
 
-<IntentForm engine={engine} fieldComponents={fieldComponents} />
+<IntentForm engine={engine} components={components} />
 ```
 
 :::note

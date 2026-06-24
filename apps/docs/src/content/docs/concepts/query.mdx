@@ -37,6 +37,13 @@ A validated `QuerySpec` is data — apply it however you like:
 - **`toTanStackState(spec)`** — `{ columnFilters, sorting }` for TanStack Table.
 - **`toSQL(spec, opts)`** — parameterized, injection-safe SQL (`{ text, params }`).
 
+`applyToArray(rows, spec)` is a convenience wrapper equal to
+`rows.filter(toPredicate(spec)).sort(toSorter(spec))` — the
+[`toPredicate`](/query/appliers/to-predicate/) and
+[`toSorter`](/query/appliers/to-sorter/) primitives can also be used standalone
+when you need just filtering or just sorting. See all
+[appliers](/query/appliers/).
+
 ## Example
 
 ```ts
@@ -68,5 +75,5 @@ const visibleRows = applyToArray(orders, spec)            // client-side
 const { text, params } = toSQL(spec, { table: 'orders' }) // server-side
 ```
 
-Try it live in the [Query Playground](../query-playground/) — Mock mode runs
+Try it live in the [Query Playground](/query-playground/) — Mock mode runs
 fully offline, no API key required.

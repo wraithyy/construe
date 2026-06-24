@@ -7,7 +7,7 @@ This walkthrough turns a shopper's sentence —
 _"red nike under $100 in stock"_ — into a validated `QuerySpec` and then runs it
 two ways: client-side over an in-memory catalogue, and server-side as
 parameterized SQL. The AI only ever emits structured JSON; the
-[appliers](../appliers/) produce the executable artifact.
+[appliers](/query/appliers/) produce the executable artifact.
 
 ## 1. Define a product `QueryModel`
 
@@ -136,7 +136,7 @@ works); other operators are wrapped as `{ operator, value }` for a custom
 
 ## Try it live
 
-Open the [Query Playground](../../query-playground/), pick the **E-shop**
+Open the [Query Playground](/query-playground/), pick the **E-shop**
 domain, and type queries like `nike shoes under $100 in stock` or
 `top rated electronics over 4 stars`. Mock mode runs fully offline — no API key
-required. For the full applier reference, see [Query Appliers](../appliers/).
+required. For the full applier reference, see [Query Appliers](/query/appliers/).

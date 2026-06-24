@@ -3,7 +3,7 @@ title: Mantine
 description: Render Construe Form fields using Mantine TextInput, NumberInput, Select, and Textarea components.
 ---
 
-Map Construe's field types to [Mantine](https://mantine.dev) components via the `fieldComponents` prop.
+Map Construe's field types to [Mantine](https://mantine.dev) components via the `components` prop.
 
 ## Install
 
@@ -18,9 +18,9 @@ Make sure `MantineProvider` wraps your app root as usual.
 ```typescript
 // src/field-components.tsx
 import { TextInput, NumberInput, Select, Textarea } from '@mantine/core'
-import type { FieldComponentsMap } from '@construe/form'
+import type { FieldComponents } from '@construe/form'
 
-export const mantineComponents: FieldComponentsMap = {
+export const mantineComponents: FieldComponents = {
   text: ({ field, value, onChange }) => (
     <TextInput
       id={field.id}
@@ -81,7 +81,7 @@ export default function App() {
   return (
     <IntentForm
       engine={engine}
-      fieldComponents={mantineComponents}
+      components={mantineComponents}
     />
   )
 }

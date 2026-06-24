@@ -75,7 +75,7 @@ ollamaProvider({
 ```
 
 :::note[Ollama]
-Ollama runs locally — no API key required. Model quality varies; use a tier fallback for production. See [Confidence Tiers](./confidence-tiers/).
+Ollama runs locally — no API key required. Model quality varies; use a tier fallback for production. See [Confidence Tiers](/concepts/confidence-tiers/).
 :::
 
 ## Custom provider
@@ -83,10 +83,10 @@ Ollama runs locally — no API key required. Model quality varies; use a tier fa
 Implement the `AiProvider` interface to integrate any AI backend:
 
 ```typescript
-import type { AiProvider, GenerateInput } from '@construe/engine'
+import type { AiProvider, AiProviderInput } from '@construe/engine'
 
 const myProvider: AiProvider = {
-  async generateStructured(input: GenerateInput) {
+  async generateStructured(input: AiProviderInput) {
     const response = await fetch('/api/intent', {
       method: 'POST',
       body: JSON.stringify(input),
@@ -104,13 +104,13 @@ const myProvider: AiProvider = {
 }
 ```
 
-This pattern is useful for keeping API keys server-side. See [Keep API Key Server-Side](../recipes/server-side-key/).
+This pattern is useful for keeping API keys server-side. See [Keep API Key Server-Side](/recipes/server-side-key/).
 
 ## Provider interface
 
 ```typescript
 interface AiProvider {
-  generateStructured(input: GenerateInput): Promise<{
+  generateStructured(input: AiProviderInput): Promise<{
     data: unknown
     confidence: number
     usage?: { tokensIn: number; tokensOut: number; cost?: number }

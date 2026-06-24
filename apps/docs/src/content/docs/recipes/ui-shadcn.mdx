@@ -3,7 +3,7 @@ title: shadcn/ui
 description: Render Construe Form fields using shadcn/ui Input, Select, and Textarea components.
 ---
 
-Map Construe's field types to [shadcn/ui](https://ui.shadcn.com) components. Install the components you need, then pass a `fieldComponents` map.
+Map Construe's field types to [shadcn/ui](https://ui.shadcn.com) components. Install the components you need, then pass a `components` map.
 
 ## Install
 
@@ -26,9 +26,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import type { FieldComponentsMap } from '@construe/form'
+import type { FieldComponents } from '@construe/form'
 
-export const shadcnComponents: FieldComponentsMap = {
+export const shadcnComponents: FieldComponents = {
   text: ({ field, value, onChange }) => (
     <div className="space-y-1">
       <Label htmlFor={field.id}>{field.label}</Label>
@@ -102,7 +102,7 @@ export default function App() {
   return (
     <IntentForm
       engine={engine}
-      fieldComponents={shadcnComponents}
+      components={shadcnComponents}
     />
   )
 }

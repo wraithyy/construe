@@ -3,7 +3,7 @@ title: TanStack Form adapter
 description: Render Construe Form fields using TanStack Form field components.
 ---
 
-Define a `fieldComponents` map where each field renders via TanStack Form's `form.Field`, then pass it to `<IntentForm />`. Construe drives the form; TanStack Form handles field-level reactivity and validation.
+Define a `components` map where each field renders via TanStack Form's `form.Field`, then pass it to `<IntentForm />`. Construe drives the form; TanStack Form handles field-level reactivity and validation.
 
 ## Install
 
@@ -15,12 +15,12 @@ pnpm add @construe/engine @construe/form @tanstack/react-form zod
 
 ```typescript
 // src/field-components.tsx
-import type { FieldComponentsMap } from '@construe/form'
+import type { FieldComponents } from '@construe/form'
 import type { ReactFormExtendedApi } from '@tanstack/react-form'
 
 export function makeTanstackComponents(
   form: ReactFormExtendedApi<any, any>
-): FieldComponentsMap {
+): FieldComponents {
   return {
     text: ({ field, value, onChange }) => (
       <form.Field name={field.id}>
@@ -90,7 +90,7 @@ export default function App() {
   return (
     <IntentForm
       engine={engine}
-      fieldComponents={makeTanstackComponents(form)}
+      components={makeTanstackComponents(form)}
     />
   )
 }

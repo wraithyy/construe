@@ -3,7 +3,7 @@ title: React Hook Form adapter
 description: Render Construe Form fields using React Hook Form Controller components.
 ---
 
-Define a `fieldComponents` map where each field uses RHF's `Controller` for controlled input, then pass it to `<IntentForm />`. Construe handles form state; RHF wires validation per field.
+Define a `components` map where each field uses RHF's `Controller` for controlled input, then pass it to `<IntentForm />`. Construe handles form state; RHF wires validation per field.
 
 ## Install
 
@@ -16,9 +16,9 @@ pnpm add @construe/engine @construe/form react-hook-form zod @hookform/resolvers
 ```typescript
 // src/field-components.tsx
 import { Controller, useFormContext } from 'react-hook-form'
-import type { FieldComponentsMap } from '@construe/form'
+import type { FieldComponents } from '@construe/form'
 
-export const rhfComponents: FieldComponentsMap = {
+export const rhfComponents: FieldComponents = {
   text: ({ field, value, onChange }) => {
     const { control } = useFormContext()
     return (
@@ -99,7 +99,7 @@ export default function App() {
     <FormProvider {...form}>
       <IntentForm
         engine={engine}
-        fieldComponents={rhfComponents}
+        components={rhfComponents}
       />
     </FormProvider>
   )

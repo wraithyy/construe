@@ -3,7 +3,7 @@ title: MUI (Material UI)
 description: Render Construe Form fields using MUI TextField, Select, and MenuItem components.
 ---
 
-Map Construe's field types to [MUI](https://mui.com) components via the `fieldComponents` prop.
+Map Construe's field types to [MUI](https://mui.com) components via the `components` prop.
 
 ## Install
 
@@ -20,9 +20,9 @@ import FormControl from '@mui/material/FormControl'
 import InputLabel from '@mui/material/InputLabel'
 import Select from '@mui/material/Select'
 import MenuItem from '@mui/material/MenuItem'
-import type { FieldComponentsMap } from '@construe/form'
+import type { FieldComponents } from '@construe/form'
 
-export const muiComponents: FieldComponentsMap = {
+export const muiComponents: FieldComponents = {
   text: ({ field, value, onChange }) => (
     <TextField
       id={field.id}
@@ -98,7 +98,7 @@ export default function App() {
   return (
     <IntentForm
       engine={engine}
-      fieldComponents={muiComponents}
+      components={muiComponents}
     />
   )
 }

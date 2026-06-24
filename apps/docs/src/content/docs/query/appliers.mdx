@@ -35,30 +35,30 @@ import {
 
 | Applier | Artifact | Use it for |
 | --- | --- | --- |
-| [`applyToArray`](./appliers/apply-to-array/) | A new, filtered + sorted array | Client-side tables already holding their data |
-| [`toPredicate`](./appliers/to-predicate/) | A `(row) => boolean` function | Native `Array.prototype.filter`, composing/reusing the match test |
-| [`toSorter`](./appliers/to-sorter/) | An `(a, b) => number` comparator | Native `Array.prototype.sort`, composing/reusing the ordering |
-| [`toSQL`](./appliers/to-sql/) | `{ text, params }` parameterized SQL | Server-backed queries against a real database |
-| [`toTanStackState`](./appliers/to-tanstack/) | `{ columnFilters, sorting }` | Driving a TanStack Table's controlled state |
+| [`applyToArray`](/query/appliers/apply-to-array/) | A new, filtered + sorted array | Client-side tables already holding their data |
+| [`toPredicate`](/query/appliers/to-predicate/) | A `(row) => boolean` function | Native `Array.prototype.filter`, composing/reusing the match test |
+| [`toSorter`](/query/appliers/to-sorter/) | An `(a, b) => number` comparator | Native `Array.prototype.sort`, composing/reusing the ordering |
+| [`toSQL`](/query/appliers/to-sql/) | `{ text, params }` parameterized SQL | Server-backed queries against a real database |
+| [`toTanStackState`](/query/appliers/to-tanstack/) | `{ columnFilters, sorting }` | Driving a TanStack Table's controlled state |
 
 Each detail page below covers the full signature, semantics, and a concrete
 worked example.
 
-- **[`applyToArray`](./appliers/apply-to-array/)** — in-memory filter + sort,
+- **[`applyToArray`](/query/appliers/apply-to-array/)** — in-memory filter + sort,
   immutable. Composes `toPredicate` (filter) + `toSorter` (order):
   `[...rows].filter(toPredicate(spec)).sort(toSorter(spec))`.
-- **[`toPredicate`](./appliers/to-predicate/)** — a reusable JS filter predicate
+- **[`toPredicate`](/query/appliers/to-predicate/)** — a reusable JS filter predicate
   for `rows.filter(toPredicate(spec))`; the filter primitive `applyToArray`
   builds on.
-- **[`toSorter`](./appliers/to-sorter/)** — a reusable multi-key comparator for
+- **[`toSorter`](/query/appliers/to-sorter/)** — a reusable multi-key comparator for
   `rows.sort(toSorter(spec))`; the ordering primitive `applyToArray` builds on.
-- **[`toSQL`](./appliers/to-sql/)** — parameterized, injection-safe SQL across
+- **[`toSQL`](/query/appliers/to-sql/)** — parameterized, injection-safe SQL across
   postgres / mysql / sqlite.
-- **[`toTanStackState`](./appliers/to-tanstack/)** — controlled TanStack Table
+- **[`toTanStackState`](/query/appliers/to-tanstack/)** — controlled TanStack Table
   state.
 
 ## See it run
 
-Try every applier live in the [Query Playground](../../query-playground/) — Mock
+Try every applier live in the [Query Playground](/query-playground/) — Mock
 mode runs fully offline, no API key required. For an end-to-end walkthrough see
-[Example: Product Search](../product-search/).
+[Example: Product Search](/query/product-search/).

@@ -16,9 +16,9 @@ description: Travel booking form with class-based conditional fields and AI pre-
 // models/travel-booking.ts
 import { z } from 'zod'
 import { when } from '@construe/engine'
-import type { ModelDefinition } from '@construe/shared'
+import type { FormModel } from '@construe/form'
 
-export const travelBookingModel: ModelDefinition = {
+export const travelBookingModel: FormModel = {
   id: 'travelBooking',
   label: 'Travel Booking',
   description: 'Flight or travel booking request with passenger and class details',
