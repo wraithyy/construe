@@ -13,19 +13,17 @@ pnpm add @construe/adapter-tanstack-form @tanstack/react-form
 
 ```typescript
 import { createIntentForm } from '@construe/engine'
-import { IntentForm } from '@construe/form'
-import { tanstackAdapter } from '@construe/adapter-tanstack-form'
+import { TanStackIntentForm } from '@construe/adapter-tanstack-form'
 import { openaiProvider } from '@construe/provider-openai'
 
 const engine = createIntentForm({
-  adapter: tanstackAdapter(),
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [myModel],
 })
 
 export default function App() {
   return (
-    <IntentForm
+    <TanStackIntentForm
       engine={engine}
       onSubmit={(values) => console.log(values)}
     />
@@ -41,19 +39,17 @@ pnpm add @construe/adapter-react-hook-form react-hook-form
 
 ```typescript
 import { createIntentForm } from '@construe/engine'
-import { IntentForm } from '@construe/form'
-import { rhfAdapter } from '@construe/adapter-react-hook-form'
+import { RHFIntentForm } from '@construe/adapter-react-hook-form'
 import { openaiProvider } from '@construe/provider-openai'
 
 const engine = createIntentForm({
-  adapter: rhfAdapter(),
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [myModel],
 })
 
 export default function App() {
   return (
-    <IntentForm
+    <RHFIntentForm
       engine={engine}
       onSubmit={(values) => console.log(values)}
     />

@@ -8,6 +8,34 @@ import starlightTypeDoc, { typeDocSidebarGroup } from "starlight-typedoc";
 export default defineConfig({
   site: "https://wraithyy.github.io",
   base: "/IntentForm",
+  redirects: {
+    "/concepts/intent-flow/": "/IntentForm/engine/intent-flow/",
+    "/concepts/models/": "/IntentForm/engine/models/",
+    "/concepts/providers/": "/IntentForm/engine/providers/",
+    "/concepts/confidence-tiers/": "/IntentForm/engine/confidence-tiers/",
+    "/concepts/packages/": "/IntentForm/engine/packages/",
+    "/concepts/rules/": "/IntentForm/form/rules/",
+    "/concepts/adapters/": "/IntentForm/form/adapters/",
+    "/concepts/query/": "/IntentForm/query/overview/",
+    "/concepts/security/": "/IntentForm/deploy/security/",
+    "/concepts/server-side/": "/IntentForm/deploy/server-side/",
+    "/recipes/adapter-tanstack-form/": "/IntentForm/form/adapter-tanstack-form/",
+    "/recipes/adapter-react-hook-form/": "/IntentForm/form/adapter-react-hook-form/",
+    "/recipes/ui-native-html/": "/IntentForm/form/ui-native-html/",
+    "/recipes/ui-shadcn/": "/IntentForm/form/ui-shadcn/",
+    "/recipes/ui-mui/": "/IntentForm/form/ui-mui/",
+    "/recipes/ui-mantine/": "/IntentForm/form/ui-mantine/",
+    "/recipes/accident-report/": "/IntentForm/form/accident-report/",
+    "/recipes/travel-booking/": "/IntentForm/form/travel-booking/",
+    "/playground/": "/IntentForm/form/playground/",
+    "/recipes/server-side-key/": "/IntentForm/deploy/server-side-key/",
+    "/recipes/server-tanstack-start/": "/IntentForm/deploy/server-tanstack-start/",
+    "/recipes/server-next/": "/IntentForm/deploy/server-next/",
+    "/recipes/server-hono/": "/IntentForm/deploy/server-hono/",
+    "/recipes/server-http-sidecar/": "/IntentForm/deploy/server-http-sidecar/",
+    "/recipes/server-spring/": "/IntentForm/deploy/server-spring/",
+    "/query-playground/": "/IntentForm/query/playground/",
+  },
   vite: {
     resolve: { dedupe: ["react", "react-dom"] },
     optimizeDeps: { include: ["react", "react-dom", "react-dom/client"] },
@@ -36,82 +64,62 @@ export default defineConfig({
           label: "Start",
           items: [
             { label: "Overview", link: "/" },
+            { label: "Why Construe", link: "/why/" },
             { label: "Quick Start", link: "/quick-start/" },
           ],
         },
         {
           label: "The Engine",
           items: [
-            { label: "How it works", link: "/concepts/intent-flow/" },
-            { label: "Models & registry", link: "/concepts/models/" },
-            { label: "Providers", link: "/concepts/providers/" },
-            { label: "Confidence tiers", link: "/concepts/confidence-tiers/" },
-            { label: "Packages", link: "/concepts/packages/" },
-            { label: "Security & keys", link: "/concepts/security/" },
-            { label: "Server-side setup", link: "/concepts/server-side/" },
-            {
-              label: "Server integration",
-              items: [
-                {
-                  label: "Keep API key server-side",
-                  link: "/recipes/server-side-key/",
-                },
-                {
-                  label: "TanStack Start",
-                  link: "/recipes/server-tanstack-start/",
-                },
-                { label: "Next.js", link: "/recipes/server-next/" },
-                { label: "Hono", link: "/recipes/server-hono/" },
-                {
-                  label: "HTTP sidecar",
-                  link: "/recipes/server-http-sidecar/",
-                },
-                { label: "Spring Boot", link: "/recipes/server-spring/" },
-              ],
-            },
+            { label: "How it works", link: "/engine/intent-flow/" },
+            { label: "Models & registry", link: "/engine/models/" },
+            { label: "Providers", link: "/engine/providers/" },
+            { label: "Confidence tiers", link: "/engine/confidence-tiers/" },
+            { label: "Packages", link: "/engine/packages/" },
           ],
         },
         {
           label: "Construe Form",
           items: [
-            { label: "Conditional rules", link: "/concepts/rules/" },
+            { label: "Overview", link: "/form/overview/" },
+            { label: "Conditional rules", link: "/form/rules/" },
             {
               label: "Form adapters",
               items: [
-                { label: "Overview", link: "/concepts/adapters/" },
+                { label: "Overview", link: "/form/adapters/" },
                 {
                   label: "TanStack Form",
-                  link: "/recipes/adapter-tanstack-form/",
+                  link: "/form/adapter-tanstack-form/",
                 },
                 {
                   label: "React Hook Form",
-                  link: "/recipes/adapter-react-hook-form/",
+                  link: "/form/adapter-react-hook-form/",
                 },
               ],
             },
             {
               label: "UI libraries",
               items: [
-                { label: "Native HTML", link: "/recipes/ui-native-html/" },
-                { label: "shadcn/ui", link: "/recipes/ui-shadcn/" },
-                { label: "MUI", link: "/recipes/ui-mui/" },
-                { label: "Mantine", link: "/recipes/ui-mantine/" },
+                { label: "Native HTML", link: "/form/ui-native-html/" },
+                { label: "shadcn/ui", link: "/form/ui-shadcn/" },
+                { label: "MUI", link: "/form/ui-mui/" },
+                { label: "Mantine", link: "/form/ui-mantine/" },
               ],
             },
             {
               label: "Examples",
               items: [
-                { label: "Accident report", link: "/recipes/accident-report/" },
-                { label: "Travel booking", link: "/recipes/travel-booking/" },
+                { label: "Accident report", link: "/form/accident-report/" },
+                { label: "Travel booking", link: "/form/travel-booking/" },
               ],
             },
-            { label: "Form Playground", link: "/playground/" },
+            { label: "Form Playground", link: "/form/playground/" },
           ],
         },
         {
           label: "Construe Query",
           items: [
-            { label: "Overview", link: "/concepts/query/" },
+            { label: "Overview", link: "/query/overview/" },
             {
               label: "Appliers",
               items: [
@@ -144,7 +152,34 @@ export default defineConfig({
               label: "Example: product search",
               link: "/query/product-search/",
             },
-            { label: "Query Playground", link: "/query-playground/" },
+            { label: "Query Playground", link: "/query/playground/" },
+          ],
+        },
+        {
+          label: "Deployment & Security",
+          items: [
+            { label: "Security & keys", link: "/deploy/security/" },
+            { label: "Server-side setup", link: "/deploy/server-side/" },
+            {
+              label: "Server integration",
+              items: [
+                {
+                  label: "Keep API key server-side",
+                  link: "/deploy/server-side-key/",
+                },
+                {
+                  label: "TanStack Start",
+                  link: "/deploy/server-tanstack-start/",
+                },
+                { label: "Next.js", link: "/deploy/server-next/" },
+                { label: "Hono", link: "/deploy/server-hono/" },
+                {
+                  label: "HTTP sidecar",
+                  link: "/deploy/server-http-sidecar/",
+                },
+                { label: "Spring Boot", link: "/deploy/server-spring/" },
+              ],
+            },
           ],
         },
         {

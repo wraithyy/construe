@@ -1,0 +1,90 @@
+---
+title: Why Construe
+description: Modern apps are full of forms and data grids. Construe is the layer between what a user says in plain language and the structured data your API already expects.
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## The problem
+
+Most real-world software is **data-heavy**. Insurance portals, HR systems, admin
+dashboards, support tools, internal back-offices — they are built from two things,
+repeated over and over:
+
+- **Forms** — to *write* data: claims, requests, tickets, registrations, bookings.
+- **Data grids** — to *read* data: tables of orders, users, invoices, events, filtered and sorted a hundred ways.
+
+Both force the user to learn *your* model. To file a claim, they must find the
+right form among many, then translate their situation into 20 fields. To find the
+orders they care about, they must learn your filter UI — operators, dropdowns,
+date pickers, column menus.
+
+But a person already knows what they want. They can say it in one sentence:
+
+> _"I slipped at the warehouse yesterday, minor bruise on my arm."_
+
+> _"Orders over $100 that shipped, newest first."_
+
+The gap between that sentence and the structured data your backend expects is
+**solved, repetitive work** — and it is exactly the work Construe removes.
+
+## The idea
+
+**Construe is the layer between the user and your structured data.** The user
+describes intent in plain language; Construe resolves it into the exact structured
+output your API already expects — and nothing else.
+
+```mermaid
+flowchart LR
+  U["User intent\n(plain language)"] --> C["Construe\n(the bridge)"]
+  C -->|"values + model"| F["Form → POST /api/..."]
+  C -->|"QuerySpec"| Q["Query → array / SQL / table"]
+  F --> API[("Your API & data")]
+  Q --> API
+```
+
+The two halves of every data-heavy app map directly onto the two products:
+
+<CardGrid>
+  <Card title="Writing data → Construe Form" icon="pencil">
+    The user says what happened. Construe picks the right form model, pre-fills the
+    fields, validates against your schema, and hands your backend the **same JSON it
+    always expected** — no new endpoints, no new storage shape.
+  </Card>
+
+  <Card title="Reading data → Construe Query" icon="magnifier">
+    The user says what they want to see. Construe turns it into a safe, whitelisted
+    `QuerySpec` you can apply to an in-memory array, a TanStack Table, AG Grid, or
+    **parameterized SQL** — never a raw query string from the model.
+  </Card>
+</CardGrid>
+
+## The golden rule
+
+The AI generates **only structured JSON** — a form model + values, or a query spec.
+Never JSX, never HTML, never SQL strings, never imperative actions or side effects.
+
+This is the whole point. Your application logic, rendering, validation, and data
+access stay in **your** code, under your control and your tests. The model only ever
+fills in a shape you defined and whitelisted in advance. That keeps the output
+predictable, injection-safe, and auditable — the opposite of letting an LLM "just
+do it."
+
+## What Construe is not
+
+- **Not a chatbot.** A chat transcript can't be validated, routed to an endpoint, or
+  stored without a fragile parsing step. Construe produces structured data, not a
+  conversation.
+- **Not a no-code builder.** You define the models, fields, rules, and query schema
+  in code. Construe resolves intent *into* them; it doesn't invent your data model.
+- **Not provider lock-in.** Swap OpenAI, Anthropic, Google, Ollama, or your own —
+  the engine and your models stay the same.
+
+## Where to go next
+
+<CardGrid>
+  <LinkCard title="Quick Start" href="./quick-start/" description="Install the engine, pick a product, ship in 5 minutes." />
+  <LinkCard title="How It Works" href="./engine/intent-flow/" description="The shared engine pipeline, end to end." />
+  <LinkCard title="Construe Form" href="./form/overview/" description="Natural language → pre-filled, validated forms." />
+  <LinkCard title="Construe Query" href="./query/overview/" description="Natural language → safe, typed query specs." />
+</CardGrid>

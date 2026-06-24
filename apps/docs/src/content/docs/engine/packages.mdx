@@ -30,8 +30,8 @@ The **engine** is the reusable kernel. Both products — **Construe Form** and *
 
 | Package | Exports | Peer dep | Install when |
 |---------|---------|----------|--------------|
-| `@construe/adapter-tanstack-form` | `tanstackAdapter()` | `@tanstack/react-form` | Greenfield — recommended for new projects |
-| `@construe/adapter-react-hook-form` | `rhfAdapter()` | `react-hook-form` | Migrating an existing RHF codebase |
+| `@construe/adapter-tanstack-form` | `TanStackIntentForm`, `useTanStackIntentForm` | `@tanstack/react-form` | Greenfield — recommended for new projects |
+| `@construe/adapter-react-hook-form` | `RHFIntentForm`, `useRHFIntentForm` | `react-hook-form` | Migrating an existing RHF codebase |
 
 Both adapters are optional. Without one, Construe Form uses its built-in uncontrolled renderer.
 
@@ -40,12 +40,12 @@ Both adapters are optional. Without one, Construe Form uses its built-in uncontr
 | Package | Exports | Model default | Install when |
 |---------|---------|---------------|--------------|
 | `@construe/provider-openai` | `openaiProvider()` | `gpt-4o-mini` | Using OpenAI (most common) |
-| `@construe/provider-anthropic` | `anthropicProvider()` | `claude-sonnet-4-6` | Using Anthropic |
-| `@construe/provider-google` | `googleProvider()` | `gemini-2.0-flash` | Using Google (cheapest fast tier) |
-| `@construe/provider-ollama` | `ollamaProvider()` | `llama3.2` | Local/offline inference (dev/testing) |
+| `@construe/provider-anthropic` | `anthropicProvider()` | `claude-3-5-haiku-20241022` | Using Anthropic |
+| `@construe/provider-google` | `googleProvider()` | `gemini-1.5-flash` | Using Google (cheapest fast tier) |
+| `@construe/provider-ollama` | `ollamaProvider()` | required (no default) | Local/offline inference (dev/testing) |
 | `@construe/provider-vercel` | `vercelProvider()` | (per model) | Routing through the Vercel AI SDK (20+ models) |
 
-See [AI Providers](/concepts/providers/) for per-provider guidance.
+See [AI Providers](/engine/providers/) for per-provider guidance.
 
 ## Server-side
 
@@ -55,7 +55,7 @@ See [AI Providers](/concepts/providers/) for per-provider guidance.
 | `@construe/server-http` | Standalone HTTP server (CLI + Docker image) | Your backend is non-Node (Spring, .NET, Python, etc.) |
 | `@construe/client` | `createClientIntentForm()` | Browser client that talks to an `@construe/server` or `@construe/server-http` endpoint |
 
-See [Server-Side Architecture](/concepts/server-side/) for when to use each pattern.
+See [Server-Side Architecture](/deploy/server-side/) for when to use each pattern.
 
 ## Tooling
 

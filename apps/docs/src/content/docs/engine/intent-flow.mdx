@@ -97,13 +97,13 @@ clause is whitelist-validated against the `QueryModel`'s field metadata
 **8b. Apply the spec** — The appliers turn the data-only `QuerySpec` into an
 executable artifact: `applyToArray(rows, spec)` for in-memory arrays,
 `toTanStackTableState(spec)` for TanStack Table, or `toSQL(spec, opts)` for
-parameterized, injection-safe SQL. See [Construe Query](/concepts/query/).
+parameterized, injection-safe SQL. See [Construe Query](/query/overview/).
 
 ## Confidence and escalation
 
 The AI returns a confidence score between 0 and 1. If it falls below a tier's
 threshold, the engine retries with the next provider. This routing is shared by
-both products — see [Confidence Tiers](/concepts/confidence-tiers/).
+both products — see [Confidence Tiers](/engine/confidence-tiers/).
 
 ```typescript
 // Simplified escalation logic

@@ -40,7 +40,7 @@ import { anthropicProvider } from '@construe/provider-anthropic'
 
 anthropicProvider({
   apiKey: process.env.ANTHROPIC_API_KEY!,
-  model: 'claude-sonnet-4-6', // default
+  model: 'claude-3-5-haiku-20241022', // default
 })
 ```
 
@@ -55,7 +55,7 @@ import { googleProvider } from '@construe/provider-google'
 
 googleProvider({
   apiKey: process.env.GOOGLE_API_KEY!,
-  model: 'gemini-2.0-flash', // default
+  model: 'gemini-1.5-flash', // default
 })
 ```
 
@@ -69,13 +69,13 @@ pnpm add @construe/provider-ollama
 import { ollamaProvider } from '@construe/provider-ollama'
 
 ollamaProvider({
-  model: 'llama3.2',
+  model: 'llama2', // required — no default
   baseUrl: 'http://localhost:11434', // default
 })
 ```
 
 :::note[Ollama]
-Ollama runs locally — no API key required. Model quality varies; use a tier fallback for production. See [Confidence Tiers](/concepts/confidence-tiers/).
+Ollama runs locally — no API key required. Model quality varies; use a tier fallback for production. See [Confidence Tiers](/engine/confidence-tiers/).
 :::
 
 ## Custom provider
@@ -104,7 +104,7 @@ const myProvider: AiProvider = {
 }
 ```
 
-This pattern is useful for keeping API keys server-side. See [Keep API Key Server-Side](/recipes/server-side-key/).
+This pattern is useful for keeping API keys server-side. See [Keep API Key Server-Side](/deploy/server-side/).
 
 ## Provider interface
 
