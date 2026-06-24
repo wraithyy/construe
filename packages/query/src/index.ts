@@ -12,13 +12,20 @@
 
 export {
   applyToArray,
+  toAgGridFilterModel,
   toPredicate,
   toSorter,
   toSQL,
-  toTanStackState,
+  toTanStackTableState,
 } from "./appliers.js";
 export { createIntentQuery } from "./resolver.js";
 export type {
+  AgGridFilter,
+  AgGridNumberFilter,
+  AgGridSetFilter,
+  AgGridSort,
+  AgGridState,
+  AgGridTextFilter,
   IntentQueryConfig,
   IntentQueryEngine,
   QueryField,
@@ -34,3 +41,4 @@ export type {
   ToSQLOptions,
   ToSQLResult,
 } from "./types.js";
+export { fromURLSearchParams, toURLSearchParams } from "./url.js";

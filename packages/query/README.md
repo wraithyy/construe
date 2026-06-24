@@ -19,7 +19,8 @@ parameterized SQL query.
 
 **Implemented.** `createIntentQuery` resolves natural language into a validated
 `QuerySpec` by reusing `@construe/engine` end-to-end, and the three pure
-appliers (`applyToArray`, `toTanStackState`, `toSQL`) are fully functional.
+appliers (`applyToArray`, `toTanStackTableState`, `toAgGridFilterModel`,
+`toSQL`, `toURLSearchParams`) are fully functional.
 
 ### How it reuses the engine
 
@@ -92,8 +93,11 @@ createIntentQuery(config): IntentQueryEngine            // engine.parse(input) â
 
 // pure appliers â€” turn a validated spec into an executable artifact
 applyToArray<T>(rows: T[], spec: QuerySpec): T[]         // immutable filter + sort
-toTanStackState(spec: QuerySpec): unknown                // { columnFilters, sorting }
+toTanStackTableState(spec: QuerySpec): TanStackTableState // { columnFilters, sorting }
+toAgGridFilterModel(spec: QuerySpec): AgGridState        // { filterModel, sortModel }
 toSQL(spec: QuerySpec, opts?): { text, params }          // parameterized, injection-safe
+toURLSearchParams(spec: QuerySpec): URLSearchParams      // shareable filter URLs
+fromURLSearchParams(input, model?): QuerySpec            // parse back, whitelist-validated
 ```
 
 ### Core types

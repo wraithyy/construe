@@ -127,8 +127,16 @@ export default defineConfig({
                 { label: "toSorter", link: "/query/appliers/to-sorter/" },
                 { label: "toSQL", link: "/query/appliers/to-sql/" },
                 {
-                  label: "toTanStackState",
-                  link: "/query/appliers/to-tanstack/",
+                  label: "toTanStackTableState",
+                  link: "/query/appliers/to-tanstack-table/",
+                },
+                {
+                  label: "toAgGridFilterModel",
+                  link: "/query/appliers/to-ag-grid/",
+                },
+                {
+                  label: "toURLSearchParams",
+                  link: "/query/appliers/to-url-params/",
                 },
               ],
             },

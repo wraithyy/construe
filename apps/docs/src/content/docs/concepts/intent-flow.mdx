@@ -27,7 +27,7 @@ flowchart TD
   G --> G1["evaluateRules(model.rules, values)<br/>→ hidden / required fields"]
   G1 --> G2["&lt;IntentForm /&gt; renders<br/>pre-filled form"]
   H --> H1["Map values → QuerySpec<br/>(whitelist-validated clauses)"]
-  H1 --> H2["Appliers: applyToArray /<br/>toSQL / toTanStackState"]
+  H1 --> H2["Appliers: applyToArray /<br/>toSQL / toTanStackTableState"]
   style A fill:#313244,stroke:#cba6f7,color:#cdd6f4
   style B fill:#313244,stroke:#cba6f7,color:#cdd6f4
   style C fill:#313244,stroke:#a6e3a1,color:#cdd6f4
@@ -96,7 +96,7 @@ clause is whitelist-validated against the `QueryModel`'s field metadata
 
 **8b. Apply the spec** — The appliers turn the data-only `QuerySpec` into an
 executable artifact: `applyToArray(rows, spec)` for in-memory arrays,
-`toTanStackState(spec)` for TanStack Table, or `toSQL(spec, opts)` for
+`toTanStackTableState(spec)` for TanStack Table, or `toSQL(spec, opts)` for
 parameterized, injection-safe SQL. See [Construe Query](/concepts/query/).
 
 ## Confidence and escalation

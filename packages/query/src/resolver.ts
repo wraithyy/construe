@@ -209,7 +209,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * field, and the value passes the type check. Returns `undefined` otherwise
  * (lenient — bad clauses are dropped, not thrown on).
  */
-function validateFilter(
+export function validateFilter(
   raw: unknown,
   byId: Map<string, QueryField>
 ): QueryFilter | undefined {
@@ -237,7 +237,7 @@ function validateFilter(
 }
 
 /** Whitelist-validate a single raw sort entry. */
-function validateSort(
+export function validateSort(
   raw: unknown,
   byId: Map<string, QueryField>
 ): QuerySort | undefined {

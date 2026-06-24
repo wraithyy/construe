@@ -4,7 +4,7 @@ import {
   createIntentQuery,
   type QuerySpec,
   toSQL,
-  toTanStackState,
+  toTanStackTableState,
 } from "./index.js";
 
 const emptySpec: QuerySpec = { filters: [], confidence: 1 };
@@ -13,13 +13,13 @@ describe("@construe/query public surface", () => {
   it("exports the public API", () => {
     expect(typeof createIntentQuery).toBe("function");
     expect(typeof applyToArray).toBe("function");
-    expect(typeof toTanStackState).toBe("function");
+    expect(typeof toTanStackTableState).toBe("function");
     expect(typeof toSQL).toBe("function");
   });
 
   it("appliers no longer throw not-implemented (stubs replaced)", () => {
     expect(() => applyToArray([], emptySpec)).not.toThrow();
-    expect(() => toTanStackState(emptySpec)).not.toThrow();
+    expect(() => toTanStackTableState(emptySpec)).not.toThrow();
     expect(() => toSQL(emptySpec)).not.toThrow();
     expect(applyToArray([], emptySpec)).toEqual([]);
   });

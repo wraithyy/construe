@@ -29,13 +29,15 @@ is validated against the field metadata declared on the `QueryModel`:
 `toSQL` adds defense-in-depth: values always go into `params` (never interpolated),
 and identifiers are validated and quoted, throwing on anything unexpected.
 
-## Three appliers
+## Appliers
 
 A validated `QuerySpec` is data — apply it however you like:
 
 - **`applyToArray(rows, spec)`** — immutable filter + multi-key sort over an in-memory array.
-- **`toTanStackState(spec)`** — `{ columnFilters, sorting }` for TanStack Table.
+- **`toTanStackTableState(spec)`** — `{ columnFilters, sorting }` for TanStack Table (and Material React Table).
+- **`toAgGridFilterModel(spec)`** — `{ filterModel, sortModel }` for AG Grid.
 - **`toSQL(spec, opts)`** — parameterized, injection-safe SQL (`{ text, params }`).
+- **`toURLSearchParams(spec)`** / **`fromURLSearchParams(input, model)`** — shareable filter URLs that round-trip with whitelist validation.
 
 `applyToArray(rows, spec)` is a convenience wrapper equal to
 `rows.filter(toPredicate(spec)).sort(toSorter(spec))` — the

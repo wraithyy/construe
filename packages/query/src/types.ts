@@ -151,11 +151,62 @@ export interface TanStackSort {
 }
 
 /**
- * The subset of TanStack Table state {@link toTanStackState} produces. Declared
+ * The subset of TanStack Table state {@link toTanStackTableState} produces. Declared
  * structurally so this package never needs a `@tanstack/*` dependency — the
  * shape is assignable to TanStack's `ColumnFiltersState` / `SortingState`.
  */
 export interface TanStackTableState {
   columnFilters: TanStackColumnFilter[];
   sorting: TanStackSort[];
+}
+
+/** AG Grid text-filter variant (`contains` / `startsWith` / `equals` / `notEqual`). */
+export interface AgGridTextFilter {
+  filter: unknown;
+  filterType: "text";
+  type: "contains" | "startsWith" | "equals" | "notEqual";
+}
+
+/** AG Grid number-filter variant. `filterTo` is only present for `inRange`. */
+export interface AgGridNumberFilter {
+  filter: unknown;
+  filterTo?: unknown;
+  filterType: "number";
+  type:
+    | "equals"
+    | "notEqual"
+    | "greaterThan"
+    | "greaterThanOrEqual"
+    | "lessThan"
+    | "lessThanOrEqual"
+    | "inRange";
+}
+
+/** AG Grid set-filter variant (multi-value membership, maps from `in`). */
+export interface AgGridSetFilter {
+  filterType: "set";
+  values: unknown[];
+}
+
+/** A single AG Grid column filter — one of the text / number / set variants. */
+export type AgGridFilter =
+  | AgGridTextFilter
+  | AgGridNumberFilter
+  | AgGridSetFilter;
+
+/** A single AG Grid sort directive. */
+export interface AgGridSort {
+  colId: string;
+  sort: "asc" | "desc";
+}
+
+/**
+ * The AG Grid state {@link toAgGridFilterModel} produces. Declared structurally
+ * so this package never needs an `ag-grid-*` dependency — the shape is
+ * assignable to AG Grid's `filterModel` and `sortModel`. Note: AG Grid's
+ * `filterModel` is keyed by column, so it can hold at most one clause per field.
+ */
+export interface AgGridState {
+  filterModel: Record<string, AgGridFilter>;
+  sortModel: AgGridSort[];
 }

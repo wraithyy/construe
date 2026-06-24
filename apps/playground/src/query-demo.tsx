@@ -3,15 +3,17 @@ import {
   applyToArray,
   createIntentQuery,
   type QuerySpec,
+  toAgGridFilterModel,
   toSQL,
-  toTanStackState,
+  toTanStackTableState,
+  toURLSearchParams,
 } from "@construe/query";
 import { useMemo, useState } from "react";
 import { demoQueryProvider } from "./demo-query-provider.js";
 import { QUERY_DOMAINS } from "./query-models.js";
 
 type ProviderKind = "mock" | "openai";
-type ResultTab = "results" | "sql" | "tanstack";
+type ResultTab = "results" | "sql" | "tanstack" | "aggrid" | "url";
 
 const codeBlockStyle: React.CSSProperties = {
   background: "#f5f5f5",
@@ -280,7 +282,21 @@ export function QueryDemo() {
               style={tabButtonStyle(resultTab === "tanstack")}
               type="button"
             >
-              TanStack state
+              TanStack Table
+            </button>
+            <button
+              onClick={() => setResultTab("aggrid")}
+              style={tabButtonStyle(resultTab === "aggrid")}
+              type="button"
+            >
+              AG Grid
+            </button>
+            <button
+              onClick={() => setResultTab("url")}
+              style={tabButtonStyle(resultTab === "url")}
+              type="button"
+            >
+              URL
             </button>
           </div>
 
@@ -372,11 +388,37 @@ const { text, params } = toSQL(spec, { dialect: "postgres", table: "${domain.mod
             <div>
               <p style={captionStyle}>The code that produced this</p>
               <pre style={snippetStyle}>
-                {`import { toTanStackState } from "@construe/query";
-const { columnFilters, sorting } = toTanStackState(spec);`}
+                {`import { toTanStackTableState } from "@construe/query";
+const { columnFilters, sorting } = toTanStackTableState(spec);`}
               </pre>
               <pre style={codeBlockStyle}>
-                {JSON.stringify(toTanStackState(spec), null, 2)}
+                {JSON.stringify(toTanStackTableState(spec), null, 2)}
+              </pre>
+            </div>
+          )}
+
+          {resultTab === "aggrid" && (
+            <div>
+              <p style={captionStyle}>The code that produced this</p>
+              <pre style={snippetStyle}>
+                {`import { toAgGridFilterModel } from "@construe/query";
+const { filterModel, sortModel } = toAgGridFilterModel(spec);`}
+              </pre>
+              <pre style={codeBlockStyle}>
+                {JSON.stringify(toAgGridFilterModel(spec), null, 2)}
+              </pre>
+            </div>
+          )}
+
+          {resultTab === "url" && (
+            <div>
+              <p style={captionStyle}>The code that produced this</p>
+              <pre style={snippetStyle}>
+                {`import { toURLSearchParams } from "@construe/query";
+const params = toURLSearchParams(spec);`}
+              </pre>
+              <pre style={codeBlockStyle}>
+                {`?${toURLSearchParams(spec).toString()}`}
               </pre>
             </div>
           )}

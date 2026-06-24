@@ -119,9 +119,9 @@ The same spec also projects onto the controlled state a TanStack Table expects,
 so the natural-language query can filter and sort a `<table>` directly.
 
 ```ts
-import { toTanStackState } from '@construe/query'
+import { toTanStackTableState } from '@construe/query'
 
-const { columnFilters, sorting } = toTanStackState(spec)
+const { columnFilters, sorting } = toTanStackTableState(spec)
 // columnFilters: [
 //   { id: 'brand',   value: 'nike' },                       // eq → bare value
 //   { id: 'price',   value: { operator: 'lt', value: 100 } },

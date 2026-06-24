@@ -1,4 +1,6 @@
 import type {
+  AgGridFilter,
+  AgGridState,
   QueryFilter,
   QueryOperator,
   QuerySpec,
@@ -181,7 +183,7 @@ export function applyToArray<T>(rows: T[], spec: QuerySpec): T[] {
  * `{ operator, value }` so a custom `filterFn` can read the intended operator;
  * `eq` filters pass the bare value through for the default equality filterFn.
  */
-export function toTanStackState(spec: QuerySpec): TanStackTableState {
+export function toTanStackTableState(spec: QuerySpec): TanStackTableState {
   const columnFilters = spec.filters.map((filter) => ({
     id: filter.field,
     value:
@@ -196,6 +198,83 @@ export function toTanStackState(spec: QuerySpec): TanStackTableState {
   }));
 
   return { columnFilters, sorting };
+}
+
+/**
+ * Map a single {@link QueryFilter} to its AG Grid filter-model entry. The
+ * `filterType` for `eq`/`neq` is inferred from `typeof value` (number → number
+ * filter, otherwise text). `between` carries a 2-tuple as `[filter, filterTo]`;
+ * `in` becomes a set filter. Returns `undefined` for value shapes that cannot
+ * be represented (e.g. a `between` without a 2-tuple).
+ */
+function filterToAgGrid(filter: QueryFilter): AgGridFilter | undefined {
+  const { operator, value } = filter;
+  switch (operator) {
+    case "contains":
+      return { filterType: "text", type: "contains", filter: value };
+    case "startsWith":
+      return { filterType: "text", type: "startsWith", filter: value };
+    case "eq":
+    case "neq": {
+      const type = operator === "eq" ? "equals" : "notEqual";
+      return typeof value === "number"
+        ? { filterType: "number", type, filter: value }
+        : { filterType: "text", type, filter: value };
+    }
+    case "gt":
+      return { filterType: "number", type: "greaterThan", filter: value };
+    case "gte":
+      return {
+        filterType: "number",
+        type: "greaterThanOrEqual",
+        filter: value,
+      };
+    case "lt":
+      return { filterType: "number", type: "lessThan", filter: value };
+    case "lte":
+      return { filterType: "number", type: "lessThanOrEqual", filter: value };
+    case "between": {
+      if (!Array.isArray(value) || value.length !== 2) {
+        return;
+      }
+      return {
+        filterType: "number",
+        type: "inRange",
+        filter: value[0],
+        filterTo: value[1],
+      };
+    }
+    case "in":
+      return { filterType: "set", values: Array.isArray(value) ? value : [] };
+    default:
+      return;
+  }
+}
+
+/**
+ * Project a {@link QuerySpec} into AG Grid's `{ filterModel, sortModel }` state.
+ * `filterModel` is keyed by `filter.field`; AG Grid's per-column model can hold
+ * only ONE clause per field, so if two filters target the same field the LAST
+ * one wins (rare — noted here as an accepted limitation). `sortModel` maps each
+ * sort directive to `{ colId, sort }`.
+ */
+export function toAgGridFilterModel(spec: QuerySpec): AgGridState {
+  const filterModel: Record<string, AgGridFilter> = {};
+  for (const filter of spec.filters) {
+    const entry = filterToAgGrid(filter);
+    if (entry !== undefined) {
+      // Last clause wins for a repeated field — AG Grid's single-key model
+      // cannot hold two clauses for one column.
+      filterModel[filter.field] = entry;
+    }
+  }
+
+  const sortModel = (spec.sort ?? []).map((s) => ({
+    colId: s.field,
+    sort: s.direction,
+  }));
+
+  return { filterModel, sortModel };
 }
 
 const IDENTIFIER_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;

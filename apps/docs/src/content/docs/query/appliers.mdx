@@ -19,7 +19,7 @@ The AI never emits SQL or executable code. That keeps the output
 injection-safe: the model produces only the spec, and a **pure applier** — not
 the model — turns the spec into the artifact you actually run.
 
-All three appliers live in `@construe/query` and take the same `QuerySpec`:
+Every applier lives in `@construe/query` and takes the same `QuerySpec`:
 
 ```ts
 import {
@@ -27,22 +27,31 @@ import {
   toPredicate,
   toSorter,
   toSQL,
-  toTanStackState,
+  toTanStackTableState,
+  toAgGridFilterModel,
+  toURLSearchParams,
+  fromURLSearchParams,
 } from '@construe/query'
 ```
 
 ## The appliers
 
-| Applier | Artifact | Use it for |
-| --- | --- | --- |
-| [`applyToArray`](/query/appliers/apply-to-array/) | A new, filtered + sorted array | Client-side tables already holding their data |
-| [`toPredicate`](/query/appliers/to-predicate/) | A `(row) => boolean` function | Native `Array.prototype.filter`, composing/reusing the match test |
-| [`toSorter`](/query/appliers/to-sorter/) | An `(a, b) => number` comparator | Native `Array.prototype.sort`, composing/reusing the ordering |
-| [`toSQL`](/query/appliers/to-sql/) | `{ text, params }` parameterized SQL | Server-backed queries against a real database |
-| [`toTanStackState`](/query/appliers/to-tanstack/) | `{ columnFilters, sorting }` | Driving a TanStack Table's controlled state |
+They fall into four groups by the kind of artifact they produce:
+
+| Group | Applier | Artifact | Use it for |
+| --- | --- | --- | --- |
+| In-memory | [`applyToArray`](/query/appliers/apply-to-array/) | A new, filtered + sorted array | Client-side tables already holding their data |
+| In-memory | [`toPredicate`](/query/appliers/to-predicate/) | A `(row) => boolean` function | Native `Array.prototype.filter`, composing/reusing the match test |
+| In-memory | [`toSorter`](/query/appliers/to-sorter/) | An `(a, b) => number` comparator | Native `Array.prototype.sort`, composing/reusing the ordering |
+| Table UI | [`toTanStackTableState`](/query/appliers/to-tanstack-table/) | `{ columnFilters, sorting }` | Driving a TanStack Table (and Material React Table) |
+| Table UI | [`toAgGridFilterModel`](/query/appliers/to-ag-grid/) | `{ filterModel, sortModel }` | Driving an AG Grid table |
+| Backend | [`toSQL`](/query/appliers/to-sql/) | `{ text, params }` parameterized SQL | Server-backed queries against a real database |
+| URL | [`toURLSearchParams`](/query/appliers/to-url-params/) | A `URLSearchParams` (round-trips) | Shareable, bookmarkable filter URLs |
 
 Each detail page below covers the full signature, semantics, and a concrete
 worked example.
+
+**In-memory** — operate directly on JS arrays:
 
 - **[`applyToArray`](/query/appliers/apply-to-array/)** — in-memory filter + sort,
   immutable. Composes `toPredicate` (filter) + `toSorter` (order):
@@ -52,10 +61,25 @@ worked example.
   builds on.
 - **[`toSorter`](/query/appliers/to-sorter/)** — a reusable multi-key comparator for
   `rows.sort(toSorter(spec))`; the ordering primitive `applyToArray` builds on.
+
+**Table UIs** — controlled state for data-grid libraries:
+
+- **[`toTanStackTableState`](/query/appliers/to-tanstack-table/)** — controlled
+  TanStack Table `{ columnFilters, sorting }` state (also drives Material React
+  Table, built on TanStack Table).
+- **[`toAgGridFilterModel`](/query/appliers/to-ag-grid/)** — AG Grid
+  `{ filterModel, sortModel }` state.
+
+**Backend** — push the query to a database:
+
 - **[`toSQL`](/query/appliers/to-sql/)** — parameterized, injection-safe SQL across
   postgres / mysql / sqlite.
-- **[`toTanStackState`](/query/appliers/to-tanstack/)** — controlled TanStack Table
-  state.
+
+**URL** — shareable, bookmarkable filter links:
+
+- **[`toURLSearchParams`](/query/appliers/to-url-params/)** — encode a spec into URL
+  query params; `fromURLSearchParams(input, model)` parses them back with
+  whitelist validation (safe for untrusted URLs).
 
 ## See it run
 
