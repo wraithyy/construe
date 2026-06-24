@@ -1,0 +1,142 @@
+---
+title: "Example: Product Search"
+description: A complete Construe Query walkthrough — define a product QueryModel, parse natural language into a QuerySpec, then apply it to an array and to SQL.
+---
+
+This walkthrough turns a shopper's sentence —
+_"red nike under $100 in stock"_ — into a validated `QuerySpec` and then runs it
+two ways: client-side over an in-memory catalogue, and server-side as
+parameterized SQL. The AI only ever emits structured JSON; the
+[appliers](../appliers/) produce the executable artifact.
+
+## 1. Define a product `QueryModel`
+
+A `QueryModel` declares the queryable fields and their metadata. The resolver
+whitelist-validates every filter and sort against this metadata, so a Zod
+`schema` is optional here.
+
+```ts
+import type { QueryModel } from '@construe/query'
+
+const productsModel: QueryModel = {
+  id: 'products',
+  label: 'E-shop',
+  description: 'Product catalogue for an online store',
+  useCases: ['filter and sort products by brand, category, price, and rating'],
+  rules: [],
+  fields: [
+    { id: 'name', type: 'string', description: 'Product display name' },
+    {
+      id: 'brand',
+      type: 'enum',
+      enumValues: ['nike', 'adidas', 'puma', 'apple', 'samsung'],
+      description: 'Manufacturer brand',
+    },
+    {
+      id: 'category',
+      type: 'enum',
+      enumValues: ['shoes', 'electronics', 'apparel'],
+      description: 'Product category',
+    },
+    { id: 'price', type: 'number', description: 'Price in USD' },
+    { id: 'inStock', type: 'boolean', description: 'Whether the item is available' },
+    { id: 'rating', type: 'number', description: 'Average customer rating, 0-5' },
+  ],
+}
+```
+
+## 2. Create the query engine
+
+`createIntentQuery` mirrors `createIntentForm` — pass a `provider` (or `tiers`
+for confidence-tier escalation) and the model.
+
+```ts
+import { createIntentQuery } from '@construe/query'
+import { openaiProvider } from '@construe/provider-openai'
+
+const productSearch = createIntentQuery({
+  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  model: productsModel,
+})
+```
+
+## 3. Parse natural language into a `QuerySpec`
+
+```ts
+const spec = await productSearch.parse('red nike under $100 in stock')
+// → {
+//     filters: [
+//       { field: 'brand',   operator: 'eq', value: 'nike' },
+//       { field: 'price',   operator: 'lt', value: 100 },
+//       { field: 'inStock', operator: 'eq', value: true },
+//     ],
+//     confidence: 0.88,
+//   }
+```
+
+Note that _"red"_ has no matching field — there is no `color` in the model — so
+the resolver **drops it silently** rather than inventing a clause. Only
+whitelisted fields, operators, and well-typed values survive.
+
+## 4a. Apply to an in-memory array
+
+```ts
+import { applyToArray } from '@construe/query'
+
+const catalogue = [
+  { name: 'Nike Air Zoom',   brand: 'nike',   category: 'shoes',       price: 89,  inStock: true,  rating: 4.6 },
+  { name: 'Nike Pegasus',    brand: 'nike',   category: 'shoes',       price: 129, inStock: false, rating: 4.8 },
+  { name: 'Adidas Ultraboost', brand: 'adidas', category: 'shoes',     price: 95,  inStock: true,  rating: 4.7 },
+  { name: 'Apple AirPods Pro', brand: 'apple',  category: 'electronics', price: 249, inStock: false, rating: 4.5 },
+]
+
+const results = applyToArray(catalogue, spec)
+// → [{ name: 'Nike Air Zoom', brand: 'nike', price: 89, inStock: true, ... }]
+```
+
+`applyToArray` is immutable — `catalogue` is untouched and a new array is
+returned.
+
+## 4b. Compile to parameterized SQL
+
+For a server-backed catalogue, hand the same spec to `toSQL`. Values go into
+`params` (never interpolated) and identifiers are validated and quoted.
+
+```ts
+import { toSQL } from '@construe/query'
+
+const { text, params } = toSQL(spec, { table: 'products', dialect: 'postgres' })
+// text:   SELECT * FROM "products"
+//         WHERE "brand" = $1 AND "price" < $2 AND "inStock" = $3
+// params: ['nike', 100, true]
+
+const { rows } = await db.query(text, params)
+```
+
+## 4c. Drive a TanStack Table
+
+The same spec also projects onto the controlled state a TanStack Table expects,
+so the natural-language query can filter and sort a `<table>` directly.
+
+```ts
+import { toTanStackState } from '@construe/query'
+
+const { columnFilters, sorting } = toTanStackState(spec)
+// columnFilters: [
+//   { id: 'brand',   value: 'nike' },                       // eq → bare value
+//   { id: 'price',   value: { operator: 'lt', value: 100 } },
+//   { id: 'inStock', value: true },                          // eq → bare value
+// ]
+// sorting: []   // this query has no sort
+```
+
+`eq` filters pass the bare value through (so the default equality `filterFn`
+works); other operators are wrapped as `{ operator, value }` for a custom
+`filterFn` to read.
+
+## Try it live
+
+Open the [Query Playground](../../query-playground/), pick the **E-shop**
+domain, and type queries like `nike shoes under $100 in stock` or
+`top rated electronics over 4 stars`. Mock mode runs fully offline — no API key
+required. For the full applier reference, see [Query Appliers](../appliers/).

@@ -3,6 +3,11 @@ title: Quick Start
 description: Set up Construe in 5 minutes with a working accident report example.
 ---
 
+Construe is a family built on one kernel, `@construe/engine`. You install the
+engine plus a product: `@construe/form` (this guide) or
+[`@construe/query`](./concepts/query/). The engine, provider interface, and
+confidence-tier routing are identical for both.
+
 ## 1. Install packages
 
 ```bash
@@ -105,3 +110,10 @@ That's it. The user can review, adjust, and submit as a normal form.
 - Add [conditional rules](./concepts/rules/) — hide fields based on other values
 - Switch to [TanStack Form adapter](./concepts/adapters/) for full form control
 - Configure [confidence tiers](./concepts/confidence-tiers/) to use cheaper models first
+
+:::tip[…or build a query]
+Need search and filtering instead of a form? The same engine powers
+**Construe Query** — turn _"orders over $100, newest first"_ into a safe
+`QuerySpec`. See [Construe Query](./concepts/query/) and the
+[Product Search example](./query/product-search/).
+:::

@@ -24,6 +24,22 @@ const codeBlockStyle: React.CSSProperties = {
   fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
 };
 
+const snippetStyle: React.CSSProperties = {
+  ...codeBlockStyle,
+  background: "#1a1a1a",
+  color: "#e6e6e6",
+  marginBottom: 8,
+};
+
+const captionStyle: React.CSSProperties = {
+  margin: "0 0 6px",
+  fontSize: 12,
+  fontWeight: 600,
+  color: "#666",
+  textTransform: "uppercase",
+  letterSpacing: 0.4,
+};
+
 function tabButtonStyle(active: boolean): React.CSSProperties {
   return {
     padding: "6px 14px",
@@ -238,6 +254,9 @@ export function QueryDemo() {
           <h3 style={{ margin: "0 0 8px", fontSize: 15, fontWeight: 600 }}>
             QuerySpec (confidence {spec.confidence.toFixed(2)})
           </h3>
+          <p style={{ margin: "0 0 8px", fontSize: 13, color: "#666" }}>
+            The safe JS filter spec the AI produced (no SQL, no code).
+          </p>
           <pre style={codeBlockStyle}>{JSON.stringify(spec, null, 2)}</pre>
 
           {/* Panel 3: results + tabs */}
@@ -267,6 +286,11 @@ export function QueryDemo() {
 
           {resultTab === "results" && (
             <div>
+              <p style={captionStyle}>The code that produced this</p>
+              <pre style={snippetStyle}>
+                {`import { applyToArray } from "@construe/query";
+const rows = applyToArray(products, spec); // spec = await engine.parse(input)`}
+              </pre>
               <p style={{ margin: "0 0 8px", fontSize: 13, color: "#666" }}>
                 {results.length} of {domain.dataset.length} rows
               </p>
@@ -320,21 +344,35 @@ export function QueryDemo() {
           )}
 
           {resultTab === "sql" && (
-            <pre style={codeBlockStyle}>
-              {(() => {
-                const sql = toSQL(spec, {
-                  dialect: "postgres",
-                  table: domain.model.id,
-                });
-                return `${sql.text}\n\nparams: ${JSON.stringify(sql.params)}`;
-              })()}
-            </pre>
+            <div>
+              <p style={captionStyle}>The code that produced this</p>
+              <pre style={snippetStyle}>
+                {`import { toSQL } from "@construe/query";
+const { text, params } = toSQL(spec, { dialect: "postgres", table: "${domain.model.id}" });`}
+              </pre>
+              <pre style={codeBlockStyle}>
+                {(() => {
+                  const sql = toSQL(spec, {
+                    dialect: "postgres",
+                    table: domain.model.id,
+                  });
+                  return `${sql.text}\n\nparams: ${JSON.stringify(sql.params)}`;
+                })()}
+              </pre>
+            </div>
           )}
 
           {resultTab === "tanstack" && (
-            <pre style={codeBlockStyle}>
-              {JSON.stringify(toTanStackState(spec), null, 2)}
-            </pre>
+            <div>
+              <p style={captionStyle}>The code that produced this</p>
+              <pre style={snippetStyle}>
+                {`import { toTanStackState } from "@construe/query";
+const { columnFilters, sorting } = toTanStackState(spec);`}
+              </pre>
+              <pre style={codeBlockStyle}>
+                {JSON.stringify(toTanStackState(spec), null, 2)}
+              </pre>
+            </div>
           )}
         </div>
       )}

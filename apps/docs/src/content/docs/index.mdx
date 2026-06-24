@@ -38,13 +38,17 @@ import { Card, CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/comp
 Construe is a **family** built on a reusable kernel, `@construe/engine`. The same domain-agnostic model registry, provider interface, and confidence-tier routing power two products:
 
 <CardGrid>
-  <Card title="Construe Form" icon="document">
-    Natural language → the right form, pre-filled and Zod-validated. Your backend receives the exact JSON it already expects. Built on `@construe/form`.
-  </Card>
+  <LinkCard
+    title="Construe Form →"
+    href="./quick-start/"
+    description="Natural language → the right form, pre-filled and Zod-validated. Your backend receives the exact JSON it already expects. Built on @construe/form."
+  />
 
-  <Card title="Construe Query" icon="magnifier">
-    Natural language → a safe, whitelisted `QuerySpec` — applied to an array, a TanStack Table, or parameterized SQL. The AI emits structured JSON only; the appliers produce the executable artifact. Built on `@construe/query`.
-  </Card>
+  <LinkCard
+    title="Construe Query →"
+    href="./concepts/query/"
+    description="Natural language → a safe, whitelisted QuerySpec — applied to an array, a TanStack Table, or parameterized SQL. The appliers produce the executable artifact. Built on @construe/query."
+  />
 </CardGrid>
 
 ## How it works
@@ -61,12 +65,17 @@ flowchart LR
   <LinkCard
     title="Start in 5 minutes"
     href="./quick-start/"
-    description="Install, wire one provider, render Construe Form, ship."
+    description="Install the engine, pick a product, wire one provider, ship."
   />
   <LinkCard
-    title="Try it live"
+    title="Form Playground"
     href="./playground/"
     description="Type any intent in the browser, watch the form auto-fill."
+  />
+  <LinkCard
+    title="Query Playground"
+    href="./query-playground/"
+    description="Type a query in plain English, watch it become a safe QuerySpec."
   />
 </CardGrid>
 
@@ -120,8 +129,8 @@ flowchart LR
 ## Explore the docs
 
 <CardGrid>
-  <LinkCard title="How It Works" href="./concepts/intent-flow/" description="Full engine pipeline explained" />
+  <LinkCard title="How It Works" href="./concepts/intent-flow/" description="The shared engine pipeline, end to end" />
   <LinkCard title="Construe Query" href="./concepts/query/" description="Reuse the engine to turn intent into safe queries" />
+  <LinkCard title="Query Appliers" href="./query/appliers/" description="Array, TanStack Table, and parameterized SQL" />
   <LinkCard title="All Packages" href="./concepts/packages/" description="Overview of every package and when to use it" />
-  <LinkCard title="Keep API Key Server-Side" href="./recipes/server-side-key/" description="Production security pattern" />
 </CardGrid>
