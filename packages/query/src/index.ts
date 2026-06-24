@@ -13,6 +13,7 @@
 export {
   applyToArray,
   toPredicate,
+  toSorter,
   toSQL,
   toTanStackState,
 } from "./appliers.js";

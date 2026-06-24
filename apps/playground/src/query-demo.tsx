@@ -291,11 +291,11 @@ export function QueryDemo() {
                 {`import { applyToArray } from "@construe/query";
 const rows = applyToArray(products, spec); // spec = await engine.parse(input)`}
               </pre>
-              <p style={captionStyle}>Or, as a reusable predicate</p>
+              <p style={captionStyle}>Or, as composable predicate + sorter</p>
               <pre style={snippetStyle}>
-                {`import { toPredicate } from "@construe/query";
-const isMatch = toPredicate(spec);      // (row) => boolean
-const rows = products.filter(isMatch);  // same result as applyToArray`}
+                {`import { toPredicate, toSorter, applyToArray } from "@construe/query";
+const rows = products.filter(toPredicate(spec)).sort(toSorter(spec));
+// equivalent to: applyToArray(products, spec)`}
               </pre>
               <p style={{ margin: "0 0 8px", fontSize: 13, color: "#666" }}>
                 {results.length} of {domain.dataset.length} rows

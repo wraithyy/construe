@@ -129,22 +129,23 @@ export function toPredicate<T>(spec: QuerySpec): (row: T) => boolean {
 }
 
 /**
- * Apply a {@link QuerySpec} to an in-memory array of rows. Returns a NEW array
- * filtered (all filters AND-ed) then stably sorted by `spec.sort` (multi-key).
- * Pure — never mutates `rows`. Rows whose cell is missing/undefined are
- * excluded by any filter referencing that cell.
+ * Build a reusable multi-key comparator from a {@link QuerySpec}. The returned
+ * `(a, b) => number` function is designed for native `Array.prototype.sort`:
+ * `rows.sort(toSorter(spec))`. It walks `spec.sort` in order — the first
+ * directive whose comparison is non-zero decides the ordering — comparing cells
+ * numerically (numbers / date-like strings / `Date`) or lexicographically
+ * (other strings), and negating the result for `"desc"`. `spec.filters` is
+ * irrelevant to a sorter and is ignored.
+ *
+ * With no `spec.sort` (empty or undefined) the comparator always returns `0`, a
+ * no-op that preserves input order since `Array.prototype.sort` is stable.
+ *
+ * The sorter is the ordering counterpart to {@link toPredicate} (the filter
+ * primitive); {@link applyToArray} composes the two.
  */
-export function applyToArray<T>(rows: T[], spec: QuerySpec): T[] {
-  const filtered = rows.filter(toPredicate<T>(spec));
-
-  const sortDirectives = spec.sort;
-  if (!sortDirectives || sortDirectives.length === 0) {
-    return filtered;
-  }
-
-  // Stable multi-key sort over a copy (Array.prototype.sort is stable in modern
-  // engines, but sort the copy so `filtered`/`rows` are untouched).
-  return [...filtered].sort((a, b) => {
+export function toSorter<T>(spec: QuerySpec): (a: T, b: T) => number {
+  const sortDirectives = spec.sort ?? [];
+  return (a: T, b: T) => {
     for (const directive of sortDirectives) {
       const cmp = compareOrdered(
         readCell(a, directive.field),
@@ -156,7 +157,21 @@ export function applyToArray<T>(rows: T[], spec: QuerySpec): T[] {
       return directive.direction === "asc" ? cmp : -cmp;
     }
     return 0;
-  });
+  };
+}
+
+/**
+ * Apply a {@link QuerySpec} to an in-memory array of rows. Returns a NEW array
+ * filtered (all filters AND-ed) then stably sorted by `spec.sort` (multi-key).
+ * Pure — never mutates `rows`. Rows whose cell is missing/undefined are
+ * excluded by any filter referencing that cell.
+ *
+ * It is exactly the composition of the two primitives: filter via
+ * {@link toPredicate}, order via {@link toSorter}. The leading copy keeps the
+ * input array untouched.
+ */
+export function applyToArray<T>(rows: T[], spec: QuerySpec): T[] {
+  return [...rows].filter(toPredicate<T>(spec)).sort(toSorter<T>(spec));
 }
 
 /**

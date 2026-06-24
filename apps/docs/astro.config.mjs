@@ -123,6 +123,7 @@ export default defineConfig({
                   label: "toPredicate",
                   link: "/query/appliers/to-predicate/",
                 },
+                { label: "toSorter", link: "/query/appliers/to-sorter/" },
                 { label: "toSQL", link: "/query/appliers/to-sql/" },
                 {
                   label: "toTanStackState",

@@ -1,0 +1,119 @@
+---
+title: toSorter
+description: Compile a validated QuerySpec into a reusable multi-key comparator — an (a, b) => number function for native Array.prototype.sort. The ordering counterpart to toPredicate.
+---
+
+`toSorter` compiles a [`QuerySpec`](../) into a plain JavaScript comparator —
+an `(a, b) => number` function you can hand straight to native
+`Array.prototype.sort`.
+
+```ts
+toSorter<T>(spec: QuerySpec): (a: T, b: T) => number
+```
+
+The returned comparator walks `spec.sort` **in order**: the first directive
+whose comparison is non-zero decides the ordering, so earlier keys take
+priority and later keys act as tiebreakers. `spec.filters` is irrelevant to a
+sorter, so it is ignored. With no sort directives the comparator always returns
+`0` — a no-op that preserves input order, since `Array.prototype.sort` is
+stable.
+
+```ts
+import { toSorter } from '@construe/query'
+
+const compare = toSorter(spec)     // (a, b) => number
+const ordered = [...products].sort(compare)
+```
+
+## Direction & comparison semantics
+
+Each directive is `{ field, direction }` where `direction` is `"asc"` or
+`"desc"`. Cells compare with the same rules [`applyToArray`](../apply-to-array/)
+and [`toPredicate`](../to-predicate/) use for ordered operators:
+
+| Cell kind | Compared as |
+| --- | --- |
+| Numbers | Numerically. |
+| Date-like strings (anything `Date.parse` accepts) and `Date` objects | As timestamps. |
+| Other strings | Lexicographically. |
+
+The comparison result is negated for `"desc"`. A key that cannot be compared
+(missing cell, mixed/incomparable types) contributes `0` for that pair, so the
+next sort key gets a chance to break the tie.
+
+## Multi-key tiebreak
+
+Keys are applied left to right; the first non-zero comparison wins:
+
+```ts
+const spec = {
+  filters: [],
+  sort: [
+    { field: 'total', direction: 'asc' },   // primary
+    { field: 'createdAt', direction: 'desc' }, // tiebreak
+  ],
+  confidence: 1,
+}
+```
+
+Rows with an equal `total` fall back to newest `createdAt` first.
+
+## `applyToArray` = filter + sort
+
+`toSorter` is the ordering counterpart of [`toPredicate`](../to-predicate/) (the
+filter primitive). [`applyToArray`](../apply-to-array/) is exactly their
+composition:
+
+```ts
+import { applyToArray, toPredicate, toSorter } from '@construe/query'
+
+// These two are equivalent:
+const a = applyToArray(rows, spec)
+const b = [...rows].filter(toPredicate(spec)).sort(toSorter(spec))
+```
+
+Reach for `toSorter` directly when you want to **reuse or compose** the ordering
+— e.g. sort an already-filtered list, or order data you fetched elsewhere —
+rather than re-running the whole filter + sort in one call.
+
+## Worked example
+
+Given a spec that orders _"by total ascending, newest first on ties"_:
+
+```ts
+const spec = {
+  filters: [],
+  sort: [
+    { field: 'total', direction: 'asc' },
+    { field: 'createdAt', direction: 'desc' },
+  ],
+  confidence: 1,
+}
+```
+
+Build a comparator and sort with native `sort`:
+
+```ts
+import { toSorter } from '@construe/query'
+
+const orders = [
+  { id: 1, total: 50,  status: 'open',      createdAt: '2026-01-01' },
+  { id: 2, total: 150, status: 'shipped',   createdAt: '2026-03-01' },
+  { id: 3, total: 250, status: 'shipped',   createdAt: '2026-02-01' },
+  { id: 4, total: 150, status: 'cancelled', createdAt: '2026-04-01' },
+]
+
+const compare = toSorter(spec)         // (a, b) => number
+const ordered = [...orders].sort(compare)
+// → ids [1, 4, 2, 3]
+//   50 first; then the two 150s ordered by newest createdAt (id 4 before id 2);
+//   then 250 last.
+```
+
+## See also
+
+- [`toPredicate`](../to-predicate/) — the filter counterpart, `(row) => boolean`.
+- [`applyToArray`](../apply-to-array/) — filter **and** sort in one call (`toPredicate` + `toSorter`).
+- [`toSQL`](../to-sql/) — push the same spec (incl. `ORDER BY`) to a database.
+- [`toTanStackState`](../to-tanstack/) — drive a TanStack Table's `sorting` state.
+- [Query Playground](../../../query-playground/) — try it live, offline.

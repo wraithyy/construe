@@ -25,6 +25,7 @@ All three appliers live in `@construe/query` and take the same `QuerySpec`:
 import {
   applyToArray,
   toPredicate,
+  toSorter,
   toSQL,
   toTanStackState,
 } from '@construe/query'
@@ -36,6 +37,7 @@ import {
 | --- | --- | --- |
 | [`applyToArray`](./appliers/apply-to-array/) | A new, filtered + sorted array | Client-side tables already holding their data |
 | [`toPredicate`](./appliers/to-predicate/) | A `(row) => boolean` function | Native `Array.prototype.filter`, composing/reusing the match test |
+| [`toSorter`](./appliers/to-sorter/) | An `(a, b) => number` comparator | Native `Array.prototype.sort`, composing/reusing the ordering |
 | [`toSQL`](./appliers/to-sql/) | `{ text, params }` parameterized SQL | Server-backed queries against a real database |
 | [`toTanStackState`](./appliers/to-tanstack/) | `{ columnFilters, sorting }` | Driving a TanStack Table's controlled state |
 
@@ -43,10 +45,13 @@ Each detail page below covers the full signature, semantics, and a concrete
 worked example.
 
 - **[`applyToArray`](./appliers/apply-to-array/)** — in-memory filter + sort,
-  immutable.
+  immutable. Composes `toPredicate` (filter) + `toSorter` (order):
+  `[...rows].filter(toPredicate(spec)).sort(toSorter(spec))`.
 - **[`toPredicate`](./appliers/to-predicate/)** — a reusable JS filter predicate
-  for `rows.filter(toPredicate(spec))`; the composable primitive `applyToArray`
+  for `rows.filter(toPredicate(spec))`; the filter primitive `applyToArray`
   builds on.
+- **[`toSorter`](./appliers/to-sorter/)** — a reusable multi-key comparator for
+  `rows.sort(toSorter(spec))`; the ordering primitive `applyToArray` builds on.
 - **[`toSQL`](./appliers/to-sql/)** — parameterized, injection-safe SQL across
   postgres / mysql / sqlite.
 - **[`toTanStackState`](./appliers/to-tanstack/)** — controlled TanStack Table

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyToArray,
   toPredicate,
+  toSorter,
   toSQL,
   toTanStackState,
 } from "./appliers.js";
@@ -241,6 +242,76 @@ describe("toPredicate", () => {
     const predicate = toPredicate<Order>({ filters: [], confidence: 1 });
     expect(rows.every((row) => predicate(row))).toBe(true);
     expect(rows.filter(predicate)).toEqual(rows);
+  });
+});
+
+describe("toSorter", () => {
+  it("returns a function", () => {
+    const sorter = toSorter({
+      filters: [],
+      sort: [{ field: "total", direction: "asc" }],
+      confidence: 1,
+    });
+    expect(typeof sorter).toBe("function");
+  });
+
+  it("sorts ascending", () => {
+    const sorter = toSorter<Order>({
+      filters: [],
+      sort: [{ field: "total", direction: "asc" }],
+      confidence: 1,
+    });
+    expect([...rows].sort(sorter).map((r) => r.id)).toEqual([1, 2, 4, 3]);
+  });
+
+  it("sorts descending", () => {
+    const sorter = toSorter<Order>({
+      filters: [],
+      sort: [{ field: "total", direction: "desc" }],
+      confidence: 1,
+    });
+    expect([...rows].sort(sorter).map((r) => r.id)).toEqual([3, 2, 4, 1]);
+  });
+
+  it("does a multi-key sort (secondary key tiebreak)", () => {
+    const sorter = toSorter<Order>({
+      filters: [],
+      sort: [
+        { field: "total", direction: "asc" },
+        { field: "createdAt", direction: "desc" },
+      ],
+      confidence: 1,
+    });
+    expect([...rows].sort(sorter).map((r) => r.id)).toEqual([1, 4, 2, 3]);
+  });
+
+  it("returns a no-op comparator that preserves order when sort is empty", () => {
+    const noop = toSorter<Order>({ filters: [], confidence: 1 });
+    expect(rows.every((a) => noop(a, a) === 0)).toBe(true);
+    // Stable sort with an always-0 comparator preserves input order.
+    expect([...rows].sort(noop)).toEqual(rows);
+  });
+
+  it("composes with toPredicate to equal applyToArray (filters + sort)", () => {
+    const spec: QuerySpec = {
+      filters: [{ field: "total", operator: "gte", value: 150 }],
+      sort: [{ field: "total", direction: "asc" }],
+      confidence: 1,
+    };
+    expect(
+      [...rows].filter(toPredicate<Order>(spec)).sort(toSorter<Order>(spec))
+    ).toEqual(applyToArray(rows, spec));
+  });
+
+  it("does not mutate input", () => {
+    const original = [...rows];
+    const sorter = toSorter<Order>({
+      filters: [],
+      sort: [{ field: "total", direction: "desc" }],
+      confidence: 1,
+    });
+    [...rows].sort(sorter);
+    expect(rows).toEqual(original);
   });
 });
 
