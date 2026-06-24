@@ -1,6 +1,6 @@
 ---
-title: Query Appliers
-description: Turn a validated QuerySpec into an executable artifact — an in-memory array filter, TanStack Table state, or parameterized SQL.
+title: Appliers overview
+description: A validated QuerySpec is pure data. Appliers turn that spec into an executable artifact — an in-memory array filter, parameterized SQL, or TanStack Table state.
 ---
 
 `createIntentQuery(...).parse(input)` returns a validated **`QuerySpec`** — pure
@@ -15,146 +15,33 @@ interface QuerySpec {
 }
 ```
 
-That spec is then handed to one of three **pure appliers**. The model never
-emits SQL or executable code — the applier produces the artifact, which is what
-keeps the output injection-safe.
+The AI never emits SQL or executable code. That keeps the output
+injection-safe: the model produces only the spec, and a **pure applier** — not
+the model — turns the spec into the artifact you actually run.
 
-All three live in `@construe/query`:
+All three appliers live in `@construe/query` and take the same `QuerySpec`:
 
 ```ts
 import { applyToArray, toSQL, toTanStackState } from '@construe/query'
 ```
 
-The examples below share one small `QueryModel`:
+## The three appliers
 
-```ts
-import type { QueryModel } from '@construe/query'
+| Applier | Artifact | Use it for |
+| --- | --- | --- |
+| [`applyToArray`](./appliers/apply-to-array/) | A new, filtered + sorted array | Client-side tables already holding their data |
+| [`toSQL`](./appliers/to-sql/) | `{ text, params }` parameterized SQL | Server-backed queries against a real database |
+| [`toTanStackState`](./appliers/to-tanstack/) | `{ columnFilters, sorting }` | Driving a TanStack Table's controlled state |
 
-const ordersModel: QueryModel = {
-  id: 'orders',
-  label: 'Orders',
-  description: 'Customer orders',
-  useCases: ['filter and sort orders by amount, status, and date'],
-  rules: [],
-  fields: [
-    { id: 'total', type: 'number', operators: ['gt', 'gte', 'lt', 'between'] },
-    { id: 'status', type: 'enum', enumValues: ['open', 'shipped', 'cancelled'] },
-    { id: 'createdAt', type: 'date', sortable: true },
-  ],
-}
-```
+Each detail page below covers the full signature, semantics, and a concrete
+worked example.
 
-A parsed spec for _"orders over $100, shipped, newest first"_ looks like:
-
-```ts
-const spec = {
-  filters: [
-    { field: 'total', operator: 'gt', value: 100 },
-    { field: 'status', operator: 'eq', value: 'shipped' },
-  ],
-  sort: [{ field: 'createdAt', direction: 'desc' }],
-  confidence: 0.91,
-}
-```
-
-## `applyToArray` — in-memory filter + sort
-
-```ts
-applyToArray<T>(rows: T[], spec: QuerySpec): T[]
-```
-
-Filters and multi-key sorts an in-memory array. It is **immutable** — the input
-array is never mutated; a new array is returned.
-
-```ts
-import { applyToArray } from '@construe/query'
-
-const orders = [
-  { id: 1, total: 90, status: 'shipped', createdAt: '2026-01-02' },
-  { id: 2, total: 150, status: 'shipped', createdAt: '2026-03-10' },
-  { id: 3, total: 220, status: 'open', createdAt: '2026-02-01' },
-]
-
-const visibleRows = applyToArray(orders, spec)
-// → [{ id: 2, total: 150, status: 'shipped', createdAt: '2026-03-10' }]
-```
-
-Each `QueryFilter` is evaluated with its `operator`
-(`eq | neq | gt | gte | lt | lte | in | contains | startsWith | between`).
-`sort` entries are applied in order, so the first key is primary, the second is
-the tie-breaker, and so on. Ideal for client-side tables already holding their
-data.
-
-## `toSQL` — parameterized, injection-safe SQL
-
-```ts
-toSQL(spec: QuerySpec, opts?: ToSQLOptions): ToSQLResult
-
-interface ToSQLOptions {
-  dialect?: 'postgres' | 'mysql' | 'sqlite'
-  table?: string
-}
-
-interface ToSQLResult {
-  text: string
-  params: unknown[]
-}
-```
-
-Compiles the spec into a `WHERE` + `ORDER BY` clause. **Values never touch the
-SQL string** — they go into `params` as placeholders, so the result is safe to
-hand to a parameterized driver. Column and table **identifiers** are validated
-against `/^[A-Za-z_][A-Za-z0-9_]*$/` and quoted; anything else throws.
-
-```ts
-import { toSQL } from '@construe/query'
-
-const { text, params } = toSQL(spec, { table: 'orders', dialect: 'postgres' })
-// text:   SELECT * FROM "orders" WHERE "total" > $1 AND "status" = $2
-//         ORDER BY "createdAt" DESC
-// params: [100, 'shipped']
-```
-
-Pick the placeholder/quoting style with `dialect`:
-
-- `postgres` → `$1, $2, …`
-- `mysql` / `sqlite` → `?`
-
-```ts
-const pg = await db.query(text, params) // node-postgres, etc.
-```
-
-## `toTanStackState` — TanStack Table state
-
-```ts
-toTanStackState(spec: QuerySpec): TanStackTableState
-
-interface TanStackTableState {
-  columnFilters: TanStackColumnFilter[]  // { id, value }
-  sorting: TanStackSort[]                // { id, desc }
-}
-```
-
-Maps the spec onto the controlled state shape TanStack Table expects, so a
-natural-language query can drive a `<table>` directly.
-
-```ts
-import { toTanStackState } from '@construe/query'
-
-const { columnFilters, sorting } = toTanStackState(spec)
-// columnFilters: [{ id: 'total', value: { operator: 'gt', value: 100 } },
-//                 { id: 'status', value: { operator: 'eq', value: 'shipped' } }]
-// sorting:       [{ id: 'createdAt', desc: true }]
-```
-
-```tsx
-const table = useReactTable({
-  data,
-  columns,
-  state: { columnFilters, sorting },
-  getCoreRowModel: getCoreRowModel(),
-})
-```
+- **[`applyToArray`](./appliers/apply-to-array/)** — in-memory filter + sort,
+  immutable.
+- **[`toSQL`](./appliers/to-sql/)** — parameterized, injection-safe SQL across
+  postgres / mysql / sqlite.
+- **[`toTanStackState`](./appliers/to-tanstack/)** — controlled TanStack Table
+  state.
 
 ## See it run
 

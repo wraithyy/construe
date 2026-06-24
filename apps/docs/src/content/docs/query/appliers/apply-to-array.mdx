@@ -1,0 +1,85 @@
+---
+title: applyToArray
+description: Apply a validated QuerySpec to an in-memory array — filter (all filters AND-ed) then stable multi-key sort, returning a new array. Immutable.
+---
+
+`applyToArray` filters and multi-key sorts an in-memory array against a
+[`QuerySpec`](../). It is the right applier when a client already holds its rows
+in memory — a fetched list, a cached dataset, a static catalogue.
+
+```ts
+applyToArray<T>(rows: T[], spec: QuerySpec): T[]
+```
+
+It is **immutable**: the input `rows` array is never mutated, and the sort runs
+over a copy, so a brand-new array is returned.
+
+## Operators
+
+Every `QueryFilter` is evaluated with its `operator`. All filters are **AND-ed**
+together — a row survives only if it matches every filter.
+
+| Operator | Semantics |
+| --- | --- |
+| `eq` | Strict equality (`cell === value`). |
+| `neq` | Strict inequality (`cell !== value`). |
+| `gt` / `gte` / `lt` / `lte` | Ordered comparison. Numbers compare numerically; date-like strings (anything `Date.parse` accepts) and `Date` objects compare as timestamps; other strings compare lexicographically. |
+| `in` | `value` must be an array; matches when it `includes` the cell. |
+| `contains` | Case-insensitive substring match (both cell and value must be strings). |
+| `startsWith` | Case-insensitive prefix match (both cell and value must be strings). |
+| `between` | `value` must be a 2-element array `[lo, hi]`; matches when `lo <= cell <= hi` using the same ordered comparison as `gt`/`lt`. |
+
+A cell that is `undefined` or `null` fails **every** filter that references it.
+Comparisons that cannot be ordered (e.g. comparing a number to a non-date
+string) do not match.
+
+## Sorting
+
+`spec.sort` entries are applied in order: the first key is primary, the second
+is the tie-breaker, and so on. Each key uses the same ordered comparison as the
+range operators. `direction: 'asc'` sorts ascending, `'desc'` descending. The
+sort is stable, so rows that compare equal keep their original relative order.
+
+## Worked example
+
+Given a spec for _"orders over $100, shipped, newest first"_:
+
+```ts
+const spec = {
+  filters: [
+    { field: 'total', operator: 'gt', value: 100 },
+    { field: 'status', operator: 'eq', value: 'shipped' },
+  ],
+  sort: [{ field: 'createdAt', direction: 'desc' }],
+  confidence: 0.91,
+}
+```
+
+Apply it to a sample array:
+
+```ts
+import { applyToArray } from '@construe/query'
+
+const orders = [
+  { id: 1, total: 90,  status: 'shipped',   createdAt: '2026-01-02' },
+  { id: 2, total: 150, status: 'shipped',   createdAt: '2026-03-10' },
+  { id: 3, total: 220, status: 'open',      createdAt: '2026-02-01' },
+  { id: 4, total: 300, status: 'shipped',   createdAt: '2026-05-20' },
+]
+
+const visibleRows = applyToArray(orders, spec)
+// → [
+//     { id: 4, total: 300, status: 'shipped', createdAt: '2026-05-20' },
+//     { id: 2, total: 150, status: 'shipped', createdAt: '2026-03-10' },
+//   ]
+// id 1 dropped (total not > 100); id 3 dropped (status not 'shipped').
+// Survivors sorted by createdAt descending (newest first).
+```
+
+`orders` is untouched — `visibleRows` is a new array.
+
+## See also
+
+- [`toSQL`](../to-sql/) — push the same spec to a database instead.
+- [`toTanStackState`](../to-tanstack/) — drive a TanStack Table.
+- [Query Playground](../../../query-playground/) — try it live, offline.

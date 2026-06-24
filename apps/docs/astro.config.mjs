@@ -49,6 +49,26 @@ export default defineConfig({
             { label: "Packages", link: "/concepts/packages/" },
             { label: "Security & keys", link: "/concepts/security/" },
             { label: "Server-side setup", link: "/concepts/server-side/" },
+            {
+              label: "Server integration",
+              items: [
+                {
+                  label: "Keep API key server-side",
+                  link: "/recipes/server-side-key/",
+                },
+                {
+                  label: "TanStack Start",
+                  link: "/recipes/server-tanstack-start/",
+                },
+                { label: "Next.js", link: "/recipes/server-next/" },
+                { label: "Hono", link: "/recipes/server-hono/" },
+                {
+                  label: "HTTP sidecar",
+                  link: "/recipes/server-http-sidecar/",
+                },
+                { label: "Spring Boot", link: "/recipes/server-spring/" },
+              ],
+            },
           ],
         },
         {
@@ -78,26 +98,6 @@ export default defineConfig({
               ],
             },
             {
-              label: "Server integration",
-              items: [
-                {
-                  label: "Keep API key server-side",
-                  link: "/recipes/server-side-key/",
-                },
-                {
-                  label: "TanStack Start",
-                  link: "/recipes/server-tanstack-start/",
-                },
-                { label: "Next.js", link: "/recipes/server-next/" },
-                { label: "Hono", link: "/recipes/server-hono/" },
-                {
-                  label: "HTTP sidecar",
-                  link: "/recipes/server-http-sidecar/",
-                },
-                { label: "Spring Boot", link: "/recipes/server-spring/" },
-              ],
-            },
-            {
               label: "Examples",
               items: [
                 { label: "Accident report", link: "/recipes/accident-report/" },
@@ -111,7 +111,21 @@ export default defineConfig({
           label: "Construe Query",
           items: [
             { label: "Overview", link: "/concepts/query/" },
-            { label: "Appliers", link: "/query/appliers/" },
+            {
+              label: "Appliers",
+              items: [
+                { label: "Overview", link: "/query/appliers/" },
+                {
+                  label: "applyToArray",
+                  link: "/query/appliers/apply-to-array/",
+                },
+                { label: "toSQL", link: "/query/appliers/to-sql/" },
+                {
+                  label: "toTanStackState",
+                  link: "/query/appliers/to-tanstack/",
+                },
+              ],
+            },
             {
               label: "Example: product search",
               link: "/query/product-search/",
