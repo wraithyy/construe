@@ -93,7 +93,13 @@ export default defineConfig({
             },
           ],
         },
-        { label: "Playground", link: "/playground/" },
+        {
+          label: "Playgrounds",
+          items: [
+            { label: "Form Playground", link: "/playground/" },
+            { label: "Query Playground", link: "/query-playground/" },
+          ],
+        },
         typeDocSidebarGroup,
       ],
       plugins: [

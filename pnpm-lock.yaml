@@ -53,6 +53,9 @@ importers:
       '@construe/provider-openai':
         specifier: workspace:*
         version: link:../../packages/provider-openai
+      '@construe/query':
+        specifier: workspace:*
+        version: link:../../packages/query
       '@construe/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -254,9 +257,15 @@ importers:
       '@construe/provider-openai':
         specifier: workspace:*
         version: link:../../packages/provider-openai
+      '@construe/query':
+        specifier: workspace:*
+        version: link:../../packages/query
       '@construe/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@construe/test':
+        specifier: workspace:*
+        version: link:../../packages/test
       react:
         specifier: ^18.3.1
         version: 18.3.1

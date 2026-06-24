@@ -3,10 +3,13 @@ import { IntentForm } from "@construe/form";
 import { openaiProvider } from "@construe/provider-openai";
 import { useMemo, useState } from "react";
 import { accidentReportModel, contactFormModel } from "./models.js";
+import { QueryDemo } from "./query-demo.js";
 
 const MODELS = [contactFormModel, accidentReportModel];
 
-export function App() {
+type Tab = "query" | "form";
+
+function FormDemo() {
   const [inputText, setInputText] = useState("");
   const [activePrompt, setActivePrompt] = useState<string | undefined>(
     undefined
@@ -38,17 +41,7 @@ export function App() {
   }
 
   return (
-    <div
-      style={{
-        maxWidth: 640,
-        margin: "0 auto",
-        padding: "32px 16px",
-        fontFamily: "system-ui, sans-serif",
-      }}
-    >
-      <h1 style={{ margin: "0 0 8px", fontSize: 28, fontWeight: 700 }}>
-        IntentForm Playground
-      </h1>
+    <div>
       <p style={{ margin: "0 0 28px", color: "#666", fontSize: 16 }}>
         Type your intent, get a form
       </p>
@@ -163,6 +156,57 @@ export function App() {
           </pre>
         </div>
       )}
+    </div>
+  );
+}
+
+function topTabStyle(active: boolean): React.CSSProperties {
+  return {
+    padding: "8px 18px",
+    fontSize: 15,
+    borderRadius: 8,
+    border: active ? "1px solid #1a1a1a" : "1px solid #ddd",
+    background: active ? "#1a1a1a" : "#fff",
+    color: active ? "#fff" : "#444",
+    cursor: "pointer",
+    fontWeight: 600,
+  };
+}
+
+export function App() {
+  const [tab, setTab] = useState<Tab>("query");
+
+  return (
+    <div
+      style={{
+        maxWidth: 720,
+        margin: "0 auto",
+        padding: "32px 16px",
+        fontFamily: "system-ui, sans-serif",
+      }}
+    >
+      <h1 style={{ margin: "0 0 16px", fontSize: 28, fontWeight: 700 }}>
+        IntentForm Playground
+      </h1>
+
+      <div style={{ display: "flex", gap: 10, marginBottom: 24 }}>
+        <button
+          onClick={() => setTab("query")}
+          style={topTabStyle(tab === "query")}
+          type="button"
+        >
+          Query
+        </button>
+        <button
+          onClick={() => setTab("form")}
+          style={topTabStyle(tab === "form")}
+          type="button"
+        >
+          Form
+        </button>
+      </div>
+
+      {tab === "query" ? <QueryDemo /> : <FormDemo />}
     </div>
   );
 }

@@ -1,0 +1,72 @@
+---
+title: Construe Query
+description: Reuse the Construe engine to turn natural language into a safe, structured QuerySpec — applied to arrays, TanStack Table, or parameterized SQL.
+---
+
+**Construe Query** is the second product in the Construe family. It proves the
+`@construe/engine` kernel is genuinely domain-agnostic: the same model registry,
+provider interface, and confidence-tier routing that power Construe Form are
+reused here — with no fork of engine code — to turn a sentence like
+_"orders over $100, shipped, newest first"_ into a validated **`QuerySpec`**.
+
+## The golden rule still holds
+
+Just like the form domain, the AI emits **only structured JSON** (a `QuerySpec`).
+Never SQL strings, never code, never side effects. The pure **appliers** — not the
+model — produce the executable artifact, which keeps the output injection-safe.
+
+## Whitelist safety guarantee
+
+The LLM is never trusted blindly. Before anything reaches an applier, every clause
+is validated against the field metadata declared on the `QueryModel`:
+
+- **filters** are kept only when the `field` is a known, filterable `QueryField`,
+  the `operator` is in that field's allowed operators, and the `value` passes a
+  type check for the field's type.
+- **sort** is kept only when the field is sortable and the direction is `asc`/`desc`.
+- Invalid clauses are dropped silently — never executed.
+
+`toSQL` adds defense-in-depth: values always go into `params` (never interpolated),
+and identifiers are validated and quoted, throwing on anything unexpected.
+
+## Three appliers
+
+A validated `QuerySpec` is data — apply it however you like:
+
+- **`applyToArray(rows, spec)`** — immutable filter + multi-key sort over an in-memory array.
+- **`toTanStackState(spec)`** — `{ columnFilters, sorting }` for TanStack Table.
+- **`toSQL(spec, opts)`** — parameterized, injection-safe SQL (`{ text, params }`).
+
+## Example
+
+```ts
+import { createIntentQuery, applyToArray, toSQL } from '@construe/query'
+import { openaiProvider } from '@construe/provider-openai'
+
+const ordersQuery = createIntentQuery({
+  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  model: {
+    id: 'orders',
+    label: 'Orders',
+    description: 'Customer orders',
+    useCases: ['filter and sort orders by amount, status, and date'],
+    rules: [],
+    fields: [
+      { id: 'total', type: 'number', operators: ['gt', 'gte', 'lt', 'between'] },
+      { id: 'status', type: 'enum', enumValues: ['open', 'shipped', 'cancelled'] },
+      { id: 'createdAt', type: 'date', sortable: true },
+    ],
+  },
+})
+
+const spec = await ordersQuery.parse('orders over $100, shipped, newest first')
+// → { filters: [{ field: 'total', operator: 'gt', value: 100 },
+//                { field: 'status', operator: 'eq', value: 'shipped' }],
+//     sort: [{ field: 'createdAt', direction: 'desc' }], confidence: 0.91 }
+
+const visibleRows = applyToArray(orders, spec)            // client-side
+const { text, params } = toSQL(spec, { table: 'orders' }) // server-side
+```
+
+Try it live in the [Query Playground](../query-playground/) — Mock mode runs
+fully offline, no API key required.

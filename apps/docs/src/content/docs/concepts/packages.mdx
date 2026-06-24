@@ -5,18 +5,26 @@ description: All packages in the Construe family — what each exports and when 
 
 Construe is split into small, focused packages. Install only what you need.
 
+The **engine** is the reusable kernel. Both products — **Construe Form** and **Construe Query** — are thin layers on top of it: they share the same model registry, provider interface, and confidence-tier routing, and differ only in the field metadata they declare and the output they produce.
+
 ## Engine
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/engine` | `createIntentForm`, engine runtime, model registry, rule evaluator | Always — the core engine |
+| `@construe/engine` | `createIntentForm`, `createIntentQuery`, engine runtime, model registry, rule evaluator, tier routing | Always — the shared kernel |
 | `@construe/shared` | Shared TypeScript types (`ModelDefinition`, `FieldDefinition`, `Rule`, `AiProvider`, etc.) | When defining models in a separate file or package |
 
 ## Form
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/form` | `<IntentForm />`, `useIntentForm`, `useIntentFormEngine` | Any React app that renders the intent input + form |
+| `@construe/form` | `<IntentForm />`, `useIntentForm`, `useIntentFormEngine` | Any React app that renders the intent input + form (Construe Form) |
+
+## Query
+
+| Package | Exports | Install when |
+|---------|---------|--------------|
+| `@construe/query` | `createIntentQuery`, `applyToArray`, `toSQL`, `toTanStackState`, `QueryModel`, `QuerySpec` types | Turning natural language into a safe, structured query (Construe Query) — see [Construe Query](./query/) |
 
 ## Form adapters
 
@@ -35,6 +43,7 @@ Both adapters are optional. Without one, Construe Form uses its built-in uncontr
 | `@construe/provider-anthropic` | `anthropicProvider()` | `claude-sonnet-4-6` | Using Anthropic |
 | `@construe/provider-google` | `googleProvider()` | `gemini-2.0-flash` | Using Google (cheapest fast tier) |
 | `@construe/provider-ollama` | `ollamaProvider()` | `llama3.2` | Local/offline inference (dev/testing) |
+| `@construe/provider-vercel` | `vercelProvider()` | (per model) | Routing through the Vercel AI SDK (20+ models) |
 
 See [AI Providers](./providers/) for per-provider guidance.
 
