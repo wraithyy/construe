@@ -10,7 +10,12 @@
  * artifact, keeping the output injection-safe.
  */
 
-export { applyToArray, toSQL, toTanStackState } from "./appliers.js";
+export {
+  applyToArray,
+  toPredicate,
+  toSQL,
+  toTanStackState,
+} from "./appliers.js";
 export { createIntentQuery } from "./resolver.js";
 export type {
   IntentQueryConfig,

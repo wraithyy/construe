@@ -320,6 +320,12 @@ export default function QueryPlayground() {
                 {`import { applyToArray } from "@construe/query";
 const rows = applyToArray(products, spec); // spec = await engine.parse(input)`}
               </pre>
+              <p style={captionStyle}>Or, as a reusable predicate</p>
+              <pre style={snippetStyle}>
+                {`import { toPredicate } from "@construe/query";
+const isMatch = toPredicate(spec);      // (row) => boolean
+const rows = products.filter(isMatch);  // same result as applyToArray`}
+              </pre>
               <p
                 style={{
                   margin: "0 0 8px",

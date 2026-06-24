@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { applyToArray, toSQL, toTanStackState } from "./appliers.js";
+import {
+  applyToArray,
+  toPredicate,
+  toSQL,
+  toTanStackState,
+} from "./appliers.js";
 import type { QuerySpec } from "./types.js";
 
 const INVALID_IDENTIFIER_RE = /invalid SQL identifier/;
@@ -111,6 +116,131 @@ describe("applyToArray", () => {
       confidence: 1,
     };
     expect(applyToArray(rows, spec).map((r) => r.id)).toEqual([1, 4, 2, 3]);
+  });
+});
+
+describe("toPredicate", () => {
+  it("returns a function", () => {
+    const predicate = toPredicate({
+      filters: [{ field: "total", operator: "gt", value: 100 }],
+      confidence: 1,
+    });
+    expect(typeof predicate).toBe("function");
+  });
+
+  it("rows.filter(toPredicate(spec)) equals the filtered portion of applyToArray", () => {
+    const spec: QuerySpec = {
+      filters: [{ field: "total", operator: "gt", value: 100 }],
+      confidence: 1,
+    };
+    // No sort → applyToArray is pure filter, so the two must be identical.
+    expect(rows.filter(toPredicate<Order>(spec))).toEqual(
+      applyToArray(rows, spec)
+    );
+  });
+
+  it("matches the filtered set even when applyToArray also sorts", () => {
+    const filterOnly: QuerySpec = {
+      filters: [{ field: "status", operator: "eq", value: "shipped" }],
+      confidence: 1,
+    };
+    const withSort: QuerySpec = {
+      ...filterOnly,
+      sort: [{ field: "total", direction: "desc" }],
+    };
+    const predicated = rows.filter(toPredicate<Order>(withSort));
+    // Same membership as applyToArray, ignoring order.
+    expect(new Set(predicated.map((r) => r.id))).toEqual(
+      new Set(applyToArray(rows, withSort).map((r) => r.id))
+    );
+  });
+
+  it("supports every operator", () => {
+    const cases: { spec: QuerySpec; expected: number[] }[] = [
+      {
+        spec: {
+          filters: [{ field: "status", operator: "eq", value: "shipped" }],
+          confidence: 1,
+        },
+        expected: [2, 3],
+      },
+      {
+        spec: {
+          filters: [{ field: "status", operator: "neq", value: "shipped" }],
+          confidence: 1,
+        },
+        expected: [1, 4],
+      },
+      {
+        spec: {
+          filters: [{ field: "total", operator: "gt", value: 100 }],
+          confidence: 1,
+        },
+        expected: [2, 3, 4],
+      },
+      {
+        spec: {
+          filters: [{ field: "total", operator: "gte", value: 150 }],
+          confidence: 1,
+        },
+        expected: [2, 3, 4],
+      },
+      {
+        spec: {
+          filters: [{ field: "total", operator: "lt", value: 150 }],
+          confidence: 1,
+        },
+        expected: [1],
+      },
+      {
+        spec: {
+          filters: [{ field: "total", operator: "lte", value: 150 }],
+          confidence: 1,
+        },
+        expected: [1, 2, 4],
+      },
+      {
+        spec: {
+          filters: [
+            { field: "status", operator: "in", value: ["open", "cancelled"] },
+          ],
+          confidence: 1,
+        },
+        expected: [1, 4],
+      },
+      {
+        spec: {
+          filters: [{ field: "status", operator: "contains", value: "HIP" }],
+          confidence: 1,
+        },
+        expected: [2, 3],
+      },
+      {
+        spec: {
+          filters: [{ field: "status", operator: "startsWith", value: "CAN" }],
+          confidence: 1,
+        },
+        expected: [4],
+      },
+      {
+        spec: {
+          filters: [{ field: "total", operator: "between", value: [100, 200] }],
+          confidence: 1,
+        },
+        expected: [2, 4],
+      },
+    ];
+    for (const { spec, expected } of cases) {
+      expect(rows.filter(toPredicate<Order>(spec)).map((r) => r.id)).toEqual(
+        expected
+      );
+    }
+  });
+
+  it("returns true for all rows when there are no filters", () => {
+    const predicate = toPredicate<Order>({ filters: [], confidence: 1 });
+    expect(rows.every((row) => predicate(row))).toBe(true);
+    expect(rows.filter(predicate)).toEqual(rows);
   });
 });
 

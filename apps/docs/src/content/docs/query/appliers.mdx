@@ -22,14 +22,20 @@ the model — turns the spec into the artifact you actually run.
 All three appliers live in `@construe/query` and take the same `QuerySpec`:
 
 ```ts
-import { applyToArray, toSQL, toTanStackState } from '@construe/query'
+import {
+  applyToArray,
+  toPredicate,
+  toSQL,
+  toTanStackState,
+} from '@construe/query'
 ```
 
-## The three appliers
+## The appliers
 
 | Applier | Artifact | Use it for |
 | --- | --- | --- |
 | [`applyToArray`](./appliers/apply-to-array/) | A new, filtered + sorted array | Client-side tables already holding their data |
+| [`toPredicate`](./appliers/to-predicate/) | A `(row) => boolean` function | Native `Array.prototype.filter`, composing/reusing the match test |
 | [`toSQL`](./appliers/to-sql/) | `{ text, params }` parameterized SQL | Server-backed queries against a real database |
 | [`toTanStackState`](./appliers/to-tanstack/) | `{ columnFilters, sorting }` | Driving a TanStack Table's controlled state |
 
@@ -38,6 +44,9 @@ worked example.
 
 - **[`applyToArray`](./appliers/apply-to-array/)** — in-memory filter + sort,
   immutable.
+- **[`toPredicate`](./appliers/to-predicate/)** — a reusable JS filter predicate
+  for `rows.filter(toPredicate(spec))`; the composable primitive `applyToArray`
+  builds on.
 - **[`toSQL`](./appliers/to-sql/)** — parameterized, injection-safe SQL across
   postgres / mysql / sqlite.
 - **[`toTanStackState`](./appliers/to-tanstack/)** — controlled TanStack Table

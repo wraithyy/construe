@@ -101,17 +101,41 @@ function readCell(row: unknown, field: string): unknown {
 }
 
 /**
+ * Test a single row against all of `spec.filters` (AND-ed). Shared by both
+ * {@link toPredicate} and {@link applyToArray} so the per-row matching logic
+ * lives in exactly one place. A row matches only if it satisfies every filter;
+ * a row whose targeted cell is missing/undefined fails the referencing filter.
+ */
+function rowMatchesSpec(row: unknown, filters: QueryFilter[]): boolean {
+  return filters.every((filter) =>
+    matchesFilter(readCell(row, filter.field), filter)
+  );
+}
+
+/**
+ * Build a reusable JS filter predicate from a {@link QuerySpec}. The returned
+ * function ANDs every clause in `spec.filters` and returns `true` for a row
+ * only when it matches all of them. `spec.sort` is irrelevant to a predicate
+ * and is ignored. With no filters the predicate matches every row.
+ *
+ * Designed for native `Array.prototype.filter`:
+ * `rows.filter(toPredicate(spec))`. Use it when you want to compose, stream, or
+ * reuse the match test; reach for {@link applyToArray} when you want a single
+ * call that both filters and sorts.
+ */
+export function toPredicate<T>(spec: QuerySpec): (row: T) => boolean {
+  const { filters } = spec;
+  return (row: T) => rowMatchesSpec(row, filters);
+}
+
+/**
  * Apply a {@link QuerySpec} to an in-memory array of rows. Returns a NEW array
  * filtered (all filters AND-ed) then stably sorted by `spec.sort` (multi-key).
  * Pure — never mutates `rows`. Rows whose cell is missing/undefined are
  * excluded by any filter referencing that cell.
  */
 export function applyToArray<T>(rows: T[], spec: QuerySpec): T[] {
-  const filtered = rows.filter((row) =>
-    spec.filters.every((filter) =>
-      matchesFilter(readCell(row, filter.field), filter)
-    )
-  );
+  const filtered = rows.filter(toPredicate<T>(spec));
 
   const sortDirectives = spec.sort;
   if (!sortDirectives || sortDirectives.length === 0) {

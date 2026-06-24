@@ -119,6 +119,10 @@ export default defineConfig({
                   label: "applyToArray",
                   link: "/query/appliers/apply-to-array/",
                 },
+                {
+                  label: "toPredicate",
+                  link: "/query/appliers/to-predicate/",
+                },
                 { label: "toSQL", link: "/query/appliers/to-sql/" },
                 {
                   label: "toTanStackState",
