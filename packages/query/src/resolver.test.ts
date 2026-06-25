@@ -5,7 +5,7 @@ import type {
   ConfidenceTier,
 } from "@construe/engine";
 import { describe, expect, it } from "vitest";
-import { createIntentQuery } from "./resolver.js";
+import { createConstrueQuery } from "./resolver.js";
 import type { QueryModel } from "./types.js";
 
 const FILTERS_RE = /filters/;
@@ -43,7 +43,7 @@ function mockProvider(values: unknown, confidence = 0.9): AiProvider {
   };
 }
 
-describe("createIntentQuery whitelist validation", () => {
+describe("createConstrueQuery whitelist validation", () => {
   it("keeps only valid filters and drops invalid ones", async () => {
     const provider = mockProvider({
       filters: [
@@ -62,7 +62,7 @@ describe("createIntentQuery whitelist validation", () => {
       ],
     });
 
-    const engine = createIntentQuery({ provider, model: ordersModel });
+    const engine = createConstrueQuery({ provider, model: ordersModel });
     const spec = await engine.parse("orders over 100 shipped, newest first");
 
     expect(spec.filters).toEqual([
@@ -82,7 +82,7 @@ describe("createIntentQuery whitelist validation", () => {
         { field: "total", operator: "between", value: [10] }, // not 2-tuple
       ],
     });
-    const engine = createIntentQuery({ provider, model: ordersModel });
+    const engine = createConstrueQuery({ provider, model: ordersModel });
     const spec = await engine.parse("query");
     expect(spec.filters).toEqual([
       { field: "status", operator: "in", value: ["open", "shipped"] },
@@ -95,7 +95,7 @@ describe("createIntentQuery whitelist validation", () => {
       { filters: [], facets: { status: { kind: "terms" } } },
       0.42
     );
-    const engine = createIntentQuery({ provider, model: ordersModel });
+    const engine = createConstrueQuery({ provider, model: ordersModel });
     const spec = await engine.parse("q");
     expect(spec.confidence).toBe(0.42);
     expect(spec.facets).toEqual({ status: { kind: "terms" } });
@@ -112,7 +112,7 @@ describe("createIntentQuery whitelist validation", () => {
         });
       },
     };
-    const engine = createIntentQuery({ provider, model: ordersModel });
+    const engine = createConstrueQuery({ provider, model: ordersModel });
     await engine.parse("q");
     const sentModel = captured?.models[0];
     expect(sentModel?.task?.valuesInstruction).toMatch(FILTERS_RE);
@@ -144,7 +144,7 @@ describe("createIntentQuery whitelist validation", () => {
       },
     });
 
-    const engine = createIntentQuery({
+    const engine = createConstrueQuery({
       model: ordersModel,
       tiers: [makeTier("fast", 0.3), makeTier("premium", 0.95)],
     });
@@ -158,11 +158,11 @@ describe("createIntentQuery whitelist validation", () => {
   });
 
   it("throws when neither provider nor tiers given, and when both given", () => {
-    expect(() => createIntentQuery({ model: ordersModel })).toThrow(
+    expect(() => createConstrueQuery({ model: ordersModel })).toThrow(
       PROVIDER_OR_TIERS_RE
     );
     expect(() =>
-      createIntentQuery({
+      createConstrueQuery({
         model: ordersModel,
         provider: mockProvider({ filters: [] }),
         tiers: [

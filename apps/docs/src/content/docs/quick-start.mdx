@@ -94,10 +94,10 @@ pnpm add @construe/query
 Define a `QueryModel` (queryable fields), create the engine, parse + apply:
 
 ```typescript
-import { createIntentQuery, applyToArray } from '@construe/query'
+import { createConstrueQuery, applyToArray } from '@construe/query'
 import { openaiProvider } from '@construe/provider-openai'
 
-const ordersQuery = createIntentQuery({
+const ordersQuery = createConstrueQuery({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   model: {
     id: 'orders',

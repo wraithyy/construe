@@ -106,8 +106,8 @@ export interface QuerySpec {
   sort?: QuerySort[];
 }
 
-/** Configuration for {@link createIntentQuery}. */
-export interface IntentQueryConfig<
+/** Configuration for {@link createConstrueQuery}. */
+export interface ConstrueQueryConfig<
   TSchema extends StandardSchemaV1 = StandardSchemaV1,
 > {
   /** The query model describing the queryable surface. */
@@ -119,7 +119,7 @@ export interface IntentQueryConfig<
 }
 
 /** A configured natural-language → query-spec engine. */
-export interface IntentQueryEngine {
+export interface ConstrueQueryEngine {
   /** Parse a natural-language query into a validated {@link QuerySpec}. */
   parse(input: string): Promise<QuerySpec>;
 }

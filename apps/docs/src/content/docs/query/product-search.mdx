@@ -47,14 +47,14 @@ const productsModel: QueryModel = {
 
 ## 2. Create the query engine
 
-`createIntentQuery` mirrors `createConstrueForm` — pass a `provider` (or `tiers`
+`createConstrueQuery` mirrors `createConstrueForm` — pass a `provider` (or `tiers`
 for confidence-tier escalation) and the model.
 
 ```ts
-import { createIntentQuery } from '@construe/query'
+import { createConstrueQuery } from '@construe/query'
 import { openaiProvider } from '@construe/provider-openai'
 
-const productSearch = createIntentQuery({
+const productSearch = createConstrueQuery({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   model: productsModel,
 })

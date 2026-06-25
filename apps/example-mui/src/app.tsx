@@ -1,6 +1,6 @@
 import { useRHFConstrueForm } from "@construe/adapter-react-hook-form";
 import { createConstrueForm } from "@construe/engine";
-import type { FieldType } from "@construe/form";
+import type { FieldDefinition, FieldType } from "@construe/form";
 import { openaiProvider } from "@construe/provider-openai";
 import {
   Alert,
@@ -119,20 +119,17 @@ export function App() {
             {resolvedModel.label}
           </Typography>
           <form onSubmit={onSubmit}>
-            {resolvedModel.fields
+            {(resolvedModel.fields as FieldDefinition[])
               .filter((f) => !resolution.hiddenFields.has(f.id))
               .map((field) => {
-                // biome-ignore lint/suspicious/noExplicitAny: field is FormModel's FieldDefinition with type property
-                const fieldDef = field as any;
-                const CustomComponent =
-                  muiComponents[fieldDef.type as FieldType];
+                const CustomComponent = muiComponents[field.type as FieldType];
                 if (!CustomComponent) {
                   return null;
                 }
                 return (
                   <div key={field.id}>
                     <CustomComponent
-                      field={fieldDef}
+                      field={field}
                       onChange={(val: unknown) => form.setValue(field.id, val)}
                       required={resolution.requiredFields.has(field.id)}
                       value={form.watch(field.id) ?? ""}

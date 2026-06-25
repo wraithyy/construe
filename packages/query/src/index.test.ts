@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyToArray,
-  createIntentQuery,
+  createConstrueQuery,
   type QuerySpec,
   toSQL,
   toTanStackTableState,
@@ -11,7 +11,7 @@ const emptySpec: QuerySpec = { filters: [], confidence: 1 };
 
 describe("@construe/query public surface", () => {
   it("exports the public API", () => {
-    expect(typeof createIntentQuery).toBe("function");
+    expect(typeof createConstrueQuery).toBe("function");
     expect(typeof applyToArray).toBe("function");
     expect(typeof toTanStackTableState).toBe("function");
     expect(typeof toSQL).toBe("function");

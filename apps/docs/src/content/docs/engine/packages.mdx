@@ -11,7 +11,7 @@ The **engine** is the reusable kernel. Both products — **Construe Form** and *
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/engine` | `createConstrueForm`, `createIntentQuery`, engine runtime, model registry, rule evaluator, tier routing | Always — the shared kernel |
+| `@construe/engine` | `createConstrueForm`, `createConstrueQuery`, engine runtime, model registry, rule evaluator, tier routing | Always — the shared kernel |
 | `@construe/shared` | Shared TypeScript types (`FormModel`, `FieldDefinition`, `Rule`, `AiProvider`, etc.) | When defining models in a separate file or package |
 
 ## Form
@@ -24,7 +24,7 @@ The **engine** is the reusable kernel. Both products — **Construe Form** and *
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/query` | `createIntentQuery`, `applyToArray`, `toSQL`, `toTanStackTableState`, `toAgGridFilterModel`, `toURLSearchParams`, `QueryModel`, `QuerySpec` types | Turning natural language into a safe, structured query (Construe Query) — see [Construe Query](/query/) |
+| `@construe/query` | `createConstrueQuery`, `applyToArray`, `toSQL`, `toTanStackTableState`, `toAgGridFilterModel`, `toURLSearchParams`, `QueryModel`, `QuerySpec` types | Turning natural language into a safe, structured query (Construe Query) — see [Construe Query](/query/) |
 
 ## Form adapters
 

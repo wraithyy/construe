@@ -49,10 +49,10 @@ when you need just filtering or just sorting. See all
 ## Example
 
 ```ts
-import { createIntentQuery, applyToArray, toSQL } from '@construe/query'
+import { createConstrueQuery, applyToArray, toSQL } from '@construe/query'
 import { openaiProvider } from '@construe/provider-openai'
 
-const ordersQuery = createIntentQuery({
+const ordersQuery = createConstrueQuery({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   model: {
     id: 'orders',

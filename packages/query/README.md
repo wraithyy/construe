@@ -17,14 +17,14 @@ parameterized SQL query.
 
 ## Status
 
-**Implemented.** `createIntentQuery` resolves natural language into a validated
+**Implemented.** `createConstrueQuery` resolves natural language into a validated
 `QuerySpec` by reusing `@construe/engine` end-to-end, and the three pure
 appliers (`applyToArray`, `toTanStackTableState`, `toAgGridFilterModel`,
 `toSQL`, `toURLSearchParams`) are fully functional.
 
 ### How it reuses the engine
 
-`createIntentQuery` does not fork any engine logic. It:
+`createConstrueQuery` does not fork any engine logic. It:
 
 1. Builds an **augmented `QueryModel`** (immutably) — injects a default query
    `task` (`{ role, valuesInstruction }`) when the model has none, and enriches
@@ -89,7 +89,7 @@ contract, two domains.
 
 ```ts
 // engine factory — mirrors createConstrueForm, emits a QuerySpec instead of values
-createIntentQuery(config): IntentQueryEngine            // engine.parse(input) → Promise<QuerySpec>
+createConstrueQuery(config): ConstrueQueryEngine            // engine.parse(input) → Promise<QuerySpec>
 
 // pure appliers — turn a validated spec into an executable artifact
 applyToArray<T>(rows: T[], spec: QuerySpec): T[]         // immutable filter + sort
@@ -112,10 +112,10 @@ fromURLSearchParams(input, model?): QuerySpec            // parse back, whitelis
 ## Usage
 
 ```ts
-import { createIntentQuery, applyToArray, toSQL } from "@construe/query";
+import { createConstrueQuery, applyToArray, toSQL } from "@construe/query";
 import { openaiProvider } from "@construe/provider-openai";
 
-const ordersQuery = createIntentQuery({
+const ordersQuery = createConstrueQuery({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
   model: {
     id: "orders",
@@ -152,7 +152,7 @@ Swap `provider` for `tiers` to escalate cheap → premium on low confidence —
 the same `ConfidenceTier` / `routeThroughTiers` primitives the form domain uses:
 
 ```ts
-const query = createIntentQuery({
+const query = createConstrueQuery({
   model: ordersModel,
   tiers: [
     { id: "fast", threshold: 0.72, provider: fast },

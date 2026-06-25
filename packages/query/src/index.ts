@@ -18,7 +18,7 @@ export {
   toSQL,
   toTanStackTableState,
 } from "./appliers.js";
-export { createIntentQuery } from "./resolver.js";
+export { createConstrueQuery } from "./resolver.js";
 export type {
   AgGridFilter,
   AgGridNumberFilter,
@@ -26,8 +26,8 @@ export type {
   AgGridSort,
   AgGridState,
   AgGridTextFilter,
-  IntentQueryConfig,
-  IntentQueryEngine,
+  ConstrueQueryConfig,
+  ConstrueQueryEngine,
   QueryField,
   QueryFieldType,
   QueryFilter,

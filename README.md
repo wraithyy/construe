@@ -50,7 +50,7 @@ Users describe what they need in plain language. Construe resolves that intent i
 |---------|-------------|
 | `@construe/engine` | Core kernel: `createConstrueForm`, `defineModel`, `when`, `rules`, `ModelRegistry` — shared by both products |
 | `@construe/form` | **Construe Form**: `<ConstrueForm />`, `useConstrueForm`, `useConstrueFormStatus`, React renderer |
-| `@construe/query` | **Construe Query**: `createIntentQuery`, `applyToArray`, `toPredicate`, `toSorter`, `toSQL`, `toTanStackTableState`, `toAgGridFilterModel`, `toURLSearchParams`, `fromURLSearchParams` |
+| `@construe/query` | **Construe Query**: `createConstrueQuery`, `applyToArray`, `toPredicate`, `toSorter`, `toSQL`, `toTanStackTableState`, `toAgGridFilterModel`, `toURLSearchParams`, `fromURLSearchParams` |
 | `@construe/adapter-tanstack-form` | TanStack Form adapter — `TanStackConstrueForm`, `useTanStackConstrueForm` |
 | `@construe/adapter-react-hook-form` | React Hook Form adapter — `RHFConstrueForm`, `useRHFConstrueForm` |
 | `@construe/provider-openai` | OpenAI — default model `gpt-4o-mini` |
@@ -158,10 +158,10 @@ npm install @construe/provider-openai
 ### 1 — Define a query model and create the engine
 
 ```ts
-import { createIntentQuery, applyToArray, toSQL } from "@construe/query"
+import { createConstrueQuery, applyToArray, toSQL } from "@construe/query"
 import { openaiProvider } from "@construe/provider-openai"
 
-const ordersQuery = createIntentQuery({
+const ordersQuery = createConstrueQuery({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
   model: {
     id: "orders",
@@ -217,7 +217,7 @@ The schema validates AI-returned values (with coercion) and blocks form submissi
 
 ## Confidence tier routing
 
-Use a cheap model for most requests, escalate to smarter models only when confidence is low. The same `tiers` primitive works in both `createConstrueForm` and `createIntentQuery`:
+Use a cheap model for most requests, escalate to smarter models only when confidence is low. The same `tiers` primitive works in both `createConstrueForm` and `createConstrueQuery`:
 
 ```tsx
 const engine = createConstrueForm({

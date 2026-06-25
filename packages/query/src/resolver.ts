@@ -7,8 +7,8 @@ import type {
 import { parseStructuredOutput, routeThroughTiers } from "@construe/engine";
 import { ConstrueFormError } from "@construe/shared";
 import type {
-  IntentQueryConfig,
-  IntentQueryEngine,
+  ConstrueQueryConfig,
+  ConstrueQueryEngine,
   QueryField,
   QueryFilter,
   QueryModel,
@@ -93,7 +93,7 @@ function extractConfidence(output: AiProviderOutput): number {
   return parseStructuredOutput(output.data).confidence;
 }
 
-function validateConfig(config: IntentQueryConfig): void {
+function validateConfig(config: ConstrueQueryConfig): void {
   const hasProvider = config.provider !== undefined;
   const hasTiers = config.tiers !== undefined && config.tiers.length > 0;
   if (!(hasProvider || hasTiers)) {
@@ -108,7 +108,7 @@ function validateConfig(config: IntentQueryConfig): void {
 }
 
 async function fetchProviderOutput(
-  config: IntentQueryConfig,
+  config: ConstrueQueryConfig,
   input: AiProviderInput
 ): Promise<AiProviderOutput> {
   if (config.tiers && config.tiers.length > 0) {
@@ -298,9 +298,9 @@ function buildQuerySpec(
  * envelope is parsed by `parseStructuredOutput`, and the resulting `values` are
  * whitelist-validated into a safe {@link QuerySpec}.
  */
-export function createIntentQuery(
-  config: IntentQueryConfig
-): IntentQueryEngine {
+export function createConstrueQuery(
+  config: ConstrueQueryConfig
+): ConstrueQueryEngine {
   validateConfig(config);
 
   const augmentedModel: Model = augmentModel(config.model);

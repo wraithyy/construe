@@ -1,7 +1,7 @@
 import { openaiProvider } from "@construe/provider-openai";
 import {
   applyToArray,
-  createIntentQuery,
+  createConstrueQuery,
   type QuerySpec,
   toAgGridFilterModel,
   toSQL,
@@ -92,7 +92,7 @@ export function QueryDemo() {
   }, [providerKind, apiKey]);
 
   const engine = useMemo(
-    () => createIntentQuery({ model: domain.model, provider }),
+    () => createConstrueQuery({ model: domain.model, provider }),
     [domain.model, provider]
   );
 
