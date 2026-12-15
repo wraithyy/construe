@@ -3,8 +3,8 @@ title: Construe
 description: Natural language in, structured output out. Construe Form turns intent into pre-filled validated forms; Construe Query turns intent into safe, typed query specs. One engine powers both.
 template: splash
 hero:
-  title: "Natural language in.<br />Structured output out."
-  tagline: "Users describe what they need. Construe returns a pre-filled form or a safe query spec, validated against your schema."
+  title: "Say it once.<br />Get the form filled in."
+  tagline: "Your users describe what they need in their own words. Construe picks the right form or builds a safe query, and your backend gets the JSON it already expects."
   actions:
     - text: Read the quick start
       link: /quick-start/
@@ -14,7 +14,9 @@ hero:
       variant: secondary
 ---
 
-import { Tabs, TabItem } from '@astrojs/starlight/components';
+## People already know what they want
+
+To file a claim, someone has to find the right form and translate their situation into its fields. To find their orders, they have to learn your filter UI. They could have said it in one sentence. Construe takes that sentence and hands your app the structured data it already expects. [Why Construe exists](/why/).
 
 ## One engine, two products
 
@@ -27,96 +29,25 @@ The same model registry, provider interface and confidence-tier routing power bo
 | Package | `@construe/form` | `@construe/query` |
 | Start with | [Form overview](/form/overview/) | [Query overview](/query/overview/) |
 
-## How it works
+## What the AI can and cannot do
 
-1. **Intent.** The user types what they need, in their own words.
-2. **Provider.** An AI provider returns structured JSON only. Never JSX, HTML or actions.
-3. **Registry.** The engine picks the matching model and validates the values against your schema.
-4. **Output.** A pre-filled form or a `QuerySpec`, in the shape your backend already expects.
+- **It returns JSON, nothing else.** Never JSX, HTML, SQL or actions. Your code turns the JSON into a form or a query.
+- **Everything is checked before use.** Form values are validated against your schema. Query clauses must match a whitelist of fields and operators, and anything else is dropped.
+- **Your API key can stay on your server.** With `@construe/server` the browser talks to your endpoint, not to the AI provider. See [security and keys](/deploy/security/).
 
-[Follow the pipeline end to end](/engine/intent-flow/), or read [why Construe exists](/why/).
+[Follow the pipeline end to end](/engine/intent-flow/).
 
 ## Install
 
-<Tabs>
-  <TabItem label="Install">
-    ```bash
-    # Construe Form
-    pnpm add @construe/engine @construe/form @construe/server @construe/client @construe/provider-openai zod # any Standard Schema library
+```bash
+# Construe Form
+pnpm add @construe/engine @construe/form @construe/server @construe/client @construe/provider-openai zod # any Standard Schema library
 
-    # Construe Query
-    pnpm add @construe/engine @construe/query @construe/provider-openai
-    ```
-  </TabItem>
-  <TabItem label="Construe Form">
-    ```typescript
-    // app/api/intent/route.ts (server): the provider holds the API key
-    import { createConstrueForm } from '@construe/engine'
-    import { createConstrueFormNextHandler } from '@construe/server'
-    import { openaiProvider } from '@construe/provider-openai'
-    import { accidentReportModel } from './models/accident-report'
-    import { isSignedIn } from '@/lib/auth' // your session check
+# Construe Query
+pnpm add @construe/engine @construe/query @construe/provider-openai
+```
 
-    const apiKey = process.env.OPENAI_API_KEY
-    if (!apiKey) throw new Error('OPENAI_API_KEY is not configured')
-
-    const engine = createConstrueForm({
-      provider: openaiProvider({ apiKey }),
-      models: [accidentReportModel],
-    })
-
-    export const { POST } = createConstrueFormNextHandler(engine, {
-      authorize: async (request) => (await isSignedIn(request)) === true, // your own check
-    })
-    ```
-
-    ```tsx
-    // components/intake.tsx (browser): no API key here
-    import { createClientConstrueForm } from '@construe/client'
-    import { ConstrueForm } from '@construe/form'
-    import { accidentReportModel } from './models/accident-report'
-
-    const engine = createClientConstrueForm({
-      endpoint: '/api/intent',
-      models: [accidentReportModel],
-    })
-
-    export default function App() {
-      return <ConstrueForm engine={engine} />
-    }
-    ```
-  </TabItem>
-  <TabItem label="Construe Query">
-    ```typescript
-    // Server only: the provider holds the API key.
-    import { createConstrueQuery, applyToArray, toSQL } from '@construe/query'
-    import { openaiProvider } from '@construe/provider-openai'
-
-    const apiKey = process.env.OPENAI_API_KEY
-    if (!apiKey) throw new Error('OPENAI_API_KEY is not configured')
-
-    const ordersQuery = createConstrueQuery({
-      provider: openaiProvider({ apiKey }),
-      model: {
-        id: 'orders',
-        label: 'Orders',
-        description: 'Customer orders',
-        useCases: ['filter and sort orders by amount, status, and date'],
-        rules: [],
-        fields: [
-          { id: 'total',     type: 'number', operators: ['gt', 'gte', 'lt', 'between'] },
-          { id: 'status',    type: 'enum',   enumValues: ['open', 'shipped', 'cancelled'] },
-          { id: 'createdAt', type: 'date',   sortable: true },
-        ],
-      },
-    })
-
-    const spec = await ordersQuery.parse('orders over $100, shipped, newest first')
-    const rows = applyToArray(orders, spec)            // client-side
-    const { text, params } = toSQL(spec, { table: 'orders' }) // server-side
-    ```
-  </TabItem>
-</Tabs>
+The [quick start](/quick-start/) has the full server and client setup.
 
 ## What is included
 
@@ -124,7 +55,6 @@ The same model registry, provider interface and confidence-tier routing power bo
 | --- | --- |
 | Providers | OpenAI, Anthropic, Google Gemini, Ollama and the Vercel AI SDK. Swap or combine them with [confidence tiers](/engine/confidence-tiers/). |
 | Adapters and appliers | TanStack Form and React Hook Form for forms. Array and SQL appliers for queries, plus copy-paste recipes for TanStack Table, AG Grid and URL params. |
-| Server-side keys | The API key never reaches the browser. Use a Node.js handler or the Docker sidecar. See [security and keys](/deploy/security/). |
 | Debug panel | `<ConstrueFormDebugPanel />` shows model selection, field scores, confidence and provider usage. |
 
-Next: [Quick start](/quick-start/), [Form playground](/form/playground/), [Query playground](/query/playground/), [all packages](/engine/packages/).
+Next: [Form playground](/form/playground/), [Query playground](/query/playground/), [all packages](/engine/packages/).
