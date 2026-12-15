@@ -134,6 +134,41 @@ substitute for access control on who can create or change a model.
 - The engine cannot tell an injected instruction from a legitimate one. Prompt
   injection cannot be ruled out.
 
+### What a successful injection can still do
+
+Assume an attacker can make the model follow instructions hidden in the prompt.
+The checks above bound the result to valid, declared output, and inside those
+bounds the attacker is free:
+
+- **Read back anything that is in the prompt.** The model can copy the
+  [server context](/deploy/server-side/), the model and field descriptions, or the
+  instructions of your extras into a text field or a `text` extra, and that
+  travels to the browser. Put only data in server context that the signed-in
+  user is allowed to see. Internal scores, staff notes and other people's data do
+  not belong there.
+- **Pick any allowed value.** An `enum` extra such as `route` or `urgency`, a
+  select field, and the chosen model can all be steered to any of their declared
+  options. Use them for triage and convenience. Never let them decide
+  authorization, approval, payout or fraud handling on their own.
+- **Write any text into text fields and `text` extras.** It is shown to the same
+  user as plain text, so the harm stays with them, but do not forward it to
+  staff tools, emails or other systems as if it were trusted.
+- **Report a high `confidence`.** Confidence is model output. An inflated value
+  skips [tier escalation](/engine/confidence-tiers/); do not read it as proof
+  that the result is correct.
+- **Spend tokens.** Input size is capped, request rate is not. Rate limiting is
+  yours to add in `authorize`.
+
+Two things are outside the library altogether. The server does not re-check a
+submitted form: rules and validation run in the browser, so validate the payload
+again on your backend. And a custom field renderer that inserts a value as HTML
+removes the text-only guarantee.
+
+The hardening is covered by unit tests of the output handling. It has not been
+measured against adversarial prompts on real models, and smaller models follow
+instructions loosely in both directions. If the outcome matters, test your own
+models and prompts with hostile input before you rely on it.
+
 ## Extras and suggestions
 
 [Extras](/engine/extras/) add model-written outputs to a resolution, and
@@ -188,6 +223,10 @@ them out of it.
       backend validates the submitted payload again before it saves or acts on it.
 - [ ] Authorization and business rules are enforced on the backend. Hidden fields
       and rules are a usability feature, not a control.
+- [ ] Server context holds only data the signed-in user may see. Assume the
+      model can be made to repeat anything in the prompt.
+- [ ] No decision with consequences (approval, payout, access, fraud routing)
+      rests on an `enum` extra, the chosen model or `confidence` alone.
 - [ ] CORS is limited to your application's origin. On Hono, pass that origin to
       `cors({ origin })`; the bare `cors()` default allows any origin.
 - [ ] The data-processing terms of the chosen AI provider cover the prompts and
