@@ -8,6 +8,9 @@ on:
       - 'packages/engine/src/**'
       - 'packages/form/src/**'
       - 'packages/shared/src/**'
+      - 'packages/query/src/**'
+      - 'packages/provider-openai/src/**'
+      - '.github/workflows/deploy-docs.yml'
   workflow_dispatch:
 
 permissions:
@@ -40,11 +43,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build packages (required for TypeDoc entry points)
-        run: pnpm --filter @construe/engine --filter @construe/form --filter @construe/shared build
-
-      - name: Build docs
-        run: pnpm --filter @construe/docs build
+      # "..." also builds every workspace package the docs import, in dependency order.
+      - name: Build docs and their workspace dependencies
+        run: pnpm --filter "@construe/docs..." build
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
