@@ -12,13 +12,14 @@ The **engine** is the reusable kernel. Both products — **Construe Form** and *
 | Package | Exports | Install when |
 |---------|---------|--------------|
 | `@construe/engine` | `createConstrueForm`, `defineModel`, `when`, `rules`, `evaluateRules`, `ModelRegistry`, `routeThroughTiers`, provider helpers (`runProviderCall`, `buildSystemPrompt`, `ENVELOPE_JSON_SCHEMA`, `isTransientError`, `redactSecrets`) | Always — the shared kernel |
-| `@construe/shared` | `ConstrueFormError` and its code type, `IntentResolution`, `TierAttempt`, `StandardSchemaV1`, `serializeResolution` / `deserializeResolution` | You catch errors or define models in a separate package |
+| `@construe/shared` | `ConstrueFormError` and its code type, `IntentResolution`, `IntentSuggestion`, `TierAttempt`, `StandardSchemaV1`, `serializeResolution` / `deserializeResolution` | You catch errors or define models in a separate package |
+| `@construe/suggest` | `createConstrueSuggest` | Live suggestions while the user types: one cheap provider, no tier escalation. See [Live suggestions](/form/suggestions/) |
 
 ## Form
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/form` | `ConstrueForm`, `useConstrueForm`, `FormModel`, `FieldDefinition`, `FieldComponents`, `FieldRenderer`, `FieldFrame`, `validateSubmission`, `DEFAULT_LABELS` | Any React app that renders the intent input + form (Construe Form) |
+| `@construe/form` | `ConstrueForm`, `useConstrueForm`, `useIntentSuggestion`, `useSuggestionHint`, `IntentSuggestionHint`, `FormModel`, `FieldDefinition`, `FieldComponents`, `FieldRenderer`, `FieldFrame`, `validateSubmission`, `DEFAULT_LABELS` | Any React app that renders the intent input + form (Construe Form) |
 
 ## Query
 
@@ -52,9 +53,9 @@ See [AI Providers](/engine/providers/) for per-provider options.
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/server` | `createConstrueFormRoute` (Web Fetch), `createConstrueFormNextHandler`, `createConstrueFormHonoRoute`, `createConstrueFormServerFn` (TanStack Start) | Your backend is Node.js (Hono, Next.js, TanStack Start, or any Web Fetch runtime) |
-| `@construe/server-http` | `createServer`, `loadConfig`, `loadModels` (plus the `construe-server` CLI) | Your backend is non-Node (Spring, .NET, Python, etc.) |
-| `@construe/client` | `createClientConstrueForm()` | Browser client that talks to an `@construe/server` or `@construe/server-http` endpoint |
+| `@construe/server` | `createConstrueFormRoute` (Web Fetch), `createConstrueFormNextHandler`, `createConstrueFormHonoRoute`, `createConstrueFormServerFnHandlers` (TanStack Start), `createConstrueSuggestRoute`, `createConstrueSuggestServerFnHandlers`, `createConstrueQueryRoute`, `createConstrueQueryServerFnHandlers` | Your backend is Node.js (Hono, Next.js, TanStack Start, or any Web Fetch runtime) |
+| `@construe/server-http` | `createServer` (with the `suggest` option), `loadConfig`, `loadModels` (plus the `construe-server` CLI) | Your backend is non-Node (Spring, .NET, Python, etc.) |
+| `@construe/client` | `createClientConstrueForm()`, `createClientConstrueSuggest()` | Browser client that talks to an `@construe/server` or `@construe/server-http` endpoint |
 
 See [Server-Side Architecture](/deploy/server-side/) for when to use each pattern.
 

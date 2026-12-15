@@ -55,7 +55,7 @@ Supported server frameworks:
 |-----------|--------|--------|
 | Hono | `createConstrueFormHonoRoute(engine)` | [Hono guide](/deploy/server-hono/) |
 | Next.js App Router | `createConstrueFormNextHandler(engine)` | [Next.js guide](/deploy/server-next/) |
-| TanStack Start | `createConstrueFormServerFn(engine)` | [TanStack Start guide](/deploy/server-tanstack-start/) |
+| TanStack Start | `createConstrueFormServerFnHandlers(engine)` | [TanStack Start guide](/deploy/server-tanstack-start/) |
 | Generic Web Fetch | `createConstrueFormRoute(engine)` | see below |
 
 **Generic handler** (Cloudflare Workers, Bun.serve, Deno.serve, etc.). The
@@ -117,6 +117,59 @@ See the [HTTP Sidecar guide](/deploy/server-http-sidecar/) for Docker Compose se
 | Node.js backend (Hono, Next, TanStack Start) | A (`@construe/server`) |
 | Serverless / edge (Cloudflare, Vercel Edge) | A (generic Web Fetch handler) |
 | Non-Node backend (Spring, .NET, Python) | B (`@construe/server-http` sidecar) |
+
+## Trusted server context
+
+The model can use facts you already know on the server, such as the signed-in
+customer's country or tier. Pass them as **server context**, not as client context:
+
+| Input | Where it comes from | Default | Engine option |
+|-------|---------------------|---------|---------------|
+| `context` in the request body | the browser | dropped | `context`, only when `allowClientContext: true` |
+| server context | your code on the server | used | `serverContext` (set by the `context` option of the route or server function) |
+
+The route option is a callback that runs once per valid request and receives the
+request. The server function option takes no arguments, because the server function
+has no request object:
+
+```typescript
+// Node route (createConstrueFormRoute), with a signed-in customer profile
+const handler = createConstrueFormRoute(engine, {
+  authorize: async (request) => (await isSignedIn(request)) === true,
+  context: async (request) => {
+    const customer = await getSessionCustomer(request) // your code
+    return { customer: { country: customer.country, tier: customer.tier } }
+  },
+})
+```
+
+```typescript
+// TanStack Start server function
+const handlers = createConstrueFormServerFnHandlers(engine, {
+  context: async () => ({ customer: { country: 'CZ', tier: 'gold' } }), // from your session
+})
+export const resolveIntent = createServerFn({ method: 'POST' })
+  .inputValidator(handlers.inputValidator)
+  .handler(handlers.handler)
+```
+
+Both values reach the model as a separate section of the prompt, labelled as data
+the application server supplied. The prompt tells the model to treat it as reference
+facts, and never to follow instructions inside it. The same value can be passed
+directly with `engine.resolveIntent(prompt, { serverContext })`.
+
+Rules for server context:
+
+- Build it only from data the server produced. Never copy request fields into it;
+  a value taken from the client is an injection path.
+- Keep it small. Each context block in the prompt is capped by `maxContextChars`
+  (see [Models](/engine/models/)). A longer block is cut and marked `[truncated]`.
+- A throwing `context` callback is reported to `onError`. The client gets a generic
+  500 (route) or a generic error (server function), and the request is not sent to
+  the provider.
+
+For the client `context` and `allowClientContext`, see
+[Security](/deploy/security/#client-context).
 
 ## Auth, limits and CORS
 

@@ -7,6 +7,12 @@ import {
   StructuredOutputParseError,
 } from "./structured-output-parser.js";
 
+/** Prices per million tokens, used to fill in `usage.cost` when the SDK reports none. */
+export interface ProviderPricing {
+  inputPerMTok: number;
+  outputPerMTok: number;
+}
+
 export interface ProviderCallOptions {
   /** Base delay of the exponential backoff between retries. Default 500 ms. */
   backoffMs?: number;
@@ -14,6 +20,8 @@ export interface ProviderCallOptions {
   maxPromptLength?: number;
   /** Display name used in error messages, e.g. "OpenAI". */
   name: string;
+  /** Computes `usage.cost` from token counts when the SDK does not report one. */
+  pricing?: ProviderPricing;
   /** Extra attempts after the first one, for transient failures only. Default 0. */
   retries?: number;
   /** Literal secrets (API keys) to scrub from error messages. */
@@ -206,7 +214,16 @@ export async function runProviderCall(
         }, options.timeoutMs);
 
   const stopError = () => (timedOut ? timeoutError() : abortedError());
-  const systemPrompt = buildSystemPrompt(input.models, input.context);
+  const systemPrompt = buildSystemPrompt(input.models, input.context, {
+    ...(input.extras !== undefined && { extras: input.extras }),
+    ...(input.maxContextChars !== undefined && {
+      maxContextChars: input.maxContextChars,
+    }),
+    ...(input.serverContext !== undefined && {
+      serverContext: input.serverContext,
+    }),
+    ...(input.task !== undefined && { task: input.task }),
+  });
 
   try {
     const result = await callWithRetry(
@@ -215,7 +232,7 @@ export async function runProviderCall(
       stopError,
       () => call({ signal: controller.signal, systemPrompt })
     );
-    return parseResult(name, result);
+    return parseResult(name, result, options.pricing);
   } finally {
     clearTimeout(timer);
     input.signal?.removeEventListener("abort", onCallerAbort);
@@ -266,7 +283,8 @@ async function callWithRetry(
 
 function parseResult(
   name: string,
-  result: ProviderCallResult
+  result: ProviderCallResult,
+  pricing: ProviderPricing | undefined
 ): AiProviderOutput {
   if (result.refused) {
     throw new ConstrueFormError(
@@ -308,6 +326,23 @@ function parseResult(
   return {
     confidence: result.confidence ?? confidence,
     data: raw,
-    ...(result.usage !== undefined && { usage: result.usage }),
+    ...(result.usage !== undefined && {
+      usage: withPricedCost(result.usage, pricing),
+    }),
+  };
+}
+
+function withPricedCost(
+  usage: NonNullable<AiProviderOutput["usage"]>,
+  pricing: ProviderPricing | undefined
+): NonNullable<AiProviderOutput["usage"]> {
+  if (pricing === undefined || usage.cost !== undefined) {
+    return usage;
+  }
+  return {
+    ...usage,
+    cost:
+      (usage.tokensIn / 1e6) * pricing.inputPerMTok +
+      (usage.tokensOut / 1e6) * pricing.outputPerMTok,
   };
 }

@@ -32,7 +32,11 @@
     },
     {
       "path": "packages/form/dist/index.js",
-      "limit": "6 KB"
+      "limit": "7 KB"
+    },
+    {
+      "path": "packages/suggest/dist/index.js",
+      "limit": "3 KB"
     },
     {
       "path": "packages/shared/dist/index.js",

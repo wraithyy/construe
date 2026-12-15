@@ -75,6 +75,20 @@ export function TripForm() {
 | `validateSubmission`, `pickFieldValues` | Pure validation and payload helpers |
 | `FieldRenderer`, `FieldFrame`, `Default*Renderer` | Built-in field rendering, reusable in custom components |
 | `DEFAULT_LABELS`, `resolveLabels` | Built-in English strings and the merge helper |
+| `useIntentSuggestion(suggest, text, { debounceMs?, minLength? })` | Live suggestion state `{ pending, suggestion }`; 500 ms debounce, 10-character minimum, aborts superseded requests, swallows errors |
+| `useSuggestionHint({ engine, suggest, labels, hintExtra?, hidden? })` | Wiring used by `ConstrueForm`: returns `{ hint, onTextChange }` for a custom input |
+| `IntentSuggestionHint` | Plain-text suggestion lines (`labels.suggestionModel`, `suggestionMissing`, plus the `hintExtra` line). Props: `labels`, `models`, `suggestion`, `hintExtra?`, `minConfidence?` (default 0.5) |
+
+`ConstrueForm` and the adapters accept two more props:
+
+- `suggest`: a suggest engine from `@construe/client` (or any `ConstrueSuggestEngine`).
+  It adds live suggestions under the built-in intent input. It is ignored in
+  controlled mode (when `prompt` is set).
+- `hintExtra`: the id of an extra to show as plain text. It reads from the live
+  suggestion and, after resolution, from `resolution.extras`.
+
+See the [live suggestions guide](https://wraithyy.github.io/construe/form/suggestions/)
+and the [extras guide](https://wraithyy.github.io/construe/engine/extras/).
 
 Without a `prompt` prop, `ConstrueForm` shows an intent input (`labels.promptLabel`,
 `promptPlaceholder`, `promptSubmit`; Enter submits). The first message calls

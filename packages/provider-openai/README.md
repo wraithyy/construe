@@ -41,7 +41,26 @@ const resolution = await engine.resolveIntent("user intent");
 | `defaultHeaders` | `Record<string, string>` | — | Extra headers on every request; values are redacted from errors |
 | `structuredOutput` | `"json_schema" \| "json_object" \| "none"` | `"json_schema"` | Reply constraint; use `json_object` or `none` when a server rejects `json_schema` |
 | `tokenLimitParam` | `"max_completion_tokens" \| "max_tokens"` | `"max_completion_tokens"` | Parameter name for the output cap |
+| `temperature` | `number` | not sent | Sampling temperature. Omitted unless set, because many newer models only accept their default and reject other values with HTTP 400 |
 | `timeoutMs` | `number` | none | Total time budget across attempts; the in-flight request is aborted and fails with `TIMEOUT` |
+| `pricing` | `{ inputPerMTok, outputPerMTok }` | none | Prices per million tokens; fills `usage.cost` when the SDK reports none |
+
+## Temperature and pricing
+
+`temperature` is not sent unless you set it. Many newer models accept only their
+default value and reject any other with HTTP 400, so set it only for models that
+accept it.
+
+`pricing` fills `usage.cost` from the token counts. The numbers below are
+illustrative. Take the real prices, per million tokens, from your vendor's price
+list:
+
+```typescript
+openaiProvider({
+  apiKey,
+  pricing: { inputPerMTok: 0.5, outputPerMTok: 1.5 },
+})
+```
 
 
 

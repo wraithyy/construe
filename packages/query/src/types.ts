@@ -151,6 +151,8 @@ export interface QueryResolution {
   /** Id of the matched {@link QueryModel}. */
   modelId: string;
   spec: QuerySpec;
+  /** Tokens (and cost, when reported) summed over every attempted tier. */
+  usage?: { cost?: number; tokensIn: number; tokensOut: number };
 }
 
 /** A configured natural-language → query-spec engine. */

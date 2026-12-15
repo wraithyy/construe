@@ -1,5 +1,6 @@
 import type { IntentResolution, StandardSchemaV1 } from "@construe/shared";
 import { ConstrueFormError, validateStandard } from "@construe/shared";
+import { restrictExtras, validateExtraDefinitions } from "./extras.js";
 import type { AiProviderOutput, RuleEngineResult } from "./model.js";
 import { ModelRegistry } from "./model-registry.js";
 import { sanitizePromptString } from "./prompt.js";
@@ -31,6 +32,16 @@ function validateConfig(config: ConstrueFormConfig): void {
     throw new ConstrueFormError("CONFIG", "model IDs must be unique");
   }
   validateProviderRouting(config);
+  validateExtraDefinitions(config.extras);
+  if (
+    config.maxContextChars !== undefined &&
+    !(Number.isInteger(config.maxContextChars) && config.maxContextChars > 0)
+  ) {
+    throw new ConstrueFormError(
+      "CONFIG",
+      "maxContextChars must be a positive integer"
+    );
+  }
 }
 
 const MAX_ERROR_ID_LENGTH = 64;
@@ -82,7 +93,9 @@ export function createConstrueForm(
       // Deduping is only safe for calls that cannot differ: a shared promise
       // would let one caller's signal abort another and ignore per-call context.
       const dedupe =
-        options?.signal === undefined && options?.context === undefined;
+        options?.signal === undefined &&
+        options?.context === undefined &&
+        options?.serverContext === undefined;
       if (dedupe) {
         const cached = inflight.get(prompt);
         if (cached !== undefined) {
@@ -168,12 +181,22 @@ export function createConstrueForm(
             models: registry.getAll(),
             ...(options?.signal !== undefined && { signal: options.signal }),
             ...(options?.context !== undefined && { context: options.context }),
+            ...(options?.serverContext !== undefined && {
+              serverContext: options.serverContext,
+            }),
+            ...(config.extras !== undefined && { extras: config.extras }),
+            ...(config.maxContextChars !== undefined && {
+              maxContextChars: config.maxContextChars,
+            }),
+            ...(config.task !== undefined && { task: config.task }),
           };
 
           const { checked, tierId, tiered, attempts, usage, confidence } =
             await resolveWithProviders(config, input, evaluate);
           const { parsed, resolvedValues, ruleResult, validationIssues } =
             checked;
+
+          const extras = restrictExtras(config.extras, parsed.extras);
 
           const resolution: IntentResolution = {
             modelId: parsed.modelId,
@@ -186,6 +209,7 @@ export function createConstrueForm(
             ...(tiered && { tierId, attempts }),
             ...(validationIssues !== undefined && { validationIssues }),
             ...(usage !== undefined && { usage }),
+            ...(Object.keys(extras).length > 0 && { extras }),
           };
 
           callHook(() => config.onResolutionEnd?.(resolution));

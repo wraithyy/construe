@@ -5,7 +5,14 @@ import type {
   FieldFrameControlProps,
   FieldOption,
 } from "@construe/form";
-import { FieldFrame, IntentInput, resolveLabels } from "@construe/form";
+import {
+  FieldFrame,
+  IntentInput,
+  pickHintExtra,
+  resolveLabels,
+  useSuggestionHint,
+} from "@construe/form";
+import type { ConstrueSuggestEngine } from "@construe/shared";
 import type { AnyFieldApi } from "@tanstack/react-form";
 import type { ComponentType, ReactElement } from "react";
 import { useEffect, useId } from "react";
@@ -15,6 +22,8 @@ export interface TanStackConstrueFormProps {
   /** Optional component overrides; merged with engine-level components (prop wins). */
   components?: FieldComponentsMap;
   engine: ConstrueFormEngine;
+  /** Id of the extra to show above the form as plain text. */
+  hintExtra?: string | undefined;
   /** Overrides for built-in UI strings (English defaults). */
   labels?: Partial<ConstrueFormLabels> | undefined;
   /** Receives validated values; hidden fields are stripped. */
@@ -28,6 +37,11 @@ export interface TanStackConstrueFormProps {
    * rendered. Leave it undefined to show the built-in intent input.
    */
   prompt?: string;
+  /**
+   * Enables live suggestions under the intent input. Every typing pause is
+   * one request to this engine.
+   */
+  suggest?: ConstrueSuggestEngine | undefined;
 }
 
 /** Props passed to every custom field component registered via the components map. */
@@ -250,10 +264,12 @@ function FormField({
 export function TanStackConstrueForm({
   components,
   engine,
+  hintExtra,
   labels: labelOverrides,
   onSubmit,
   onSubmitError,
   prompt,
+  suggest,
 }: TanStackConstrueFormProps): ReactElement {
   const formId = useId();
   const labels = resolveLabels(labelOverrides);
@@ -278,6 +294,15 @@ export function TanStackConstrueForm({
     onSubmitError,
   });
 
+  const suggestion = useSuggestionHint({
+    engine,
+    hidden: status === "loading",
+    hintExtra,
+    labels,
+    // Controlled mode has no typing, so the hook gets no engine and stays idle.
+    suggest: prompt === undefined ? suggest : undefined,
+  });
+
   useEffect(() => {
     if (prompt) {
       resolve(prompt).catch(() => undefined);
@@ -290,6 +315,7 @@ export function TanStackConstrueForm({
       <IntentInput
         busy={status === "loading"}
         labels={labels}
+        {...suggestion}
         onSubmit={(text) => {
           // refine falls back to resolve while nothing is resolved yet.
           refine(text).catch(() => undefined);
@@ -338,6 +364,7 @@ export function TanStackConstrueForm({
     ...components,
   };
 
+  const hint = pickHintExtra(resolution, hintExtra);
   const visibleFields = model.fields.filter(
     (f: FieldDefinition) => !hiddenFields.has(f.id)
   );
@@ -345,6 +372,7 @@ export function TanStackConstrueForm({
   return (
     <>
       {intent}
+      {hint && <p data-testid="construe-hint">{hint}</p>}
       {/* noValidate: our own validation shows accessible, localizable messages. */}
       <form
         aria-busy={isSubmitting}

@@ -392,11 +392,13 @@ export function createConstrueQuery(
       output,
       confidence,
       checked: model,
+      usage,
     } = await resolveWithProviders(config, aiInput, matchModel);
     const parsed = parseStructuredOutput(output.data);
     return {
       modelId: model.id,
       spec: buildQuerySpec(parsed.values, confidence, model),
+      ...(usage !== undefined && { usage }),
     };
   };
 

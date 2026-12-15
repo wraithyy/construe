@@ -1,14 +1,17 @@
 ---
 title: TanStack Start Integration
-description: Keep your OpenAI key server-side in TanStack Start, with a server function for loaders and an API route for the browser.
+description: Keep your OpenAI key server-side in TanStack Start, with server functions for loaders and an API route for the browser.
 ---
 
 TanStack Start gives you two ways to reach the engine on the server:
 
-- `createConstrueFormServerFn(engine)` creates a server function. Call it from a
-  route loader or from other server code. It returns a serialized resolution.
-- `createConstrueFormRoute(engine)` creates a Web Fetch handler. Mount it as an API
-  route, and the browser calls it through `@construe/client`.
+- Server functions. `createConstrueFormServerFnHandlers(engine)` returns the input
+  validator and the handler, and you pass them to `createServerFn` in your own
+  file. `createConstrueSuggestServerFnHandlers(engine)` and
+  `createConstrueQueryServerFnHandlers(engine)` do the same for live suggestions
+  and for query specs.
+- A Web Fetch handler. `createConstrueFormRoute(engine)` returns a handler you mount
+  as an API route, and the browser calls it through `@construe/client`.
 
 Use the API route for the form in the browser. The server function fits
 server-rendered pages where the resolution is needed before the page is sent.
@@ -16,7 +19,7 @@ server-rendered pages where the resolution is needed before the page is sent.
 ## Install
 
 ```bash
-pnpm add @construe/engine @construe/provider-openai @construe/server @construe/client @construe/form @tanstack/react-start
+pnpm add @construe/engine @construe/provider-openai @construe/server @construe/client @construe/form @tanstack/react-start @tanstack/react-router
 ```
 
 ## Engine on the server
@@ -27,8 +30,9 @@ import { createConstrueForm } from '@construe/engine'
 import { openaiProvider } from '@construe/provider-openai'
 import {
   createConstrueFormRoute,
-  createConstrueFormServerFn,
+  createConstrueFormServerFnHandlers,
 } from '@construe/server'
+import { createServerFn } from '@tanstack/react-start'
 import { myModels } from '../models'
 
 const apiKey = process.env.OPENAI_API_KEY
@@ -42,9 +46,12 @@ const engine = createConstrueForm({
 })
 
 /** For loaders and other server code. */
-export const resolveIntent = createConstrueFormServerFn(engine, {
+const handlers = createConstrueFormServerFnHandlers(engine, {
   onError: (error) => console.error('[construe]', error),
 })
+export const resolveIntent = createServerFn({ method: 'POST' })
+  .inputValidator(handlers.inputValidator)
+  .handler(handlers.handler)
 
 /** For the browser, mounted at /api/intent. */
 export const intentRouteHandler = createConstrueFormRoute(engine, {
@@ -54,15 +61,29 @@ export const intentRouteHandler = createConstrueFormRoute(engine, {
 
 ## API route for the browser
 
+Start routes are file routes. A route file that exports `Route` from
+`createFileRoute` can declare per-method handlers under `server.handlers`. The
+handler receives the Web `Request` and returns a `Response`. The types in
+`@tanstack/react-start` 1.167.59 declare this shape:
+
 ```typescript
 // app/routes/api/intent.ts
-import { createAPIFileRoute } from '@tanstack/react-start/api'
+import { createFileRoute } from '@tanstack/react-router'
 import { intentRouteHandler } from '../../server/intent'
 
-export const APIRoute = createAPIFileRoute('/api/intent')({
-  POST: ({ request }) => intentRouteHandler(request),
+export const Route = createFileRoute('/api/intent')({
+  server: {
+    handlers: {
+      POST: ({ request }) => intentRouteHandler(request),
+    },
+  },
 })
 ```
+
+Start regenerates `routeTree.gen.ts` when you run the dev server or `vite build`, so
+you do not edit that file by hand. The older `createAPIFileRoute` from
+`@tanstack/react-start/api` is not in the installed 1.167.59 typings, so older
+snippets that import it will not compile.
 
 Add authentication to this route. The route accepts requests from anyone by
 default. The handler takes an `authorize` option, which you can pass to
@@ -90,7 +111,41 @@ export default function IndexPage() {
 The client sends `{ prompt }` to the route. The provider key is never in the
 browser bundle.
 
-## Server function in a loader
+## Server functions
+
+Each factory returns `{ inputValidator, handler }`. Call `createServerFn` yourself
+and pass both in, as `resolveIntent` does above. The resulting function takes
+`{ data }`, where `data` is the input object.
+
+```typescript
+// app/server/intent.ts (continued)
+import { createConstrueSuggestServerFnHandlers } from '@construe/server'
+
+const suggestHandlers = createConstrueSuggestServerFnHandlers(suggestEngine)
+export const suggestIntent = createServerFn({ method: 'POST' })
+  .inputValidator(suggestHandlers.inputValidator)
+  .handler(suggestHandlers.handler)
+```
+
+:::caution[Write the `createServerFn` call in your own source]
+Start's compiler removes server function handlers from the browser bundle only
+where it sees the `createServerFn(...).handler(...)` call in application code. A
+server function assembled inside a library is not split: importing it from a
+module the client can reach pulls the handler, the engine and the provider SDK
+into the browser bundle. For that reason `createConstrueFormServerFn`, which
+builds the server function for you, is deprecated. Use the handler factories.
+:::
+
+| Factory | Engine it takes | Input `data` | Returns |
+|---|---|---|---|
+| `createConstrueFormServerFnHandlers` | `ConstrueFormEngine` | `{ prompt, context?, usage? }` | serialized resolution |
+| `createConstrueSuggestServerFnHandlers` | `ConstrueSuggestEngine` | `{ prompt, usage? }` | suggestion |
+| `createConstrueQueryServerFnHandlers` | `ConstrueQueryEngine` from `@construe/query` | `{ prompt, context?, usage? }` | `{ modelId, spec, usage? }` |
+
+The suggest variant never accepts client `context`, and the query variant passes
+client `context` to the resolver only when `allowClientContext` is on.
+
+### Server function in a loader
 
 ```typescript
 // app/routes/report.tsx (loader runs on the server)
@@ -107,8 +162,39 @@ the result can be sent to the client as JSON. A `context` value is dropped unles
 `allowClientContext: true` is set in the options. When it is set, the same size
 limit as the route applies.
 
-The server function has no `authorize` option. Put authentication in a TanStack
-Start middleware that wraps it.
+Server functions have no `authorize` option. Put authentication in a TanStack
+Start middleware that wraps them.
+
+For server-trusted context, such as the signed-in customer's profile, pass the
+`context` option to the server function. It is not the client `context` input.
+See [Server-side architecture](/deploy/server-side/#trusted-server-context).
 
 See [Server-side architecture](/deploy/server-side/) for a comparison of the
 patterns.
+
+## Troubleshooting
+
+These are reports from other users. We have not confirmed them on every version,
+and the notes say what we checked.
+
+**`Could not resolve entry module "index.html"` during `vite build`.** Reported
+on `@tanstack/react-start` 1.170. The example app in this repository builds
+cleanly on 1.167.59, which is the version it resolves today. We did not test
+1.170. If you hit it, pin the Start version or check the release notes for the
+newer version.
+
+**`React is not defined` in the browser.** Reported when an app has no client
+entry of its own. The default virtual client entry is compiled with classic JSX,
+so the generated code refers to `React` and the page fails. We did not reproduce
+this. The reported workaround is to set the JSX runtime in `vite.config.ts`:
+
+```typescript
+// vite.config.ts
+export default defineConfig({
+  esbuild: { jsx: 'automatic' },
+  plugins: [tanstackStart({ srcDirectory: 'app' })],
+})
+```
+
+Reported as not affecting apps that provide their own client entry. We did not
+verify either report on the versions installed in this repository.

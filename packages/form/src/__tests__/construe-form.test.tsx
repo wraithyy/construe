@@ -170,3 +170,48 @@ describe("ConstrueForm", () => {
     });
   });
 });
+
+describe("ConstrueForm hintExtra", () => {
+  const withExtras = (extras: Record<string, string>) =>
+    makeEngine({
+      resolveIntent: vi.fn().mockResolvedValue({ ...mockResolution, extras }),
+    });
+
+  it("shows the chosen extra as a hint", async () => {
+    const engine = withExtras({ hint: "I prefilled the date." });
+    render(<ConstrueForm engine={engine} hintExtra="hint" prompt="go" />);
+    const hint = await screen.findByTestId("construe-hint");
+    expect(hint.textContent).toBe("I prefilled the date.");
+  });
+
+  it("renders no hint when hintExtra is not set", async () => {
+    const engine = withExtras({ hint: "I prefilled the date." });
+    render(<ConstrueForm engine={engine} prompt="go" />);
+    await screen.findByTestId("construe-form");
+    expect(screen.queryByTestId("construe-hint")).toBeNull();
+  });
+
+  it("renders no hint when the resolution lacks the extra", async () => {
+    const engine = withExtras({ other: "text" });
+    render(<ConstrueForm engine={engine} hintExtra="hint" prompt="go" />);
+    await screen.findByTestId("construe-form");
+    expect(screen.queryByTestId("construe-hint")).toBeNull();
+  });
+
+  it("ignores prototype members such as constructor", async () => {
+    const engine = withExtras({});
+    render(
+      <ConstrueForm engine={engine} hintExtra="constructor" prompt="go" />
+    );
+    await screen.findByTestId("construe-form");
+    expect(screen.queryByTestId("construe-hint")).toBeNull();
+  });
+
+  it("renders markup in the hint as literal text", async () => {
+    const engine = withExtras({ hint: "<b>x</b>" });
+    render(<ConstrueForm engine={engine} hintExtra="hint" prompt="go" />);
+    const hint = await screen.findByTestId("construe-hint");
+    expect(hint.textContent).toBe("<b>x</b>");
+    expect(hint.querySelector("b")).toBeNull();
+  });
+});

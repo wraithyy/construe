@@ -6,6 +6,8 @@ const isUnit = (v: unknown): v is number =>
 
 export interface ParsedIntentOutput {
   confidence: number;
+  /** Raw and unvalidated; pass it through `restrictExtras` before use. */
+  extras?: unknown;
   fieldRelevance: Record<string, number>;
   modelId: string;
   values: Record<string, unknown>;
@@ -57,6 +59,8 @@ export function parseStructuredOutput(raw: unknown): ParsedIntentOutput {
     values,
     fieldRelevance: fieldRelevance as Record<string, number>,
     confidence,
+    // Never validated here: malformed extras must not fail a resolution.
+    ...(raw.extras !== undefined && { extras: raw.extras }),
   };
 }
 

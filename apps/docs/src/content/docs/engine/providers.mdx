@@ -48,6 +48,38 @@ at 8 s. Retries stop as soon as the caller's `signal` aborts.
 Each provider's own SDK retries are turned off, so retry behaviour is decided in
 one place. The Vercel provider keeps the AI SDK's retry policy, as noted above.
 
+## Token usage and cost
+
+Every first-party provider reports `usage` with the tokens it consumed. When the
+SDK or API does not report a cost, pass `pricing` and the engine computes
+`usage.cost` from the token counts:
+
+```typescript
+openaiProvider({
+  apiKey: process.env.OPENAI_API_KEY!,
+  // Illustrative numbers only. Take the real prices, per million tokens,
+  // from your vendor's current price list.
+  pricing: { inputPerMTok: 0.5, outputPerMTok: 1.5 },
+})
+```
+
+`cost` is `tokensIn / 1e6 * inputPerMTok + tokensOut / 1e6 * outputPerMTok`. A cost
+the SDK reports is never overwritten.
+
+Usage is left out of HTTP responses by default, so the browser does not receive
+token counts. A request asks for it with `"usage": true` in the body. The form and suggest
+clients set this with `usage: true` on `createClientConstrueForm` and
+`createClientConstrueSuggest`. Server code gets `usage` on the resolution in any case.
+
+Any caller that can reach the route can set the flag. To never return usage, set
+`allowUsage: false` on the route (`createConstrueFormRoute`,
+`createConstrueSuggestRoute`, `createConstrueQueryRoute`) or on the server function
+handlers; the flag is then ignored.
+
+With [confidence tiers](/engine/confidence-tiers/), `usage` is summed over every
+attempted tier. `cost` covers only the tiers that reported one, so it is a lower
+bound when some tiers have no `pricing`.
+
 ## Available providers
 
 ### OpenAI
@@ -77,6 +109,8 @@ Output is constrained with `response_format: json_schema` (non-strict, because
 | `fetch` | `globalThis.fetch` | Custom `fetch` for proxies, mTLS agents or instrumentation. |
 | `structuredOutput` | `"json_schema"` | `"json_object"` sends `{ type: "json_object" }` for servers that reject schemas. `"none"` sends no `response_format` and relies on the prompt and the tolerant parser. |
 | `tokenLimitParam` | `"max_completion_tokens"` | Request parameter that carries the output-token cap. Older compatible servers accept only `"max_tokens"`. |
+| `temperature` | not sent | Sampling temperature. Omitted unless set, because many newer models accept only their default and reject other values with HTTP 400. |
+| `pricing` | none | `{ inputPerMTok, outputPerMTok }`, used to fill `usage.cost`. See [Token usage and cost](#token-usage-and-cost). |
 
 #### OpenAI-compatible endpoints
 

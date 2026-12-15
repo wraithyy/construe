@@ -79,5 +79,6 @@ The retry policy is the AI SDK's own; `retries` is not an option of this provide
 | `maxPromptLength`   | `number`                        | `2000`  | Reject prompts longer than this (`PROMPT_TOO_LONG`).     |
 | `maxOutputTokens`   | `number`                        | `2048`  | Cap on the reply length, sent as the AI SDK's `maxTokens`. |
 | `timeoutMs`         | `number`                        | none    | Total time budget; the in-flight request is aborted (`TIMEOUT`). |
+| `pricing`           | `{ inputPerMTok, outputPerMTok }` | none  | Prices per million tokens; fills `usage.cost` when the SDK reports none. Take the values from the vendor's price list. |
 | `defaultConfidence` | `number`                        | `0.8`   | Base confidence when the model emits none.               |
 | `toJSONSchema`      | `(model: Model) => JSONSchema`  | —       | Override the schema passed to `generateObject`.          |

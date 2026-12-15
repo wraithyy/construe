@@ -2,6 +2,8 @@ import type { AiProvider, AiProviderOutput } from "@construe/engine";
 
 export interface MockProviderOptions {
   confidence?: number;
+  /** Raw `extras` the fake model returns; the engine still whitelists them. */
+  extras?: Record<string, unknown>;
   fieldRelevance?: Record<string, number>;
   modelId: string;
   usage?: { cost?: number; tokensIn: number; tokensOut: number };
@@ -15,6 +17,7 @@ export function mockProvider(options: MockProviderOptions): AiProvider {
     fieldRelevance: options.fieldRelevance ?? {},
     model: options.modelId,
     values: options.values ?? {},
+    ...(options.extras !== undefined && { extras: options.extras }),
   };
   return {
     async generateStructured(): Promise<AiProviderOutput> {

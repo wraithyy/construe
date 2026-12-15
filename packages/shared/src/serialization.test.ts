@@ -85,4 +85,12 @@ describe("round-trip", () => {
     expect(restored.requiredFields.has("name")).toBe(true);
     expect(restored.values).toStrictEqual(original.values);
   });
+
+  it("keeps extras through a JSON round trip", () => {
+    const original = { ...makeResolution(), extras: { hint: "x" } };
+    const wire = JSON.parse(
+      JSON.stringify(serializeResolution(original))
+    ) as SerializableResolution;
+    expect(deserializeResolution(wire).extras).toStrictEqual({ hint: "x" });
+  });
 });

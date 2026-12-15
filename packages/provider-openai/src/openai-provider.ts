@@ -1,4 +1,8 @@
-import type { AiProvider, AiProviderInput } from "@construe/engine";
+import type {
+  AiProvider,
+  AiProviderInput,
+  ProviderPricing,
+} from "@construe/engine";
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   ENVELOPE_JSON_SCHEMA,
@@ -36,6 +40,11 @@ export interface OpenAiProviderOptions {
   maxOutputTokens?: number;
   maxPromptLength?: number;
   model?: string;
+  /**
+   * Price per million tokens. When set, `usage.cost` is filled from the token
+   * counts the API reports.
+   */
+  pricing?: ProviderPricing;
   /** Extra attempts for transient failures (network, 408/409/429/5xx). Default 2, as the SDK's own default was. */
   retries?: number;
   /**
@@ -45,6 +54,11 @@ export interface OpenAiProviderOptions {
    * relies on the prompt and the tolerant parser.
    */
   structuredOutput?: "json_schema" | "json_object" | "none";
+  /**
+   * Sampling temperature. Not sent unless set: many newer models only accept
+   * their default and reject any other value with HTTP 400.
+   */
+  temperature?: number;
   /** Total time budget across attempts; the in-flight request is aborted. */
   timeoutMs?: number;
   /**
@@ -111,7 +125,9 @@ export function openaiProvider(options: OpenAiProviderOptions): AiProvider {
               }),
               [tokenLimitParam]:
                 options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
-              temperature: 0.2,
+              ...(options.temperature !== undefined && {
+                temperature: options.temperature,
+              }),
             },
             { signal }
           );

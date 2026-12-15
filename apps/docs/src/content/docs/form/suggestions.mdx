@@ -1,0 +1,231 @@
+---
+title: Live suggestions
+description: Show which form the user's text matches and which fields are still missing while they type, using a cheap provider on its own endpoint.
+---
+
+Resolving an intent runs when the user submits: it picks a model, fills values and
+may escalate through tiers. Suggest mode runs while the user types. It answers two
+questions: which form does this text look like, and which fields are still missing.
+
+| | Resolve (`resolveIntent`) | Suggest (`suggest`) |
+| --- | --- | --- |
+| Trigger | Submit | A pause in typing |
+| Provider | Tiers, with escalation | One provider, never escalates |
+| Output | Values, field relevance, rules, validation | `modelId`, `confidence`, `missingFields`, optional `extras` |
+| Endpoint | Your intent route, for example `/api/intent` | Its own route, for example `/api/suggest` |
+
+Use a small, fast model for suggestions. The package is `@construe/suggest`.
+Suggest mode reuses the engine kernel, so it takes the same models you pass to
+`createConstrueForm`.
+
+## Engine
+
+```typescript
+import { createConstrueSuggest } from '@construe/suggest'
+
+const suggest = createConstrueSuggest({
+  models, // the same models given to createConstrueForm
+  provider, // a cheap, fast provider
+  maxMissing: 5, // default 5
+  extras: [{ id: 'tip', instruction: 'One short sentence of advice.' }],
+})
+
+const s = await suggest.suggest('I had a crash yesterday', { signal })
+// { modelId, confidence, missingFields, extras?, latencyMs, usage? }
+```
+
+Over HTTP, `usage` is left out of the response unless the request asks for it
+with `"usage": true` in the body (`createClientConstrueSuggest({ usage: true })`).
+The same rule applies to the intent route.
+
+- `missingFields` holds unique field ids of the matched model, in the order the
+  model gave them, cut to `maxMissing`.
+- `extras` follows the same rules as resolution extras. See [Extras](/engine/extras/).
+- With a single model the engine skips model selection.
+
+## Server setup
+
+Mount the suggest handler on its own route. Do not reuse the intent route, because
+the two have different cost and rate limits.
+
+### Next.js
+
+```typescript
+// app/api/suggest/route.ts
+import { createConstrueSuggestRoute } from '@construe/server'
+
+export const POST = createConstrueSuggestRoute(suggest, {
+  // Your session check and rate limit, see "Cost and abuse" below.
+  authorize: async (request) => (await isSignedIn(request)) === true,
+})
+```
+
+### Hono
+
+```typescript
+import { createConstrueSuggestRoute } from '@construe/server'
+
+const route = createConstrueSuggestRoute(suggest, { authorize })
+
+app.post('/api/suggest', (c) => route(c.req.raw))
+```
+
+### TanStack Start
+
+```typescript
+import { createConstrueSuggestServerFnHandlers } from '@construe/server'
+import { createServerFn } from '@tanstack/react-start'
+
+const handlers = createConstrueSuggestServerFnHandlers(suggest)
+export const suggestIntent = createServerFn({ method: 'POST' })
+  .inputValidator(handlers.inputValidator)
+  .handler(handlers.handler)
+
+// Called from a component or loader:
+const s = await suggestIntent({ data: { prompt: text } })
+```
+
+Authentication and rate limiting belong in a TanStack Start middleware. The
+function has none of its own.
+
+### HTTP sidecar
+
+The `server-http` sidecar serves suggestions when you create it in code. The
+`suggest` option has no environment variable and no CLI flag.
+
+```typescript
+import { createServer } from '@construe/server-http'
+
+const server = createServer({
+  engine,
+  auth: { type: 'bearer', token: process.env.CONSTRUE_AUTH_TOKEN! },
+  suggest: { engine: suggest }, // POST /api/suggest unless `path` is set
+})
+
+await server.listen()
+```
+
+The suggest path must differ from the intent path. It uses the same bearer auth,
+CORS and timeout settings as the intent path. It has its own in-flight limit,
+`suggest.maxConcurrent` (defaults to the server's `maxConcurrent`), so typing
+traffic cannot take slots away from real submissions. Client `context` is never
+accepted on the suggest path.
+
+## Browser setup
+
+```tsx
+import { createClientConstrueForm, createClientConstrueSuggest } from '@construe/client'
+import { ConstrueForm } from '@construe/form'
+
+const client = createClientConstrueForm({ endpoint: '/api/intent', models })
+const suggestClient = createClientConstrueSuggest({ endpoint: '/api/suggest' })
+
+<ConstrueForm engine={client} suggest={suggestClient} />
+```
+
+`createClientConstrueSuggest` accepts `endpoint`, `timeoutMs` (default 10000),
+`headers`, `credentials` and `fetch`, the same transport options as
+`createClientConstrueForm`.
+
+The `suggest` prop works only in uncontrolled mode. When you pass `prompt`, the
+built-in intent input is not rendered and `suggest` is ignored.
+
+## Headless use
+
+If you build your own input, use the hooks and the hint component.
+
+```tsx
+import { DEFAULT_LABELS, IntentSuggestionHint, useIntentSuggestion } from '@construe/form'
+
+function MyIntentInput({ suggestClient, formModels }) {
+  const [text, setText] = useState('')
+  const { suggestion } = useIntentSuggestion(suggestClient, text)
+
+  return (
+    <>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} />
+      <IntentSuggestionHint
+        hintExtra="tip"
+        labels={DEFAULT_LABELS}
+        models={formModels} // the FormModel[] given to createConstrueForm
+        suggestion={suggestion}
+      />
+    </>
+  )
+}
+```
+
+`useIntentSuggestion(engine, text, { debounceMs, minLength })` returns
+`{ pending, suggestion }`. Errors are swallowed, so a failed suggestion just shows
+nothing and the form keeps working. While a new request is loading, the previous
+suggestion stays visible.
+
+`useSuggestionHint({ engine, suggest, labels, hintExtra, hidden })` wraps the same
+logic for the built-in input. It returns `{ hint, onTextChange }`: render `hint`
+under your textarea and call `onTextChange` on every change. `ConstrueForm` and
+the adapters use it internally.
+
+`IntentSuggestionHint` renders plain text only. It shows a line for the matched
+model, a line for the missing fields, and the `hintExtra` line when there is one.
+A suggestion with `confidence` below `minConfidence` shows nothing. The default is
+0.5. `ConstrueForm` uses the default. Pass `minConfidence` to the component if you
+render it yourself.
+
+## Localising the hint
+
+The two suggestion strings are part of `labels`:
+
+| Label | Default | Arguments |
+| --- | --- | --- |
+| `suggestionModel` | `Looks like: ${label}` | the model label |
+| `suggestionMissing` | `Consider adding: ${fields}` | the field labels, as an array |
+
+```tsx
+<ConstrueForm
+  engine={client}
+  suggest={suggestClient}
+  labels={{
+    suggestionModel: (label) => `Matches: ${label}`,
+    suggestionMissing: (fields) => `Still needed: ${fields.join(', ')}`,
+  }}
+/>
+```
+
+## A model-written tip
+
+Declare a `tip` extra on the suggest engine, as in the engine example above, and
+show it with `hintExtra`:
+
+```tsx
+<ConstrueForm engine={client} suggest={suggestClient} hintExtra="tip" />
+```
+
+`hintExtra` reads the extra from the suggestion, and from the resolution once the
+user submits. If the resolve engine also declares an extra with that id, the same
+prop shows it there. The tip is model output, so it is always rendered as plain
+text.
+
+## Cost and abuse
+
+Every pause in typing that reaches the server is one LLM call. A user who types a
+long request can cause many calls, and an attacker can call the endpoint directly
+without the browser at all.
+
+The browser side limits the traffic:
+
+- `useIntentSuggestion` waits 500 ms after the last keystroke (`debounceMs`).
+- It sends nothing for text shorter than 10 characters after trimming (`minLength`).
+- It aborts the request it is waiting for when the text changes, so superseded
+  requests do not run to completion.
+
+These limits belong to the hook. A custom client that calls `suggest` directly
+must apply them itself.
+
+:::caution[Rate limit on the server]
+Client-side debouncing is not a security control. The server MUST rate limit the
+suggest route in `authorize`, or in the middleware in front of it. Limit by
+authenticated user or session, and set a budget for LLM calls per period. The suggest
+route caps the prompt at 500 characters by default (`maxPromptLength`; longer
+text gets a 413 and the hook shows nothing). Use a cheap provider and set a
+`timeoutMs` on it. See [Security](/deploy/security/).
+:::

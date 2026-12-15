@@ -53,6 +53,11 @@ If the provider names a model that is not registered, `resolve` rejects with
 `UNKNOWN_MODEL`. With [confidence tiers](/engine/confidence-tiers/) it escalates
 to the next tier first. `parse` still returns only the spec.
 
+## Running on a server
+
+The provider key belongs on the server. To send a query from the server to the
+browser and re-validate it there, see [Query over HTTP](/query/server/).
+
 ## Appliers
 
 A validated `QuerySpec` is data — apply it however you like:

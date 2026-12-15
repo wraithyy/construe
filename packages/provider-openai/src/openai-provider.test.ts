@@ -1,7 +1,10 @@
 import type { AiProviderInput } from "@construe/engine";
 import type { ConstrueFormError } from "@construe/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { openaiProvider } from "./openai-provider.js";
+import {
+  type OpenAiProviderOptions,
+  openaiProvider,
+} from "./openai-provider.js";
 
 const mockCreate = vi.fn();
 
@@ -315,6 +318,17 @@ describe("openaiProvider output limits and defaults (review fixes)", () => {
       expect(body).not.toHaveProperty("max_tokens");
     });
 
+    it("sends no temperature by default", async () => {
+      const body = await run({});
+      expect(body).not.toHaveProperty("temperature");
+    });
+
+    it("sends temperature when set, including 0", async () => {
+      expect((await run({ temperature: 0.7 })).temperature).toBe(0.7);
+      mockCreate.mockReset();
+      expect(await run({ temperature: 0 })).toHaveProperty("temperature", 0);
+    });
+
     it("sends json_object", async () => {
       const body = await run({ structuredOutput: "json_object" });
       expect(body.response_format).toEqual({ type: "json_object" });
@@ -344,5 +358,15 @@ describe("openaiProvider output limits and defaults (review fixes)", () => {
       expect((err as Error).message).not.toContain("sk-live-1");
       expect((err as Error).message).not.toContain("gw-secret-7");
     });
+  });
+});
+
+describe("pricing option", () => {
+  it("is accepted by the options type", () => {
+    const options: OpenAiProviderOptions = {
+      apiKey: "k",
+      pricing: { inputPerMTok: 0.2, outputPerMTok: 1.25 },
+    };
+    expect(openaiProvider(options)).toBeDefined();
   });
 });

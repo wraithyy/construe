@@ -15,6 +15,11 @@ export type RuleEffect = "show" | "hide" | "require" | "unrequire";
 
 export interface RuleCondition {
   field: string;
+  /**
+   * How `value` is compared with the field's current value. Default "eq"
+   * (strict equality). For "in" and "notIn", `value` is an array of candidates.
+   */
+  operator?: "eq" | "in" | "notIn";
   value: unknown;
 }
 
@@ -34,6 +39,8 @@ export interface Rule {
  * envelope ({ model, values, fieldRelevance, confidence }) unchanged.
  */
 export interface ModelTask {
+  /** Tells the model to return an empty `fieldRelevance`, for tasks that never read it. */
+  omitFieldRelevance?: boolean;
   /** One-line role description, replaces the default assistant role line. e.g. "You are a query-building assistant." */
   role?: string;
   /** Instruction describing the JSON to place in `values` (replaces the default field-extraction instructions). */
@@ -66,12 +73,42 @@ export interface Model<
   useCases: string[];
 }
 
+/**
+ * An extra output the model produces next to the resolution: a short text
+ * (e.g. a hint for the user) or one value of a closed set (e.g. a route).
+ * Declared by the developer on the server; the instruction never comes from
+ * the client.
+ */
+export interface ExtraDefinition {
+  /** Key of the value in the result's `extras`. */
+  id: string;
+  /** What the model should put there. */
+  instruction: string;
+  /** Longest accepted text; longer replies are truncated. Default 280. */
+  maxLength?: number;
+  /** Allowed values; required when `type` is "enum". */
+  options?: string[];
+  /** Default "text". Use "enum" for anything code branches on. */
+  type?: "enum" | "text";
+}
+
 export interface AiProviderInput {
   context?: Record<string, unknown>;
+  /** Extra outputs to request in the same call. */
+  extras?: ExtraDefinition[];
+  /** Longest JSON kept per context section of the prompt. Default 2000. */
+  maxContextChars?: number;
   models: Model[];
   prompt: string;
+  /**
+   * Context supplied by the application server (never by the client), e.g. the
+   * signed-in customer's profile. Shown to the model in its own section.
+   */
+  serverContext?: Record<string, unknown>;
   /** Cancels the in-flight provider request when aborted. */
   signal?: AbortSignal;
+  /** Task re-framing for the whole call; takes precedence over a model's own `task`. */
+  task?: ModelTask;
 }
 
 export interface AiProviderOutput {

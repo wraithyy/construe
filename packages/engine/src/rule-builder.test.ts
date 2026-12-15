@@ -67,3 +67,37 @@ describe("rules", () => {
     expect(rules()).toEqual([]);
   });
 });
+
+describe("when(field) operators", () => {
+  it("plain when(field, value) has no operator key", () => {
+    expect("operator" in when("f", 1).hide("t").when).toBe(false);
+  });
+
+  it("is() builds an eq rule", () => {
+    expect(when("f").is("a").hide("t")).toEqual({
+      then: { effect: "hide", target: "t" },
+      when: { field: "f", operator: "eq", value: "a" },
+    });
+  });
+
+  it("in() builds an in rule", () => {
+    expect(when("f").in(["a", "b"]).show("t")).toEqual({
+      then: { effect: "show", target: "t" },
+      when: { field: "f", operator: "in", value: ["a", "b"] },
+    });
+  });
+
+  it("notIn() builds a notIn rule", () => {
+    expect(when("f").notIn(["a"]).require("t")).toEqual({
+      then: { effect: "require", target: "t" },
+      when: { field: "f", operator: "notIn", value: ["a"] },
+    });
+  });
+
+  it("copies the candidates so later mutation does not leak in", () => {
+    const list = ["a"];
+    const rule = when("f").in(list).hide("t");
+    list.push("b");
+    expect(rule.when.value).toEqual(["a"]);
+  });
+});

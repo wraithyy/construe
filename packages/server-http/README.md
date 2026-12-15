@@ -72,6 +72,7 @@ docker run --rm \
 ## Endpoints
 
 - `POST /api/intent` — body `{ "prompt": "..." }`, returns `IntentResolution` JSON
+- `POST /api/suggest` — only when `suggest` is passed to `createServer` (programmatic API, no env or CLI option). Body `{ "prompt": "..." }`, returns `IntentSuggestion` JSON. Same auth, CORS and timeouts as `/api/intent`, with its own in-flight limit (`suggest.maxConcurrent`, default: the server's `maxConcurrent`) and a 500-character prompt cap
 - `GET /health` — `{ "status": "ok" }`, unauthenticated, reveals nothing about config; for Kubernetes probes
 
 Errors use `{ "error": { "code", "message" } }` with generic messages (see `@construe/server` for the status table); no stack traces or provider text.
@@ -100,6 +101,17 @@ const server = createServer({
 })
 
 await server.listen()
+```
+
+To also serve live suggestions, pass a `suggest` engine from `@construe/suggest`.
+The suggest path defaults to `/api/suggest` and must differ from the intent path:
+
+```typescript
+const server = createServer({
+  engine,
+  auth: { type: 'bearer', token: process.env.CONSTRUE_AUTH_TOKEN! },
+  suggest: { engine: suggest, path: '/api/suggest' },
+})
 ```
 
 ## Security

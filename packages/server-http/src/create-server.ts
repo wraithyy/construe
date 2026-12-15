@@ -1,8 +1,15 @@
 import type { Server } from "node:http";
 import { createServer as createNodeServer } from "node:http";
 import type { ConstrueFormEngine } from "@construe/engine";
-import type { ConstrueFormRouteOptions } from "@construe/server";
-import { createConstrueFormRoute } from "@construe/server";
+import type {
+  ConstrueFormRouteHandler,
+  ConstrueFormRouteOptions,
+} from "@construe/server";
+import {
+  createConstrueFormRoute,
+  createConstrueSuggestRoute,
+} from "@construe/server";
+import type { ConstrueSuggestEngine } from "@construe/shared";
 import type { AuthConfig } from "./auth.js";
 import { checkAuth } from "./auth.js";
 import type { CorsConfig } from "./cors.js";
@@ -33,6 +40,17 @@ export interface CreateServerOptions {
   requestTimeoutMs?: number;
   /** Body/prompt/context limits, see `@construe/server`. */
   route?: ConstrueFormRouteOptions;
+  /**
+   * Also serve live suggestions on `path` (default "/api/suggest") behind the
+   * same auth, CORS and timeout gates as the intent path. It has its own
+   * in-flight limit (`maxConcurrent`, defaulting to the server's), so typing
+   * traffic cannot starve real submissions of slots.
+   */
+  suggest?: {
+    engine: ConstrueSuggestEngine;
+    maxConcurrent?: number;
+    path?: string;
+  };
 }
 
 export interface ConstrueFormServer {
@@ -71,6 +89,13 @@ function isLoopback(host: string): boolean {
   return host === "127.0.0.1" || host === "::1" || host === "localhost";
 }
 
+/** A route with its own in-flight counter, so one path cannot starve another. */
+interface GatedRoute {
+  handler: ConstrueFormRouteHandler;
+  inFlight: number;
+  maxConcurrent: number;
+}
+
 export function createServer(options: CreateServerOptions): ConstrueFormServer {
   const {
     engine,
@@ -83,6 +108,7 @@ export function createServer(options: CreateServerOptions): ConstrueFormServer {
     cors,
     onError,
     route,
+    suggest,
     requestTimeoutMs = 30_000,
     headersTimeoutMs = 10_000,
   } = options;
@@ -98,12 +124,42 @@ export function createServer(options: CreateServerOptions): ConstrueFormServer {
     );
   }
 
-  let inFlight = 0;
+  const suggestPath = suggest?.path ?? "/api/suggest";
+  if (suggest && suggestPath === intentPath) {
+    throw new Error(
+      `suggest.path must differ from the intent path (both are "${intentPath}")`
+    );
+  }
 
-  const routeHandler = createConstrueFormRoute(engine, {
-    ...route,
-    ...(onError ? { onError: (error: unknown) => onError(error) } : {}),
-  });
+  const onErrorOption = onError
+    ? { onError: (error: unknown) => onError(error) }
+    : {};
+  const routes = new Map<string, GatedRoute>([
+    [
+      intentPath,
+      {
+        handler: createConstrueFormRoute(engine, {
+          ...route,
+          ...onErrorOption,
+        }),
+        inFlight: 0,
+        maxConcurrent,
+      },
+    ],
+  ]);
+  if (suggest) {
+    // Client context is never accepted on the suggest path, so its knobs are dropped.
+    const { allowClientContext, maxContextBytes, ...suggestRoute } =
+      route ?? {};
+    routes.set(suggestPath, {
+      handler: createConstrueSuggestRoute(suggest.engine, {
+        ...suggestRoute,
+        ...onErrorOption,
+      }),
+      inFlight: 0,
+      maxConcurrent: suggest.maxConcurrent ?? maxConcurrent,
+    });
+  }
 
   async function handleRequest(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -117,7 +173,8 @@ export function createServer(options: CreateServerOptions): ConstrueFormServer {
       return applyHeaders(new Response(null, { status: 204 }), corsHeaders);
     }
 
-    if (url.pathname === intentPath) {
+    const gated = routes.get(url.pathname);
+    if (gated) {
       if (!checkAuth(request, auth)) {
         return applyHeaders(
           errorResponse(401, "UNAUTHORIZED", "Unauthorized", {
@@ -128,7 +185,7 @@ export function createServer(options: CreateServerOptions): ConstrueFormServer {
       }
       // Cheap cost-amplification guard; counted after auth so anonymous
       // traffic cannot exhaust the slots.
-      if (inFlight >= maxConcurrent) {
+      if (gated.inFlight >= gated.maxConcurrent) {
         return applyHeaders(
           errorResponse(503, "OVERLOADED", "Server is busy", {
             "Retry-After": "1",
@@ -136,11 +193,11 @@ export function createServer(options: CreateServerOptions): ConstrueFormServer {
           corsHeaders
         );
       }
-      inFlight += 1;
+      gated.inFlight += 1;
       try {
-        return applyHeaders(await routeHandler(request), corsHeaders);
+        return applyHeaders(await gated.handler(request), corsHeaders);
       } finally {
-        inFlight -= 1;
+        gated.inFlight -= 1;
       }
     }
 

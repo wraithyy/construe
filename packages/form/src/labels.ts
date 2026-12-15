@@ -10,6 +10,8 @@ export interface ConstrueFormLabels {
   submit: string;
   submitFailed: string;
   submitting: string;
+  suggestionMissing: (fieldLabels: string[]) => string;
+  suggestionModel: (modelLabel: string) => string;
 }
 
 export const DEFAULT_LABELS: ConstrueFormLabels = {
@@ -23,6 +25,9 @@ export const DEFAULT_LABELS: ConstrueFormLabels = {
   submit: "Submit",
   submitFailed: "Submission failed. Please try again.",
   submitting: "Submitting…",
+  suggestionMissing: (fieldLabels) =>
+    `Consider adding: ${fieldLabels.join(", ")}`,
+  suggestionModel: (modelLabel) => `Looks like: ${modelLabel}`,
 };
 
 export function resolveLabels(

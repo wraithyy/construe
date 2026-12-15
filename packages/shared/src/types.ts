@@ -30,14 +30,42 @@ export interface IntentResolution<
   /** Tiers tried in order, present only when the engine is configured with tiers. */
   attempts?: readonly TierAttempt[];
   confidence: number;
+  /**
+   * Values of the extras declared in the engine config, keyed by extra id.
+   * Model-written text: render it as plain text only, never as HTML or a URL.
+   */
+  extras?: Record<string, string>;
   fieldRelevance: Record<string, number>;
   hiddenFields: ReadonlySet<string>;
   latencyMs?: number;
   modelId: string;
   requiredFields: ReadonlySet<string>;
   tierId?: string;
-  /** Summed over every attempted tier. */
+  /**
+   * Summed over every attempted tier. `cost` covers only the tiers that
+   * reported one, so it is a lower bound when some tiers have no pricing.
+   */
   usage?: { cost?: number; tokensIn: number; tokensOut: number };
   validationIssues?: readonly StandardSchemaV1.Issue[];
   values: TValues;
+}
+
+/** What the light "suggest" mode returns while the user is still typing. */
+export interface IntentSuggestion {
+  confidence: number;
+  /** Values of the extras declared in the suggest config. Plain text only. */
+  extras?: Record<string, string>;
+  latencyMs?: number;
+  /** Field ids of the matched model worth adding, most important first. */
+  missingFields: string[];
+  modelId: string;
+  usage?: { cost?: number; tokensIn: number; tokensOut: number };
+}
+
+/** Anything that can produce suggestions: the server engine or a client that posts to it. */
+export interface ConstrueSuggestEngine {
+  suggest(
+    text: string,
+    options?: { signal?: AbortSignal }
+  ): Promise<IntentSuggestion>;
 }
