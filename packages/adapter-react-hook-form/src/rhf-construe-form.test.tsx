@@ -61,7 +61,8 @@ describe("RHFConstrueForm", () => {
     render(<RHFConstrueForm engine={engine} prompt="I need to file a claim" />);
     await waitFor(() => screen.getByTestId("rhf-construe-form"));
     const nameInput = screen.getByLabelText("Full Name") as HTMLInputElement;
-    expect(nameInput.value).toBe("Jane Doe");
+    // React Hook Form seeds values in an effect after the form mounts.
+    await waitFor(() => expect(nameInput.value).toBe("Jane Doe"));
   });
 
   it("does not render fields hidden by a rule", async () => {
