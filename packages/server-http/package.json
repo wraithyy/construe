@@ -1,6 +1,6 @@
 {
   "name": "@construe/server-http",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "type": "module",
   "sideEffects": false,
   "bin": {
@@ -30,10 +30,10 @@
     "zod": "^3.23.0"
   },
   "peerDependencies": {
-    "@construe/provider-openai": "workspace:*",
-    "@construe/provider-anthropic": "workspace:*",
-    "@construe/provider-google": "workspace:*",
-    "@construe/provider-ollama": "workspace:*"
+    "@construe/provider-openai": "workspace:>=0.1.0",
+    "@construe/provider-anthropic": "workspace:>=0.1.0",
+    "@construe/provider-google": "workspace:>=0.1.0",
+    "@construe/provider-ollama": "workspace:>=0.1.0"
   },
   "peerDependenciesMeta": {
     "@construe/provider-openai": {
