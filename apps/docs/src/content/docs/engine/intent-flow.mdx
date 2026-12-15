@@ -1,0 +1,113 @@
+---
+title: How It Works
+description: The shared engine pipeline that turns intent into validated output, then branches into Construe Form and Construe Query.
+---
+
+Construe is one kernel (`@construe/engine`) feeding two products. Both products
+run the **same pipeline** — user intent → AI → structured JSON → parse → model
+selection → validation — and only diverge at the final step: **Construe Form**
+renders the validated values, **Construe Query** maps them into an executable
+query artifact.
+
+:::tip[The golden rule — applies to both products]
+The AI emits **only structured JSON**. Never JSX, never SQL strings, never code,
+never side effects. The pure downstream layers — the form renderer, the query
+appliers — turn that JSON into the artifact, which keeps the output safe.
+:::
+
+```mermaid
+flowchart TD
+  A["User types intent"] --> B["AI provider<br/>generateStructured() (+ tier routing)"]
+  B --> C["Structured JSON envelope<br/>{ model, values, fieldRelevance, confidence }"]
+  C --> D["parseStructuredOutput(data)"]
+  D --> E["Model selection from registry"]
+  E --> F["Validate against model.schema"]
+  F --> G["Construe Form"]
+  F --> H["Construe Query"]
+  G --> G1["evaluateRules(model.rules, values)<br/>→ hidden / required fields"]
+  G1 --> G2["&lt;ConstrueForm /&gt; renders<br/>pre-filled form"]
+  H --> H1["Map values → QuerySpec<br/>(whitelist-validated clauses)"]
+  H1 --> H2["Appliers: applyToArray /<br/>toSQL / toTanStackTableState"]
+  style A fill:#313244,stroke:#cba6f7,color:#cdd6f4
+  style B fill:#313244,stroke:#cba6f7,color:#cdd6f4
+  style C fill:#313244,stroke:#a6e3a1,color:#cdd6f4
+  style D fill:#313244,stroke:#a6e3a1,color:#cdd6f4
+  style E fill:#313244,stroke:#89dceb,color:#cdd6f4
+  style F fill:#313244,stroke:#89dceb,color:#cdd6f4
+  style G fill:#313244,stroke:#fab387,color:#cdd6f4
+  style G1 fill:#313244,stroke:#f38ba8,color:#cdd6f4
+  style G2 fill:#313244,stroke:#a6e3a1,color:#cdd6f4
+  style H fill:#313244,stroke:#fab387,color:#cdd6f4
+  style H1 fill:#313244,stroke:#f38ba8,color:#cdd6f4
+  style H2 fill:#313244,stroke:#a6e3a1,color:#cdd6f4
+```
+
+## The shared trunk
+
+These steps are identical for both products — they live in `@construe/engine`.
+
+**1. Intent capture** — Some text arrives. Construe Form's `<ConstrueForm />`
+renders a text input; Construe Query takes a search string. Either way it is a
+free-form sentence.
+
+**2. AI call** — The engine calls `provider.generateStructured()` with a prompt
+that includes the selected model(s) and field metadata. The provider returns raw
+JSON plus a confidence score. With tiers configured, `routeThroughTiers`
+escalates cheap → smart → premium on low confidence or parse failure.
+
+**3. Structured JSON envelope** — Every provider returns the same shape:
+`{ model, values, fieldRelevance, confidence }`. The AI never returns anything
+but this JSON.
+
+**4. Parse output** — `parseStructuredOutput(data)` validates the envelope shape
+and surfaces `values`, `fieldRelevance`, and `confidence`.
+
+**5. Model selection** — The `model` field is matched against registered model
+IDs. If absent, the engine scores each model by comparing `useCases` to the
+intent and picks the best match.
+
+**6. Schema validation** — Parsed `values` are validated against the selected
+model's `schema`. Invalid output triggers escalation to the next tier.
+
+## Where the products diverge
+
+Up to this point both products share code. The validated output is then consumed
+differently:
+
+### Construe Form
+
+The validated values flow into the renderer:
+
+**7a. Rule evaluation** — `evaluateRules(model.rules, values)` runs conditional
+rules against the values, producing per-field visibility and required state.
+
+**8a. Rendered form** — `<ConstrueForm />` (optionally via a TanStack Form or
+React Hook Form adapter) initializes with the pre-filled values. Rules
+re-evaluate on every field change. The `fieldRelevance` map lets the UI
+highlight inferred vs. empty fields.
+
+### Construe Query
+
+The validated output is mapped into a query specification:
+
+**7b. Build the QuerySpec** — Values become a `QuerySpec` (filters + sort). Each
+clause is whitelist-validated against the `QueryModel`'s field metadata
+(filterable, allowed operators, sortable, type). Invalid clauses are dropped.
+
+**8b. Apply the spec** — The appliers turn the data-only `QuerySpec` into an
+executable artifact: `applyToArray(rows, spec)` for in-memory arrays,
+`toTanStackTableState(spec)` for TanStack Table, or `toSQL(spec, opts)` for
+parameterized, injection-safe SQL. See [Construe Query](/query/overview/).
+
+## Confidence and escalation
+
+The AI returns a confidence score between 0 and 1. If it falls below a tier's
+threshold, the engine retries with the next provider. This routing is shared by
+both products — see [Confidence Tiers](/engine/confidence-tiers/).
+
+```typescript
+// Simplified escalation logic
+if (confidence < tier.threshold) {
+  return routeThroughTiers(remainingTiers, providers, input)
+}
+```

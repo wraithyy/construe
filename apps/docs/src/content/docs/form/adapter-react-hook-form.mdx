@@ -1,0 +1,107 @@
+---
+title: React Hook Form adapter
+description: Render Construe Form fields using React Hook Form Controller components.
+---
+
+Define a `components` map where each field uses RHF's `Controller` for controlled input, then pass it to `<ConstrueForm />`. Construe handles form state; RHF wires validation per field.
+
+## Install
+
+```bash
+pnpm add @construe/engine @construe/form react-hook-form zod @hookform/resolvers
+```
+
+## Field components map
+
+```typescript
+// src/field-components.tsx
+import { Controller, useFormContext } from 'react-hook-form'
+import type { FieldComponents } from '@construe/form'
+
+export const rhfComponents: FieldComponents = {
+  text: ({ field, value, onChange }) => {
+    const { control } = useFormContext()
+    return (
+      <Controller
+        control={control}
+        name={field.id}
+        defaultValue={value ?? ''}
+        render={({ field: f, fieldState }) => (
+          <div>
+            <label htmlFor={field.id}>{field.label}</label>
+            <input
+              {...f}
+              id={field.id}
+              value={value ?? f.value}
+              onChange={(e) => {
+                f.onChange(e)
+                onChange(e.target.value)
+              }}
+            />
+            {fieldState.error && <span>{fieldState.error.message}</span>}
+          </div>
+        )}
+      />
+    )
+  },
+
+  select: ({ field, value, onChange }) => {
+    const { control } = useFormContext()
+    return (
+      <Controller
+        control={control}
+        name={field.id}
+        defaultValue={value ?? ''}
+        render={({ field: f }) => (
+          <div>
+            <label htmlFor={field.id}>{field.label}</label>
+            <select
+              {...f}
+              id={field.id}
+              value={value ?? f.value}
+              onChange={(e) => {
+                f.onChange(e)
+                onChange(e.target.value)
+              }}
+            >
+              {field.options?.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </div>
+        )}
+      />
+    )
+  },
+}
+```
+
+## Wire up
+
+```typescript
+// src/App.tsx
+import { createConstrueForm } from '@construe/engine'
+import { ConstrueForm } from '@construe/form'
+import { openaiProvider } from '@construe/provider-openai'
+import { FormProvider, useForm } from 'react-hook-form'
+import { rhfComponents } from './field-components'
+import { accidentReportModel } from './models/accident-report'
+
+const engine = createConstrueForm({
+  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  models: [accidentReportModel],
+})
+
+export default function App() {
+  const form = useForm()
+
+  return (
+    <FormProvider {...form}>
+      <ConstrueForm
+        engine={engine}
+        components={rhfComponents}
+      />
+    </FormProvider>
+  )
+}
+```

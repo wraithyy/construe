@@ -1,5 +1,5 @@
-import type { IntentFormEngine } from "@intentform/core";
-import { serializeResolution } from "@intentform/shared";
+import type { ConstrueFormEngine } from "@construe/engine";
+import { serializeResolution } from "@construe/shared";
 
 /**
  * Minimal structural interface compatible with a Hono Context object.
@@ -21,16 +21,16 @@ export type HonoRouteHandler = (c: HonoContext) => Promise<Response>;
  * Usage:
  * ```ts
  * import { Hono } from "hono";
- * import { createIntentFormHonoRoute } from "@intentform/server";
+ * import { createConstrueFormHonoRoute } from "@construe/server";
  *
  * const app = new Hono();
- * app.post("/api/intent", createIntentFormHonoRoute(engine));
+ * app.post("/api/intent", createConstrueFormHonoRoute(engine));
  * ```
  *
  * Requires `hono` >= 4 as a peer dependency.
  */
-export function createIntentFormHonoRoute(
-  engine: IntentFormEngine
+export function createConstrueFormHonoRoute(
+  engine: ConstrueFormEngine
 ): HonoRouteHandler {
   return async (c: HonoContext): Promise<Response> => {
     let body: unknown;

@@ -1,6 +1,6 @@
-import type { IntentFormEngine } from "@intentform/core";
+import type { ConstrueFormEngine } from "@construe/engine";
 
-export function createHealthResponse(engine: IntentFormEngine): Response {
+export function createHealthResponse(engine: ConstrueFormEngine): Response {
   const body = JSON.stringify({
     status: "ok",
     uptime: process.uptime(),

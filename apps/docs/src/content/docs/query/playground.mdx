@@ -1,0 +1,22 @@
+---
+title: Query Playground
+description: Try Construe Query live — turn natural language into a safe QuerySpec, results, SQL, and TanStack Table state.
+---
+
+Try **Construe Query** live. Pick a domain, type a query in plain language, and
+watch it become a safe `QuerySpec` — then see the filtered results, the
+parameterized SQL, and the TanStack Table state derived from that one spec.
+
+import QueryPlayground from '../../../components/query-playground'
+
+<QueryPlayground client:load />
+
+:::note[Mock vs OpenAI]
+**Mock** mode (the default) runs entirely offline with a small heuristic parser —
+no API key required, so it works on the static docs site. Switch the provider to
+**OpenAI** and paste a key to see a real LLM resolve the same domains. The key
+stays in your browser tab and is sent only to the OpenAI API.
+
+Either way, the AI emits **only** a `QuerySpec` — the appliers produce the
+executable artifact, keeping the output injection-safe. See [Construe Query](/query/overview/).
+:::

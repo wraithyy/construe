@@ -1,0 +1,101 @@
+---
+title: Form Adapters
+description: Integrate with TanStack Form or React Hook Form.
+---
+
+Adapters connect Construe's engine to an underlying form library. The engine handles intent parsing and value pre-fill; the adapter handles form state, validation, and submission.
+
+## TanStack Form
+
+```bash
+pnpm add @construe/adapter-tanstack-form @tanstack/react-form
+```
+
+```typescript
+import { createConstrueForm } from '@construe/engine'
+import { TanStackConstrueForm } from '@construe/adapter-tanstack-form'
+import { openaiProvider } from '@construe/provider-openai'
+
+const engine = createConstrueForm({
+  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  models: [myModel],
+})
+
+export default function App() {
+  return (
+    <TanStackConstrueForm
+      engine={engine}
+      onSubmit={(values) => console.log(values)}
+    />
+  )
+}
+```
+
+## React Hook Form
+
+```bash
+pnpm add @construe/adapter-react-hook-form react-hook-form
+```
+
+```typescript
+import { createConstrueForm } from '@construe/engine'
+import { RHFConstrueForm } from '@construe/adapter-react-hook-form'
+import { openaiProvider } from '@construe/provider-openai'
+
+const engine = createConstrueForm({
+  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  models: [myModel],
+})
+
+export default function App() {
+  return (
+    <RHFConstrueForm
+      engine={engine}
+      onSubmit={(values) => console.log(values)}
+    />
+  )
+}
+```
+
+## When to use which
+
+| | TanStack Form | React Hook Form |
+|---|---|---|
+| Bundle size | Larger | Smaller |
+| Type safety | Full (schema-inferred) | Good |
+| Async validation | Built-in | Manual |
+| Existing codebase | Use if you already have it | Use if you already have it |
+| No preference | Recommended | Works well too |
+
+## Custom field rendering
+
+Both adapters accept a `components` prop to override how specific field types are rendered:
+
+```typescript
+import type { FieldComponents } from '@construe/form'
+
+const components: FieldComponents = {
+  select: ({ field, options }) => (
+    <MyCustomSelect field={field} options={options} />
+  ),
+  text: ({ field }) => <MyInput field={field} />,
+}
+
+<ConstrueForm engine={engine} components={components} />
+```
+
+:::note
+If no adapter is passed to `createConstrueForm`, Construe Form uses its built-in uncontrolled renderer. Use an adapter when you need full form library integration (validation, submission, dirty state, etc.).
+:::
+
+## Choosing an adapter
+
+**No adapter** — the default. Construe Form renders an uncontrolled form using its built-in field components. Good for prototyping and simple use cases. No extra dependency.
+
+**TanStack Form** — recommended for new projects. Fully type-safe, schema-inferred field types, built-in async validation, small and framework-agnostic. Use if you are starting a project and have no prior form library investment.
+
+**React Hook Form** — recommended when migrating an existing codebase. The most widely used React form library. If your team already knows RHF or you have existing RHF forms to integrate with, this is the lower-friction choice.
+
+:::tip
+You can mix: use the built-in renderer for low-stakes forms and switch to an adapter only for the forms that need full submission/validation control.
+:::

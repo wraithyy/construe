@@ -5,5 +5,5 @@ export default defineConfig({
   format: ["esm"],
   dts: true,
   clean: true,
-  external: ["@anthropic-ai/sdk", "@intentform/core", "@intentform/shared"],
+  external: ["@anthropic-ai/sdk", "@construe/engine", "@construe/shared"],
 });

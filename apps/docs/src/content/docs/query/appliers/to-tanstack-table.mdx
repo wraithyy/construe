@@ -1,0 +1,124 @@
+---
+title: toTanStackTableState
+description: Project a validated QuerySpec onto the controlled TanStack Table state — { columnFilters, sorting } — so a natural-language query can drive a table directly.
+---
+
+`toTanStackTableState` maps a [`QuerySpec`](/query/appliers/) onto the subset of TanStack Table
+controlled state that filtering and sorting need, so a natural-language query can
+drive a `<table>` directly.
+
+```ts
+toTanStackTableState(spec: QuerySpec): TanStackTableState
+
+interface TanStackTableState {
+  columnFilters: TanStackColumnFilter[]  // { id, value }
+  sorting: TanStackSort[]                // { id, desc }
+}
+```
+
+## Output shape
+
+- **`columnFilters`** — one entry per `QueryFilter`, as `{ id: field, value }`.
+- **`sorting`** — one entry per `QuerySort`, as `{ id: field, desc }`, where
+  `desc` is `true` when the spec's `direction` is `'desc'`.
+
+### eq passes a bare value; everything else is wrapped
+
+For an `eq` filter, the **bare value** is passed through so TanStack Table's
+default equality `filterFn` works out of the box. For any other operator
+(`gt`, `lt`, `between`, `contains`, …) the value is wrapped as
+`{ operator, value }` so a **custom `filterFn`** can read the intended operator.
+
+## Worked example
+
+Given a spec for _"orders over $100, shipped, newest first"_:
+
+```ts
+const spec = {
+  filters: [
+    { field: 'total', operator: 'gt', value: 100 },
+    { field: 'status', operator: 'eq', value: 'shipped' },
+  ],
+  sort: [{ field: 'createdAt', direction: 'desc' }],
+  confidence: 0.91,
+}
+```
+
+Project it:
+
+```ts
+import { toTanStackTableState } from '@construe/query'
+
+const { columnFilters, sorting } = toTanStackTableState(spec)
+// columnFilters: [
+//   { id: 'total',  value: { operator: 'gt', value: 100 } }, // wrapped
+//   { id: 'status', value: 'shipped' },                      // eq → bare value
+// ]
+// sorting: [{ id: 'createdAt', desc: true }]
+```
+
+## Wiring into a table
+
+Pass the projected state into `useReactTable`. For the wrapped (non-`eq`) values
+you supply a custom `filterFn` that reads `{ operator, value }`; `eq` columns can
+keep the built-in equality filter.
+
+```tsx
+const { columnFilters, sorting } = toTanStackTableState(spec)
+
+const table = useReactTable({
+  data,
+  columns,
+  state: { columnFilters, sorting },
+  getCoreRowModel: getCoreRowModel(),
+  getFilteredRowModel: getFilteredRowModel(),
+  getSortedRowModel: getSortedRowModel(),
+})
+```
+
+A custom `filterFn` for the wrapped operators looks like:
+
+```ts
+const operatorFilter: FilterFn<Row> = (row, columnId, filterValue) => {
+  // eq columns receive a bare value; others receive { operator, value }
+  if (typeof filterValue !== 'object' || filterValue === null) {
+    return row.getValue(columnId) === filterValue
+  }
+  const { operator, value } = filterValue
+  const cell = row.getValue(columnId)
+  switch (operator) {
+    case 'gt': return Number(cell) > Number(value)
+    // …handle the operators your columns use
+    default: return true
+  }
+}
+```
+
+## Works with Material React Table
+
+[Material React Table](https://www.material-react-table.com/) (MRT) is built on
+TanStack Table v8 and consumes the same `{ columnFilters, sorting }` state, so
+`toTanStackTableState`'s output drops straight into MRT's `state` (or
+`initialState`) — no transformation needed. The same custom-`filterFn` caveat
+applies for the wrapped non-`eq` operators.
+
+```tsx
+import { MaterialReactTable } from 'material-react-table'
+import { toTanStackTableState } from '@construe/query'
+
+const { columnFilters, sorting } = toTanStackTableState(spec)
+
+<MaterialReactTable
+  columns={columns}
+  data={data}
+  state={{ columnFilters, sorting }}
+/>
+```
+
+## See also
+
+- [`applyToArray`](/query/appliers/apply-to-array/) — apply the same spec directly to an array.
+- [`toAgGridFilterModel`](/query/appliers/to-ag-grid/) — drive an AG Grid table.
+- [`toSQL`](/query/appliers/to-sql/) — push the spec to a database.
+- [`toURLSearchParams`](/query/appliers/to-url-params/) — shareable filter URLs.
+- [Query Playground](/query-playground/) — try it live, offline.

@@ -1,8 +1,8 @@
-import type { IntentFormEngine } from "@intentform/core";
+import type { ConstrueFormEngine } from "@construe/engine";
 import {
   type SerializableResolution,
   serializeResolution,
-} from "@intentform/shared";
+} from "@construe/shared";
 import { createServerFn } from "@tanstack/react-start";
 
 /** Validates that the unknown input contains a non-empty prompt string. */
@@ -24,7 +24,7 @@ function validatePromptInput(input: unknown): { prompt: string } {
  *
  * Requires `@tanstack/react-start` >= 1 as a peer dependency.
  */
-export function createIntentFormServerFn(engine: IntentFormEngine) {
+export function createConstrueFormServerFn(engine: ConstrueFormEngine) {
   return createServerFn({ method: "POST", strict: false })
     .inputValidator(validatePromptInput)
     .handler(async ({ data }): Promise<SerializableResolution> => {

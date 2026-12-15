@@ -1,2 +1,2 @@
-export { IntentFormDebugPanel } from "./debug-panel.js";
-export type { IntentFormDebugPanelProps } from "./types.js";
+export { ConstrueFormDebugPanel } from "./debug-panel.js";
+export type { ConstrueFormDebugPanelProps } from "./types.js";

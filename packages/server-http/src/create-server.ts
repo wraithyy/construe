@@ -1,7 +1,7 @@
 import type { Server } from "node:http";
 import { createServer as createNodeServer } from "node:http";
-import type { IntentFormEngine } from "@intentform/core";
-import { createIntentFormRoute } from "@intentform/server";
+import type { ConstrueFormEngine } from "@construe/engine";
+import { createConstrueFormRoute } from "@construe/server";
 import type { AuthConfig } from "./auth.js";
 import { checkAuth } from "./auth.js";
 import type { CorsConfig } from "./cors.js";
@@ -15,13 +15,13 @@ import {
 export interface CreateServerOptions {
   auth?: AuthConfig;
   cors?: CorsConfig;
-  engine: IntentFormEngine;
+  engine: ConstrueFormEngine;
   host?: string;
   path?: string;
   port?: number;
 }
 
-export interface IntentFormServer {
+export interface ConstrueFormServer {
   close(): Promise<void>;
   listen(): Promise<void>;
   readonly port: number;
@@ -46,7 +46,7 @@ function jsonResponse(body: unknown, status: number): Response {
   });
 }
 
-export function createServer(options: CreateServerOptions): IntentFormServer {
+export function createServer(options: CreateServerOptions): ConstrueFormServer {
   const {
     engine,
     port: configuredPort = 0,
@@ -56,7 +56,7 @@ export function createServer(options: CreateServerOptions): IntentFormServer {
     cors,
   } = options;
 
-  const routeHandler = createIntentFormRoute(engine);
+  const routeHandler = createConstrueFormRoute(engine);
   let _server: Server | null = null;
 
   async function handleRequest(request: Request): Promise<Response> {

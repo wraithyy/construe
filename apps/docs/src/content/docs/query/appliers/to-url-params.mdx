@@ -1,0 +1,94 @@
+---
+title: toURLSearchParams
+description: Encode a validated QuerySpec into shareable URL query parameters — and parse them back with whitelist validation — so a natural-language query becomes a bookmarkable, linkable filter state.
+---
+
+`toURLSearchParams` encodes a [`QuerySpec`](/query/appliers/)'s filter/sort
+intent into URL query parameters, and `fromURLSearchParams` parses them back.
+Together they make a query **shareable**: a filtered view becomes a bookmarkable,
+linkable URL. Both are framework-agnostic — they use the standard
+`URLSearchParams`, so they work with any router or none at all.
+
+```ts
+toURLSearchParams(spec: QuerySpec): URLSearchParams
+fromURLSearchParams(input: URLSearchParams | string, model?: QueryModel): QuerySpec
+```
+
+## Encoding
+
+- Each filter is a repeated **`f`** param: `field:operator:<json-value>`.
+- Each sort is a repeated **`s`** param: `field:direction`.
+
+The value part is `JSON.stringify`-d, so strings, numbers, booleans, arrays, and
+`between` tuples round-trip losslessly. Because the JSON value may itself contain
+`:`, decoding splits on the **first two** colons only.
+
+`confidence` and `facets` are intentionally **not** encoded — a shared URL only
+carries filter/sort intent. A round-trip sets `confidence` to `1` (deterministic;
+no AI involved).
+
+## Round-trip + whitelist validation
+
+Passing a `model` to `fromURLSearchParams` runs **exactly the same whitelist
+validation as the resolver** (known + filterable field, allowed operator, type
+check), dropping any invalid clause. That makes it **safe to parse untrusted
+URLs** — a hand-crafted `?f=...` cannot inject an unknown field or operator.
+
+Without a `model`, clauses are decoded structurally (the operator is still
+narrowed to a known `QueryOperator`) but field/type are not whitelisted.
+
+## Worked example
+
+Given a spec for _"orders over $100, shipped, newest first"_:
+
+```ts
+const spec = {
+  filters: [
+    { field: 'total', operator: 'gt', value: 100 },
+    { field: 'status', operator: 'eq', value: 'shipped' },
+  ],
+  sort: [{ field: 'createdAt', direction: 'desc' }],
+  confidence: 0.91,
+}
+```
+
+Encode it for a shareable link:
+
+```ts
+import { toURLSearchParams } from '@construe/query'
+
+const params = toURLSearchParams(spec)
+params.toString()
+// f=total%3Agt%3A100&f=status%3Aeq%3A%22shipped%22&s=createdAt%3Adesc
+// (decoded: f=total:gt:100  f=status:eq:"shipped"  s=createdAt:desc)
+```
+
+Parse it back, validating against the model:
+
+```ts
+import { fromURLSearchParams } from '@construe/query'
+
+const spec = fromURLSearchParams(location.search, orderModel)
+// {
+//   filters: [
+//     { field: 'total',  operator: 'gt', value: 100 },
+//     { field: 'status', operator: 'eq', value: 'shipped' },
+//   ],
+//   sort: [{ field: 'createdAt', direction: 'desc' }],
+//   confidence: 1,
+// }
+```
+
+The parsed spec feeds straight into any other applier —
+[`applyToArray`](/query/appliers/apply-to-array/),
+[`toSQL`](/query/appliers/to-sql/),
+[`toTanStackTableState`](/query/appliers/to-tanstack-table/) — closing the loop
+from a shared link back to live results.
+
+## See also
+
+- [`toTanStackTableState`](/query/appliers/to-tanstack-table/) — drive a TanStack Table.
+- [`toAgGridFilterModel`](/query/appliers/to-ag-grid/) — drive an AG Grid table.
+- [`applyToArray`](/query/appliers/apply-to-array/) — apply the spec to an array.
+- [`toSQL`](/query/appliers/to-sql/) — push the spec to a database.
+- [Query Playground](/query-playground/) — try it live, offline.

@@ -1,0 +1,124 @@
+---
+title: toAgGridFilterModel
+description: Project a validated QuerySpec onto AG Grid's controlled state — { filterModel, sortModel } — so a natural-language query can drive an AG Grid table directly.
+---
+
+`toAgGridFilterModel` maps a [`QuerySpec`](/query/appliers/) onto
+[AG Grid](https://www.ag-grid.com/)'s controlled `{ filterModel, sortModel }`
+state, so a natural-language query can drive an `<AgGridReact>` directly.
+
+```ts
+toAgGridFilterModel(spec: QuerySpec): AgGridState
+
+interface AgGridState {
+  filterModel: Record<string, AgGridFilter>   // keyed by column field
+  sortModel: { colId: string; sort: 'asc' | 'desc' }[]
+}
+```
+
+## Output shape
+
+- **`filterModel`** — an object keyed by `filter.field`. Each value is AG Grid's
+  per-column filter model: a **text**, **number**, or **set** filter variant.
+- **`sortModel`** — one entry per `QuerySort`, as `{ colId, sort }`.
+
+### Operator → AG Grid filter mapping
+
+| `QueryOperator` | AG Grid `filterType` | AG Grid `type` |
+| --- | --- | --- |
+| `eq` | `number` / `text`¹ | `equals` |
+| `neq` | `number` / `text`¹ | `notEqual` |
+| `gt` | `number` | `greaterThan` |
+| `gte` | `number` | `greaterThanOrEqual` |
+| `lt` | `number` | `lessThan` |
+| `lte` | `number` | `lessThanOrEqual` |
+| `between` | `number` | `inRange` (carries `filter` + `filterTo`) |
+| `contains` | `text` | `contains` |
+| `startsWith` | `text` | `startsWith` |
+| `in` | `set` | — (carries `values`) |
+
+¹ For `eq` / `neq` the `filterType` is inferred from the value: a `number` value
+produces a number filter, anything else a text filter.
+
+### One filter per field
+
+AG Grid's `filterModel` is **keyed by column**, so it can hold at most **one
+clause per field**. If a spec contains two filters targeting the same field, the
+**last one wins** (this is rare and is an accepted limitation). Values that can't
+be represented — e.g. a `between` without a 2-tuple — are dropped from the model.
+
+## Worked example
+
+Given a spec for _"products under $50, in the 'audio' category, A→Z by name"_:
+
+```ts
+const spec = {
+  filters: [
+    { field: 'price', operator: 'lt', value: 50 },
+    { field: 'category', operator: 'in', value: ['audio'] },
+  ],
+  sort: [{ field: 'name', direction: 'asc' }],
+  confidence: 0.9,
+}
+```
+
+Project it:
+
+```ts
+import { toAgGridFilterModel } from '@construe/query'
+
+const { filterModel, sortModel } = toAgGridFilterModel(spec)
+// filterModel: {
+//   price:    { filterType: 'number', type: 'lessThan', filter: 50 },
+//   category: { filterType: 'set', values: ['audio'] },
+// }
+// sortModel: [{ colId: 'name', sort: 'asc' }]
+```
+
+A `between` spec maps to `inRange`:
+
+```ts
+toAgGridFilterModel({
+  filters: [{ field: 'price', operator: 'between', value: [10, 50] }],
+  confidence: 1,
+}).filterModel
+// { price: { filterType: 'number', type: 'inRange', filter: 10, filterTo: 50 } }
+```
+
+## Wiring into AgGridReact
+
+Apply the projected state through the grid API once the grid is ready:
+
+```tsx
+import { AgGridReact } from 'ag-grid-react'
+import type { GridApi, GridReadyEvent } from 'ag-grid-community'
+import { toAgGridFilterModel } from '@construe/query'
+
+function ProductsGrid({ spec }) {
+  const apiRef = useRef<GridApi | null>(null)
+
+  const apply = (api: GridApi) => {
+    const { filterModel, sortModel } = toAgGridFilterModel(spec)
+    api.setFilterModel(filterModel)
+    api.applyColumnState({
+      state: sortModel.map((s) => ({ colId: s.colId, sort: s.sort })),
+      defaultState: { sort: null },
+    })
+  }
+
+  const onGridReady = (e: GridReadyEvent) => {
+    apiRef.current = e.api
+    apply(e.api)
+  }
+
+  return <AgGridReact columnDefs={columns} rowData={rows} onGridReady={onGridReady} />
+}
+```
+
+## See also
+
+- [`toTanStackTableState`](/query/appliers/to-tanstack-table/) — drive a TanStack Table (and Material React Table).
+- [`applyToArray`](/query/appliers/apply-to-array/) — apply the same spec directly to an array.
+- [`toSQL`](/query/appliers/to-sql/) — push the spec to a database.
+- [`toURLSearchParams`](/query/appliers/to-url-params/) — shareable filter URLs.
+- [Query Playground](/query-playground/) — try it live, offline.

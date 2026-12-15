@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="apps/docs/src/assets/logo.png" alt="IntentForm" width="96" />
+  <img src="apps/docs/src/assets/logo.png" alt="Construe" width="96" />
 </p>
 
-# IntentForm
+# Construe
 
-> Transform natural language intent into dynamic, validated forms.
+> One engine. Two products. Natural language → validated structured output.
 > React-first · Provider-agnostic · TypeScript-native · Standard Schema
 
-**[Documentation](https://wraithyy.github.io/IntentForm/) · [Playground](https://wraithyy.github.io/IntentForm/playground/)**
+**[Documentation](https://wraithyy.github.io/construe/) · [Playground](https://wraithyy.github.io/construe/form/playground/)**
 
 ```tsx
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
   models: [accidentReportModel, contactFormModel],
 })
@@ -20,53 +20,65 @@ const engine = createIntentForm({
 // → prefills location = "Prague"
 // → hides witnessName/witnessPhone (single vehicle)
 // → renders a pre-filled, schema-validated form
-<IntentForm engine={engine} prompt={userInput} onSubmit={save} />
+<ConstrueForm engine={engine} prompt={userInput} onSubmit={save} />
 ```
 
-## Why IntentForm?
+## Two products, one engine
 
-Traditional forms require users to understand your data model. IntentForm flips this: users describe what they need in plain language, and the form configures itself.
+`@construe/engine` is a domain-agnostic kernel: model registry, AI provider interface, confidence-tier routing, and rule engine. Two equal products are built on top of it without forking any engine code.
 
-- **AI generates structured JSON only** — no JSX, no HTML, no imperative actions. Your form logic stays in your code.
+| Product | Package | What it does | Who it's for |
+|---------|---------|-------------|--------------|
+| **Construe Form** | `@construe/form` | Natural language → pre-filled, schema-validated React form with conditional field logic | Teams replacing traditional forms with AI-assisted UX |
+| **Construe Query** | `@construe/query` | Natural language → safe, whitelisted `QuerySpec` → array filter, SQL, TanStack Table, AG Grid, URL params | Teams adding natural-language search/filter to data-heavy UIs or APIs |
+
+## Why Construe?
+
+Users describe what they need in plain language. Construe resolves that intent into a validated structured output — a pre-filled form or a safe query spec — without ever letting the AI emit executable code.
+
+- **AI generates structured JSON only** — no JSX, no HTML, no SQL strings, no side effects. Your application logic stays in your code.
 - **Validator-agnostic** — attach any [Standard Schema](https://standardschema.dev/) (zod, valibot, arktype) to each model.
 - **Provider-agnostic** — OpenAI, Anthropic, Google, Ollama, or your own.
-- **Confidence tier routing** — escalate from cheap to premium models only when needed.
+- **Confidence tier routing** — escalate from cheap to premium models only when needed; same primitive in both products.
+- **Whitelist safety for queries** — every filter field, operator, and value is validated against the declared model before reaching any applier. Invalid clauses are dropped, never executed.
 - **Conditional rules DSL** — `when("injured", true).require("severity")`.
-- **Debug panel** — inspect model selection, confidence, field relevance, and raw prompts.
+- **Debug panel** — inspect model selection, confidence, field relevance, applied rules, and raw prompts.
 
 ## Packages
 
 | Package | Description |
 |---------|-------------|
-| `@intentform/core` | Engine: model registry, intent resolver, rule engine |
-| `@intentform/react` | `<IntentForm />`, `useIntentForm` hook |
-| `@intentform/adapter-tanstack-form` | TanStack Form adapter |
-| `@intentform/adapter-react-hook-form` | React Hook Form adapter |
-| `@intentform/provider-openai` | OpenAI (GPT-4o, GPT-4o-mini) |
-| `@intentform/provider-anthropic` | Anthropic (Claude 3.5 Sonnet, Haiku) |
-| `@intentform/provider-google` | Google AI (Gemini 1.5 Flash, Pro) |
-| `@intentform/provider-ollama` | Ollama — run models locally |
-| `@intentform/debug-ui` | `<IntentFormDebugPanel />` |
-| `@intentform/server` | Web Fetch API route handler — proxy providers server-side |
-| `@intentform/client` | Client-side engine that POSTs to a server endpoint — keeps API keys server-side |
-| `@intentform/server-http` | Standalone HTTP sidecar — for Spring/Java/.NET/Go backends |
-| `@intentform/test` | `mockProvider` / `mockErrorProvider` for testing |
-| `@intentform/shared` | Shared TypeScript types |
+| `@construe/engine` | Core kernel: `createConstrueForm`, `defineModel`, `when`, `rules`, `ModelRegistry` — shared by both products |
+| `@construe/form` | **Construe Form**: `<ConstrueForm />`, `useConstrueForm`, `useConstrueFormStatus`, React renderer |
+| `@construe/query` | **Construe Query**: `createConstrueQuery`, `applyToArray`, `toPredicate`, `toSorter`, `toSQL`, `toTanStackTableState`, `toAgGridFilterModel`, `toURLSearchParams`, `fromURLSearchParams` |
+| `@construe/adapter-tanstack-form` | TanStack Form adapter — `TanStackConstrueForm`, `useTanStackConstrueForm` |
+| `@construe/adapter-react-hook-form` | React Hook Form adapter — `RHFConstrueForm`, `useRHFConstrueForm` |
+| `@construe/provider-openai` | OpenAI — default model `gpt-4o-mini` |
+| `@construe/provider-anthropic` | Anthropic — default model `claude-3-5-haiku-20241022` |
+| `@construe/provider-google` | Google AI — default model `gemini-1.5-flash` |
+| `@construe/provider-ollama` | Ollama — model required, runs locally |
+| `@construe/provider-vercel` | Vercel AI SDK adapter (supports 20+ LLM providers) |
+| `@construe/debug-ui` | `<ConstrueFormDebugPanel />` |
+| `@construe/server` | Web Fetch API route handler — `createConstrueFormRoute` for Next.js, Hono, Cloudflare Workers |
+| `@construe/client` | Client-side engine — `createClientConstrueForm` POSTs to a server endpoint; keeps API keys server-side |
+| `@construe/server-http` | Standalone HTTP sidecar — for Spring/Java/.NET/Go backends |
+| `@construe/test` | `mockProvider` / `mockErrorProvider` for testing |
+| `@construe/shared` | Shared TypeScript types (`ModelDefinition`, etc.) |
 
-## Quick start
+## Quick start — Construe Form
 
 ```bash
-npm install @intentform/core @intentform/react
-npm install @intentform/provider-openai
-npm install @intentform/adapter-tanstack-form @tanstack/react-form
+npm install @construe/engine @construe/form
+npm install @construe/provider-openai
+npm install @construe/adapter-tanstack-form @tanstack/react-form
 ```
 
 ### 1 — Define a model
 
 ```tsx
 import { z } from "zod"
-import { when } from "@intentform/core"
-import type { ModelDefinition } from "@intentform/shared"
+import { when } from "@construe/engine"
+import type { ModelDefinition } from "@construe/shared"
 
 const accidentReport: ModelDefinition = {
   id: "accidentReport",
@@ -109,10 +121,10 @@ const accidentReport: ModelDefinition = {
 ### 2 — Create the engine
 
 ```tsx
-import { createIntentForm } from "@intentform/core"
-import { openaiProvider }   from "@intentform/provider-openai"
+import { createConstrueForm } from "@construe/engine"
+import { openaiProvider }   from "@construe/provider-openai"
 
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
   models: [accidentReport],
 })
@@ -123,11 +135,11 @@ const engine = createIntentForm({
 ### 3 — Render
 
 ```tsx
-import { TanStackIntentForm } from "@intentform/adapter-tanstack-form"
+import { TanStackConstrueForm } from "@construe/adapter-tanstack-form"
 
 function Page() {
   return (
-    <TanStackIntentForm
+    <TanStackConstrueForm
       engine={engine}
       prompt="I had a fender bender on Main Street this morning"
       onSubmit={values => console.log(values)}
@@ -135,6 +147,56 @@ function Page() {
   )
 }
 ```
+
+## Quick start — Construe Query
+
+```bash
+npm install @construe/query
+npm install @construe/provider-openai
+```
+
+### 1 — Define a query model and create the engine
+
+```ts
+import { createConstrueQuery, applyToArray, toSQL } from "@construe/query"
+import { openaiProvider } from "@construe/provider-openai"
+
+const ordersQuery = createConstrueQuery({
+  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
+  model: {
+    id: "orders",
+    label: "Orders",
+    description: "Customer orders",
+    useCases: ["filter and sort orders by amount, status, and date"],
+    rules: [],
+    fields: [
+      { id: "total",     type: "number", operators: ["gt", "gte", "lt", "between"] },
+      { id: "status",    type: "enum",   enumValues: ["open", "shipped", "cancelled"] },
+      { id: "createdAt", type: "date",   sortable: true },
+    ],
+  },
+})
+```
+
+### 2 — Parse intent and apply
+
+```ts
+const spec = await ordersQuery.parse("orders over $100, shipped, newest first")
+// → { filters: [{ field: "total", operator: "gt", value: 100 },
+//               { field: "status", operator: "eq", value: "shipped" }],
+//     sort: [{ field: "createdAt", direction: "desc" }], confidence: 0.91 }
+
+// Client-side: immutable filter + sort over an in-memory array
+const visibleRows = applyToArray(orders, spec)
+
+// Server-side: parameterized, injection-safe SQL
+const { text, params } = toSQL(spec, { table: "orders", dialect: "postgres" })
+// text:   SELECT * FROM "orders" WHERE "total" > $1 AND "status" = $2
+//         ORDER BY "createdAt" DESC
+// params: [100, "shipped"]
+```
+
+Available appliers: `applyToArray` · `toPredicate` · `toSorter` · `toSQL` · `toTanStackTableState` · `toAgGridFilterModel` · `toURLSearchParams` · `fromURLSearchParams`
 
 ## Standard Schema
 
@@ -155,15 +217,15 @@ The schema validates AI-returned values (with coercion) and blocks form submissi
 
 ## Confidence tier routing
 
-Use a cheap model for most requests, escalate to smarter models only when confidence is low:
+Use a cheap model for most requests, escalate to smarter models only when confidence is low. The same `tiers` primitive works in both `createConstrueForm` and `createConstrueQuery`:
 
 ```tsx
-const engine = createIntentForm({
+const engine = createConstrueForm({
   models: [...],
   tiers: [
     { id: "fast",    provider: openaiProvider({ model: "gpt-4o-mini" }), threshold: 0.72 },
     { id: "smart",   provider: openaiProvider({ model: "gpt-4o" }),      threshold: 0.88 },
-    { id: "premium", provider: anthropicProvider({ model: "claude-3-5-sonnet-20241022" }) },
+    { id: "premium", provider: anthropicProvider({ model: "claude-sonnet-4-6" }) },
   ],
 })
 ```
@@ -183,10 +245,10 @@ Available effects: `hide` · `show` · `require` · `unrequire`
 ## Debug panel
 
 ```tsx
-import { IntentFormDebugPanel } from "@intentform/debug-ui"
+import { ConstrueFormDebugPanel } from "@construe/debug-ui"
 
 {import.meta.env.DEV && (
-  <IntentFormDebugPanel status={status} resolution={resolution} />
+  <ConstrueFormDebugPanel status={status} resolution={resolution} />
 )}
 ```
 
@@ -195,7 +257,7 @@ Shows: model selection · confidence bar · field relevance · applied rules · 
 ## Lifecycle hooks
 
 ```tsx
-const engine = createIntentForm({
+const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
   models: [...],
   onResolutionStart: (prompt) => console.log("Resolving:", prompt),
@@ -212,19 +274,19 @@ Keep your API keys out of the browser by routing intent resolution through a ser
 
 ```ts
 // Next.js App Router — app/api/intent/route.ts
-import { createIntentFormRoute } from "@intentform/server"
+import { createConstrueFormRoute } from "@construe/server"
 import { engine } from "@/lib/engine"
 
-const handler = createIntentFormRoute(engine)
+const handler = createConstrueFormRoute(engine)
 export { handler as POST }
 ```
 
 ```ts
 // Hono / Cloudflare Workers
-import { createIntentFormRoute } from "@intentform/server"
+import { createConstrueFormRoute } from "@construe/server"
 
 app.post("/api/intent", (c) => {
-  const handler = createIntentFormRoute(engine)
+  const handler = createConstrueFormRoute(engine)
   return handler(c.req.raw)
 })
 ```
@@ -233,23 +295,23 @@ The handler accepts `POST` with body `{ "prompt": "..." }` and returns JSON `Int
 
 ## Non-Node backends (Spring, Java, .NET, Go)
 
-If your backend is not Node.js, run `@intentform/server-http` as a sidecar. Your backend proxies intent requests to the Node service; the API key never reaches the browser.
+If your backend is not Node.js, run `@construe/server-http` as a sidecar. Your backend proxies intent requests to the Node service; the API key never reaches the browser.
 
 ```bash
-# Start the IntentForm sidecar
+# Start the Construe sidecar
 OPENAI_API_KEY=sk-... \
-INTENTFORM_MODELS_PATH=/app/models.js \
-INTENTFORM_AUTH_TOKEN=your-shared-secret \
-npx @intentform/server-http
+CONSTRUE_MODELS_PATH=/app/models.js \
+CONSTRUE_AUTH_TOKEN=your-shared-secret \
+npx @construe/server-http
 ```
 
-On the client, use `@intentform/client` pointing at the sidecar:
+On the client, use `@construe/client` pointing at the sidecar:
 
 ```ts
-import { createClientIntentForm } from "@intentform/client"
+import { createClientConstrueForm } from "@construe/client"
 import { models } from "./models.js"
 
-const engine = createClientIntentForm({
+const engine = createClientConstrueForm({
   endpoint: "/api/intent",  // proxied through your Spring API
   models,
 })
@@ -261,20 +323,20 @@ Spring controller proxies to the sidecar:
 @PostMapping("/api/intent")
 public IntentResolution resolve(@RequestBody IntentRequest req) {
     HttpHeaders h = new HttpHeaders();
-    h.setBearerAuth(System.getenv("INTENTFORM_AUTH_TOKEN"));
+    h.setBearerAuth(System.getenv("CONSTRUE_AUTH_TOKEN"));
     return restTemplate.postForObject(
-        "http://intentform:3001/api/intent",
+        "http://construe:3001/api/intent",
         new HttpEntity<>(req, h),
         IntentResolution.class
     );
 }
 ```
 
-See [`@intentform/server-http`](./packages/server-http/README.md) for Docker Compose setup, all ENV vars, and K8s health probes.
+See [`@construe/server-http`](./packages/server-http/README.md) for Docker Compose setup, all ENV vars, and K8s health probes.
 
 ## Architecture
 
-The core flow is always the same:
+Both products share the same engine pipeline. Only the output artifact differs.
 
 ```
 user intent (text)
@@ -283,11 +345,13 @@ user intent (text)
   → Standard Schema validation + coercion
   → rule engine (show/hide/require)
   → IntentResolution
-  → form adapter (TanStack Form / RHF)
-  → rendered, pre-filled, validated form
+       ├─ Construe Form → form adapter (TanStack Form / RHF)
+       │                → rendered, pre-filled, validated form
+       └─ Construe Query → whitelist validation → QuerySpec
+                         → applier (applyToArray / toSQL / toTanStackTableState / …)
 ```
 
-The AI generates **only structured JSON**. No JSX, no HTML, no side effects. All form logic lives in your code.
+The AI generates **only structured JSON**. No JSX, no HTML, no SQL strings, no side effects. All application logic lives in your code.
 
 ## Development
 
@@ -305,18 +369,18 @@ pnpm changeset    # create a changeset for release
 ### v0.2.0 — Conversational forms
 - **Streaming responses** — fields fill progressively as AI tokens arrive (`generateStructuredStream` on providers)
 - **Multi-turn refinement** — `engine.refineIntent(prompt, previousResolution)` merges follow-up intent into existing values; turns one-shot generation into a conversation
-- **`@intentform/zod`** — `zodToFields(schema)` auto-derives `fields[]` from a Zod schema, eliminating manual `FieldDefinition[]` declarations
+- **`@construe/zod`** — `zodToFields(schema)` auto-derives `fields[]` from a Zod schema, eliminating manual `FieldDefinition[]` declarations
 
 ### v0.3.0 — Ecosystem
-- **Middleware / plugin system** — pre-AI hooks (PII redaction, prompt rewriting) and post-AI hooks (normalization, audit log); enables `@intentform/redact-pii` and compliance use-cases
+- **Middleware / plugin system** — pre-AI hooks (PII redaction, prompt rewriting) and post-AI hooks (normalization, audit log); enables `@construe/redact-pii` and compliance use-cases
 - **Custom field type registry** — `registerFieldType("signature", { render, validate })` beyond the built-in `text | select | number | boolean | date | email | textarea`
-- **`@intentform/valibot`** — Valibot mirror of `@intentform/zod`
+- **`@construe/valibot`** — Valibot mirror of `@construe/zod`
 
 ### Later
 - Persistent cache layer (localStorage / Redis adapter)
 - Voice input (`useVoicePrompt()` — Web Speech API)
-- React Native adapter (`@intentform/react-native`)
-- CLI codegen (`intentform codegen` → typed `IntentResolution<TModel>`)
+- React Native adapter (`@construe/react-native`)
+- CLI codegen (`construe codegen` → typed `IntentResolution<TModel>`)
 - DevTools browser extension
 
 ## License

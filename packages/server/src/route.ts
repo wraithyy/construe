@@ -1,12 +1,12 @@
-import type { IntentFormEngine } from "@intentform/core";
-import { serializeResolution } from "@intentform/shared";
+import type { ConstrueFormEngine } from "@construe/engine";
+import { serializeResolution } from "@construe/shared";
 
-export type IntentFormRouteHandler = (req: Request) => Promise<Response>;
+export type ConstrueFormRouteHandler = (req: Request) => Promise<Response>;
 
 /** Creates a Web Fetch API handler for server-side intent resolution. */
-export function createIntentFormRoute(
-  engine: IntentFormEngine
-): IntentFormRouteHandler {
+export function createConstrueFormRoute(
+  engine: ConstrueFormEngine
+): ConstrueFormRouteHandler {
   return async (req: Request): Promise<Response> => {
     let body: unknown;
     try {

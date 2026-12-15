@@ -1,5 +1,5 @@
 {
-  "name": "@intentform/provider-google",
+  "name": "@construe/provider-google",
   "version": "0.1.0",
   "type": "module",
   "exports": {
@@ -20,8 +20,8 @@
     "@google/generative-ai": ">=0.17.0"
   },
   "dependencies": {
-    "@intentform/core": "workspace:*",
-    "@intentform/shared": "workspace:*"
+    "@construe/engine": "workspace:*",
+    "@construe/shared": "workspace:*"
   },
   "devDependencies": {
     "@google/generative-ai": "^0.21.0",

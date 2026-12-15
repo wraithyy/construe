@@ -4,9 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**IntentForm** — production-grade open-source React library that transforms natural language user intent into dynamic, validated forms using pluggable AI providers.
+**Construe** — production-grade open-source family of libraries that transforms natural language intent into structured output using pluggable AI providers. Powered by `@construe/engine`, a reusable kernel for intent-to-JSON resolution.
 
-Core flow: `Intent (natural language) → AI → Structured JSON → Form model selection → Field prefill + conditional logic → Rendered form`
+**Construe Form** (`@construe/form`) — the primary product: transforms natural language user intent into dynamic, validated forms.
+
+**Construe Query** (`@construe/query`) — second product proving engine reusability: transforms natural language into safe, typed query specifications.
+
+Core flow: `Intent (natural language) → AI → Structured JSON → Model selection → Prefill + conditional logic → Rendered form`
 
 **Golden Rule:** AI generates only structured JSON. Never JSX, raw HTML, imperative actions, or side effects.
 
@@ -20,25 +24,31 @@ Core flow: `Intent (natural language) → AI → Structured JSON → Form model 
 - **Lint/Format:** ESLint + Prettier
 - **Releases:** Changesets
 
-## Repository Structure (planned)
+## Repository Structure
 
 ```
 apps/
   playground/       # local dev sandbox
   docs/             # documentation site
+  example-*         # example applications
 
-packages/
-  core/             # engine: registry, provider interface, parser, rule engine
-  react/            # <IntentForm />, hooks, renderer
-  adapter-tanstack-form/
-  adapter-react-hook-form/
-  provider-openai/
-  provider-anthropic/
-  provider-google/
-  provider-ollama/
-  debug-ui/         # <IntentFormDebugPanel />
-  shared/           # shared types, utilities
-  examples/
+packages/ (@construe/* scope)
+  engine/           # Kernel: model registry, provider interface, parser, rule engine
+  form/             # Construe Form: <ConstrueForm />, hooks, React renderer
+  query/            # Construe Query: intent→query spec (reuses engine)
+  adapter-tanstack-form/  # TanStack Form integration
+  adapter-react-hook-form/  # React Hook Form integration
+  provider-openai/  # OpenAI adapter
+  provider-anthropic/  # Anthropic adapter
+  provider-google/  # Google AI adapter
+  provider-ollama/  # Ollama adapter
+  provider-vercel/  # Vercel AI SDK adapter (20+ LLM providers)
+  debug-ui/         # <ConstrueFormDebugPanel />
+  server/           # Web Fetch API route handler (Next.js, Hono)
+  server-http/      # Standalone HTTP sidecar (Spring, Java, .NET, Go)
+  client/           # Client-side engine (POST to server)
+  shared/           # Shared TypeScript types
+  test/             # Testing utilities
 ```
 
 ## Commands (once scaffolded)
@@ -92,13 +102,13 @@ interface AiProvider {
 ## Public API Shape
 
 ```typescript
-const engine = createIntentForm({
+const engine = createConstrueForm({
   adapter: tanstackAdapter(),
   provider: openaiProvider(),
   models: [...]
 })
 
-<IntentForm engine={engine} />
+<ConstrueForm engine={engine} />
 ```
 
 ## Phased Execution Plan
@@ -106,13 +116,13 @@ const engine = createIntentForm({
 | Phase | Goal |
 |-------|------|
 | 0 | Architecture RFC, package map, naming conventions, public API draft |
-| 1 | Core runtime: `createIntentForm`, model registry, provider interface, parser |
-| 2 | React MVP: `<IntentForm />`, hooks, renderer, loading/apply flow |
+| 1 | Core runtime: `createConstrueForm`, model registry, provider interface, parser |
+| 2 | React MVP: `<ConstrueForm />`, hooks, renderer, loading/apply flow |
 | 3 | TanStack Form adapter (first adapter) |
 | 4 | Smart intent resolution: model selection, field scoring, suggested values |
 | 5 | Confidence tier routing (cheap→smart→premium escalation) |
 | 6 | Conditional logic engine: `when("field", "val").hide("otherField")` |
-| 7 | Debug UI: `<IntentFormDebugPanel />` |
+| 7 | Debug UI: `<ConstrueFormDebugPanel />` |
 | 8 | Provider adapters: OpenAI, Anthropic, Google, Ollama |
 | 9 | Docs site, examples (accident report, travel, HR, support, insurance) |
 | 10 | v1 readiness: stable API, benchmarks, CI, releases |

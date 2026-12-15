@@ -1,0 +1,91 @@
+---
+title: "Construe Form"
+description: "Natural language → the right form, pre-filled and Zod-validated. Your backend receives the exact JSON it already expects."
+---
+
+**Construe Form** is the primary product in the Construe family. It turns a plain-language description of what a user wants into the correct form — pre-filled with extracted values and validated against your Zod schema — so your backend receives the exact structured JSON it already expects.
+
+## The golden rule still holds
+
+Just like the query domain, the AI emits **only structured JSON** (a model identifier plus a `values` map). Never JSX, never HTML, never imperative side effects. The **form renderer** — not the model — produces the UI, and the **rule engine** — not the model — decides which fields are visible or required. This keeps AI output injection-safe and predictable.
+
+## Form resolution flow
+
+1. The user types a natural-language description of their intent.
+2. The engine sends it to the configured AI provider.
+3. The provider returns `{ model, values, fieldRelevance, confidence }` — structured JSON only.
+4. The engine selects the matching `FormModel` from the registry and validates `values` against its Zod schema.
+5. The rule engine evaluates `when` / `rules` conditions to show, hide, require, or unrequire fields.
+6. The form adapter (TanStack Form or React Hook Form) mounts the pre-filled, validated form for the user to review and submit.
+7. On submit, your backend receives the same JSON it always expected — no new endpoints, no new storage format.
+
+```mermaid
+flowchart LR
+  A["User intent"] -->|"engine.parse()"| B["AI provider"]
+  B -->|"{ model, values, confidence }"| C{"Model registry"}
+  C -->|"Zod-validated"| D["Rule engine"]
+  D -->|"show/hide/require"| E["Form adapter"]
+  E -.->|"POST /api/..."| F[("Your backend")]
+```
+
+## When to use it
+
+Construe Form is the right choice when:
+
+- Users must fill structured data but the correct form or the correct field values are hard to know upfront (insurance claims, HR requests, government intake, support tickets).
+- Your backend already owns a fixed JSON shape and you cannot change it.
+- You want to reduce form abandonment by letting users describe intent in plain language rather than navigating a menu of form types.
+- You need conditional field logic (show `hospitalName` only when `injuryType` is `moderate` or `severe`) driven by AI-extracted values.
+
+## Example
+
+```ts
+import { createConstrueForm, defineModel, when, rules } from '@construe/engine'
+import { ConstrueForm } from '@construe/form'
+import { openaiProvider } from '@construe/provider-openai'
+import { z } from 'zod'
+import type { FormModel } from '@construe/form'
+
+const claimModel: FormModel = defineModel({
+  id: 'claim',
+  label: 'Insurance Claim',
+  description: 'Personal injury or property damage claim',
+  useCases: ['report an accident', 'file an injury claim', 'submit a damage report'],
+  schema: z.object({
+    claimType: z.enum(['injury', 'property']),
+    incidentDate: z.string(),
+    description: z.string(),
+    hospitalName: z.string().optional(),
+  }),
+  fields: [
+    { id: 'claimType',    type: 'select',   label: 'Claim type',    required: true,
+      options: [{ value: 'injury', label: 'Injury' }, { value: 'property', label: 'Property' }] },
+    { id: 'incidentDate', type: 'date',     label: 'Incident date', required: true },
+    { id: 'description',  type: 'textarea', label: 'Description',   required: true },
+    { id: 'hospitalName', type: 'text',     label: 'Hospital name' },
+  ],
+  rules: rules(
+    when('claimType', 'injury').show('hospitalName'),
+  ),
+})
+
+const engine = createConstrueForm({
+  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  models: [claimModel],
+})
+
+export default function App() {
+  return <ConstrueForm engine={engine} />
+}
+```
+
+Try it live in the [Form Playground](/form/playground/) — Mock mode runs fully offline, no API key required.
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<CardGrid>
+  <LinkCard title="Models and registry" href="/engine/models/" description="How to define FormModel objects and register multiple models." />
+  <LinkCard title="Conditional rules" href="/form/rules/" description="when() and rules() — show, hide, require, unrequire." />
+  <LinkCard title="Form adapters" href="/form/adapters/" description="TanStack Form and React Hook Form integration." />
+  <LinkCard title="Accident report recipe" href="/form/accident-report/" description="Full working example with conditional fields." />
+</CardGrid>

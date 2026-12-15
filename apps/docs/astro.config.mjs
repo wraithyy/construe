@@ -5,26 +5,91 @@ import { defineConfig } from "astro/config";
 import mermaid from "astro-mermaid";
 import starlightTypeDoc, { typeDocSidebarGroup } from "starlight-typedoc";
 
+const base = "/construe";
+
+// Content links are written root-absolute ("/engine/models/"); Astro does not
+// apply `base` to markdown links, so without this they 404 on GitHub Pages.
+const withBase = (href) =>
+  typeof href === "string" &&
+  href.startsWith("/") &&
+  !href.startsWith("//") &&
+  !href.startsWith(`${base}/`)
+    ? base + href
+    : href;
+
+const rehypeBaseLinks = () => {
+  const walk = (node) => {
+    if (node.type === "element" && node.tagName === "a") {
+      node.properties.href = withBase(node.properties.href);
+    }
+    // MDX components such as <LinkCard href="/..." />
+    for (const attr of node.attributes ?? []) {
+      if (attr.name === "href") {
+        attr.value = withBase(attr.value);
+      }
+    }
+    for (const child of node.children ?? []) {
+      walk(child);
+    }
+  };
+  return walk;
+};
+
 export default defineConfig({
   site: "https://wraithyy.github.io",
-  base: "/IntentForm",
+  base,
+  markdown: { rehypePlugins: [rehypeBaseLinks] },
+  redirects: {
+    "/concepts/intent-flow/": "/construe/engine/intent-flow/",
+    "/concepts/models/": "/construe/engine/models/",
+    "/concepts/providers/": "/construe/engine/providers/",
+    "/concepts/confidence-tiers/": "/construe/engine/confidence-tiers/",
+    "/concepts/packages/": "/construe/engine/packages/",
+    "/concepts/rules/": "/construe/form/rules/",
+    "/concepts/adapters/": "/construe/form/adapters/",
+    "/concepts/query/": "/construe/query/overview/",
+    "/concepts/security/": "/construe/deploy/security/",
+    "/concepts/server-side/": "/construe/deploy/server-side/",
+    "/recipes/adapter-tanstack-form/": "/construe/form/adapter-tanstack-form/",
+    "/recipes/adapter-react-hook-form/":
+      "/construe/form/adapter-react-hook-form/",
+    "/recipes/ui-native-html/": "/construe/form/ui-native-html/",
+    "/recipes/ui-shadcn/": "/construe/form/ui-shadcn/",
+    "/recipes/ui-mui/": "/construe/form/ui-mui/",
+    "/recipes/ui-mantine/": "/construe/form/ui-mantine/",
+    "/recipes/accident-report/": "/construe/form/accident-report/",
+    "/recipes/travel-booking/": "/construe/form/travel-booking/",
+    "/playground/": "/construe/form/playground/",
+    "/recipes/server-side-key/": "/construe/deploy/server-side-key/",
+    "/recipes/server-tanstack-start/":
+      "/construe/deploy/server-tanstack-start/",
+    "/recipes/server-next/": "/construe/deploy/server-next/",
+    "/recipes/server-hono/": "/construe/deploy/server-hono/",
+    "/recipes/server-http-sidecar/": "/construe/deploy/server-http-sidecar/",
+    "/recipes/server-spring/": "/construe/deploy/server-spring/",
+    "/query-playground/": "/construe/query/playground/",
+  },
+  vite: {
+    resolve: { dedupe: ["react", "react-dom"] },
+    optimizeDeps: { include: ["react", "react-dom", "react-dom/client"] },
+  },
   integrations: [
     mermaid({ theme: "dark", autoTheme: true }),
     react(),
     starlight({
-      title: "IntentForm",
+      title: "Construe",
       logo: {
         src: "./src/assets/logo.png",
         replacesTitle: false,
       },
       favicon: "/favicon.png",
       description:
-        "Natural language → validated forms via pluggable AI providers",
+        "Natural language → validated structured output. One engine, two products: Construe Form and Construe Query.",
       social: [
         {
           icon: "github",
           label: "GitHub",
-          href: "https://github.com/wraithyy/IntentForm",
+          href: "https://github.com/wraithyy/construe",
         },
       ],
       sidebar: [
@@ -32,69 +97,128 @@ export default defineConfig({
           label: "Start",
           items: [
             { label: "Overview", link: "/" },
+            { label: "Why Construe", link: "/why/" },
             { label: "Quick Start", link: "/quick-start/" },
           ],
         },
         {
-          label: "Concepts",
-          autogenerate: { directory: "concepts" },
+          label: "The Engine",
+          items: [
+            { label: "How it works", link: "/engine/intent-flow/" },
+            { label: "Models & registry", link: "/engine/models/" },
+            { label: "Providers", link: "/engine/providers/" },
+            { label: "Confidence tiers", link: "/engine/confidence-tiers/" },
+            { label: "Packages", link: "/engine/packages/" },
+          ],
         },
         {
-          label: "Recipes",
+          label: "Construe Form",
           items: [
-            {
-              label: "Server integration",
-              items: [
-                {
-                  label: "Keep API key server-side",
-                  link: "/recipes/server-side-key/",
-                },
-                {
-                  label: "TanStack Start",
-                  link: "/recipes/server-tanstack-start/",
-                },
-                { label: "Next.js", link: "/recipes/server-next/" },
-                { label: "Hono", link: "/recipes/server-hono/" },
-                {
-                  label: "HTTP sidecar",
-                  link: "/recipes/server-http-sidecar/",
-                },
-                { label: "Spring Boot", link: "/recipes/server-spring/" },
-              ],
-            },
+            { label: "Overview", link: "/form/overview/" },
+            { label: "Conditional rules", link: "/form/rules/" },
             {
               label: "Form adapters",
               items: [
+                { label: "Overview", link: "/form/adapters/" },
                 {
                   label: "TanStack Form",
-                  link: "/recipes/adapter-tanstack-form/",
+                  link: "/form/adapter-tanstack-form/",
                 },
                 {
                   label: "React Hook Form",
-                  link: "/recipes/adapter-react-hook-form/",
+                  link: "/form/adapter-react-hook-form/",
                 },
               ],
             },
             {
               label: "UI libraries",
               items: [
-                { label: "Native HTML", link: "/recipes/ui-native-html/" },
-                { label: "shadcn/ui", link: "/recipes/ui-shadcn/" },
-                { label: "MUI", link: "/recipes/ui-mui/" },
-                { label: "Mantine", link: "/recipes/ui-mantine/" },
+                { label: "Native HTML", link: "/form/ui-native-html/" },
+                { label: "shadcn/ui", link: "/form/ui-shadcn/" },
+                { label: "MUI", link: "/form/ui-mui/" },
+                { label: "Mantine", link: "/form/ui-mantine/" },
               ],
             },
             {
               label: "Examples",
               items: [
-                { label: "Accident report", link: "/recipes/accident-report/" },
-                { label: "Travel booking", link: "/recipes/travel-booking/" },
+                { label: "Accident report", link: "/form/accident-report/" },
+                { label: "Travel booking", link: "/form/travel-booking/" },
+              ],
+            },
+            { label: "Form Playground", link: "/form/playground/" },
+          ],
+        },
+        {
+          label: "Construe Query",
+          items: [
+            { label: "Overview", link: "/query/overview/" },
+            {
+              label: "Appliers",
+              items: [
+                { label: "Overview", link: "/query/appliers/" },
+                {
+                  label: "applyToArray",
+                  link: "/query/appliers/apply-to-array/",
+                },
+                {
+                  label: "toPredicate",
+                  link: "/query/appliers/to-predicate/",
+                },
+                { label: "toSorter", link: "/query/appliers/to-sorter/" },
+                { label: "toSQL", link: "/query/appliers/to-sql/" },
+                {
+                  label: "toTanStackTableState",
+                  link: "/query/appliers/to-tanstack-table/",
+                },
+                {
+                  label: "toAgGridFilterModel",
+                  link: "/query/appliers/to-ag-grid/",
+                },
+                {
+                  label: "toURLSearchParams",
+                  link: "/query/appliers/to-url-params/",
+                },
+              ],
+            },
+            {
+              label: "Example: product search",
+              link: "/query/product-search/",
+            },
+            { label: "Query Playground", link: "/query/playground/" },
+          ],
+        },
+        {
+          label: "Deployment & Security",
+          items: [
+            { label: "Security & keys", link: "/deploy/security/" },
+            { label: "Server-side setup", link: "/deploy/server-side/" },
+            {
+              label: "Server integration",
+              items: [
+                {
+                  label: "Keep API key server-side",
+                  link: "/deploy/server-side-key/",
+                },
+                {
+                  label: "TanStack Start",
+                  link: "/deploy/server-tanstack-start/",
+                },
+                { label: "Next.js", link: "/deploy/server-next/" },
+                { label: "Hono", link: "/deploy/server-hono/" },
+                {
+                  label: "HTTP sidecar",
+                  link: "/deploy/server-http-sidecar/",
+                },
+                { label: "Spring Boot", link: "/deploy/server-spring/" },
               ],
             },
           ],
         },
-        { label: "Playground", link: "/playground/" },
-        typeDocSidebarGroup,
+        {
+          label: "Reference",
+          items: [typeDocSidebarGroup],
+        },
       ],
       plugins: [
         catppuccin({
@@ -103,8 +227,9 @@ export default defineConfig({
         }),
         starlightTypeDoc({
           entryPoints: [
-            "../../packages/core/src/index.ts",
-            "../../packages/react/src/index.ts",
+            "../../packages/engine/src/index.ts",
+            "../../packages/form/src/index.ts",
+            "../../packages/query/src/index.ts",
             "../../packages/shared/src/index.ts",
           ],
           tsconfig: "./tsconfig.typedoc.json",
@@ -114,6 +239,7 @@ export default defineConfig({
             collapsed: true,
           },
           typeDocOptions: {
+            name: "Construe API",
             skipErrorChecking: true,
             entryPointStrategy: "resolve",
           },

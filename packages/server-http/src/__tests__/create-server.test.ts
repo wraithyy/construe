@@ -1,7 +1,7 @@
-import type { IntentFormEngine } from "@intentform/core";
-import type { IntentResolution } from "@intentform/shared";
+import type { ConstrueFormEngine } from "@construe/engine";
+import type { IntentResolution } from "@construe/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { IntentFormServer } from "../create-server.js";
+import type { ConstrueFormServer } from "../create-server.js";
 import { createServer } from "../create-server.js";
 
 function makeResolution(): IntentResolution {
@@ -16,7 +16,9 @@ function makeResolution(): IntentResolution {
   };
 }
 
-function makeEngine(overrides?: Partial<IntentFormEngine>): IntentFormEngine {
+function makeEngine(
+  overrides?: Partial<ConstrueFormEngine>
+): ConstrueFormEngine {
   return {
     config: { models: [], provider: { generateStructured: vi.fn() } },
     getComponents: vi.fn().mockReturnValue({}),
@@ -36,7 +38,7 @@ function makeEngine(overrides?: Partial<IntentFormEngine>): IntentFormEngine {
 }
 
 describe("createServer integration", () => {
-  let server: IntentFormServer;
+  let server: ConstrueFormServer;
 
   afterEach(async () => {
     if (server) {

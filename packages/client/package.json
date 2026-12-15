@@ -1,5 +1,5 @@
 {
-  "name": "@intentform/client",
+  "name": "@construe/client",
   "version": "1.0.0",
   "type": "module",
   "exports": {
@@ -20,13 +20,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@intentform/shared": "workspace:*"
+    "@construe/shared": "workspace:*"
   },
   "peerDependencies": {
-    "@intentform/core": "workspace:*"
+    "@construe/engine": "workspace:*"
   },
   "devDependencies": {
-    "@intentform/core": "workspace:*",
+    "@construe/engine": "workspace:*",
+    "@construe/form": "workspace:*",
     "typescript": "^5.5.4",
     "vitest": "^3"
   },

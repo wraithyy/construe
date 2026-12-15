@@ -1,2 +1,2 @@
-export type { ClientIntentFormOptions } from "./create-client-intent-form.js";
-export { createClientIntentForm } from "./create-client-intent-form.js";
+export type { ClientConstrueFormOptions } from "./create-client-construe-form.js";
+export { createClientConstrueForm } from "./create-client-construe-form.js";

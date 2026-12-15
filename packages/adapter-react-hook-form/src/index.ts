@@ -1,7 +1,7 @@
-export type { RHFIntentFormProps } from "./rhf-intent-form.js";
-export { RHFIntentForm } from "./rhf-intent-form.js";
+export type { RHFConstrueFormProps } from "./rhf-construe-form.js";
+export { RHFConstrueForm } from "./rhf-construe-form.js";
 export type {
-  UseRHFIntentFormOptions,
-  UseRHFIntentFormReturn,
-} from "./use-rhf-intent-form.js";
-export { useRHFIntentForm } from "./use-rhf-intent-form.js";
+  UseRHFConstrueFormOptions,
+  UseRHFConstrueFormReturn,
+} from "./use-rhf-construe-form.js";
+export { useRHFConstrueForm } from "./use-rhf-construe-form.js";

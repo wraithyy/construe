@@ -1,36 +1,54 @@
 ---
-title: IntentForm
-description: Transform natural language intent into dynamic, validated forms. AI picks the right form, pre-fills the fields — your backend receives the same JSON it always expected.
+title: Construe
+description: Natural language in, structured output out. Construe Form turns intent into pre-filled validated forms; Construe Query turns intent into safe, typed query specs. One engine powers both.
 template: splash
 hero:
-  title: "Intent → Form. Done."
-  tagline: "Users describe what they need. IntentForm picks the right form, pre-fills every field, and sends your backend the exact JSON it already expects."
+  title: "Natural language in. Structured output out."
+  tagline: "Users describe what they need. Construe picks the right form or builds a safe query spec — pre-filled, schema-validated, and ready for your backend."
   actions:
     - text: Quick Start
       link: ./quick-start/
       icon: right-arrow
       variant: primary
     - text: Try Playground
-      link: ./playground/
+      link: ./form/playground/
       icon: external
 ---
 
 import { Card, CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/components';
 
-## Why IntentForm
+## Why Construe
 
 <CardGrid>
-  <Card title="Form-heavy apps drown users" icon="warning">
-    Insurance portals, HR systems, government services — users must navigate a menu of form types, pick the correct one, then fill 20 fields from scratch. Most pick the wrong form. Most abandon halfway through.
+  <Card title="Apps need structured output from messy input" icon="warning">
+    Insurance portals, HR systems, admin dashboards — users describe what they need in plain language. Your backend expects `{ claimType, incidentDate }` or a SQL-safe filter, not a paragraph. Bridging that gap is solved, repetitive work.
   </Card>
 
-  <Card title="Chat alone can't replace forms" icon="information">
-    A chat transcript can't be validated, routed to a backend endpoint, or stored without a fragile parsing step. Your `POST /api/claims` expects `{ policyNumber, claimType, incidentDate }` — not a paragraph.
+  <Card title="Chat transcripts can't replace structure" icon="information">
+    A chat message can't be validated, routed, or stored without a fragile parsing step. Your `POST /api/claims` expects `{ policyNumber, claimType, incidentDate }` and your data table expects `{ status: 'shipped', total_gt: 100 }` — not prose.
   </Card>
 
-  <Card title="Models map 1:1 to your API" icon="puzzle">
-    Define one `ModelDefinition` per backend entity. IntentForm's engine resolves intent to the right model and extracts structured values that match your existing schema — no new endpoints, no new storage format.
+  <Card title="Models map 1:1 to your data contract" icon="puzzle">
+    Define one model per backend entity or query target. Construe's engine resolves intent to the right model and extracts structured values that match your existing schema — no new endpoints, no new storage format, no new query parser.
   </Card>
+</CardGrid>
+
+## One engine, two products
+
+Construe is a **family** built on a reusable kernel, `@construe/engine`. The same domain-agnostic model registry, provider interface, and confidence-tier routing power two products:
+
+<CardGrid>
+  <LinkCard
+    title="Construe Form →"
+    href="./form/overview/"
+    description="Natural language → the right form, pre-filled and Zod-validated. Your backend receives the exact JSON it already expects. Built on @construe/form."
+  />
+
+  <LinkCard
+    title="Construe Query →"
+    href="./query/overview/"
+    description="Natural language → a safe, whitelisted QuerySpec — applied to an array, a TanStack Table, or parameterized SQL. The appliers produce the executable artifact. Built on @construe/query."
+  />
 </CardGrid>
 
 ## How it works
@@ -38,21 +56,28 @@ import { Card, CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/comp
 ```mermaid
 flowchart LR
   A["User intent\n(natural language)"] -->|"engine.parse()"| B["AI provider"]
-  B -->|"JSON only"| C{"Model registry"}
-  C -->|"Zod-validated"| D["Pre-filled form\nready to review"]
-  D -.->|"POST /api/..."| E[("Your backend")]
+  B -->|"structured JSON only"| C{"Model registry\n+ validation"}
+  C --> D["Form output\n(pre-filled form)"]
+  C --> E["Query output\n(QuerySpec appliers)"]
+  D -.->|"POST /api/..."| F[("Your backend")]
+  E -.->|"array / SQL / table state"| F
 ```
 
 <CardGrid>
   <LinkCard
     title="Start in 5 minutes"
     href="./quick-start/"
-    description="Install, wire one provider, render IntentForm, ship."
+    description="Install the engine, pick a product, wire one provider, ship."
   />
   <LinkCard
-    title="Try it live"
-    href="./playground/"
+    title="Form Playground"
+    href="./form/playground/"
     description="Type any intent in the browser, watch the form auto-fill."
+  />
+  <LinkCard
+    title="Query Playground"
+    href="./query/playground/"
+    description="Type a query in plain English, watch it become a safe QuerySpec."
   />
 </CardGrid>
 
@@ -61,24 +86,54 @@ flowchart LR
 <Tabs>
   <TabItem label="Install">
     ```bash
-    pnpm add @intentform/core @intentform/react @intentform/provider-openai zod
+    # Construe Form
+    pnpm add @construe/engine @construe/form @construe/provider-openai zod
+
+    # Construe Query
+    pnpm add @construe/engine @construe/query @construe/provider-openai
     ```
   </TabItem>
-  <TabItem label="Wire up">
+  <TabItem label="Construe Form">
     ```typescript
-    import { createIntentForm } from '@intentform/core'
-    import { IntentForm } from '@intentform/react'
-    import { openaiProvider } from '@intentform/provider-openai'
+    import { createConstrueForm, defineModel } from '@construe/engine'
+    import { ConstrueForm } from '@construe/form'
+    import { openaiProvider } from '@construe/provider-openai'
     import { accidentReportModel } from './models/accident-report'
 
-    const engine = createIntentForm({
+    const engine = createConstrueForm({
       provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
       models: [accidentReportModel],
     })
 
     export default function App() {
-      return <IntentForm engine={engine} />
+      return <ConstrueForm engine={engine} />
     }
+    ```
+  </TabItem>
+  <TabItem label="Construe Query">
+    ```typescript
+    import { createConstrueQuery, applyToArray, toSQL } from '@construe/query'
+    import { openaiProvider } from '@construe/provider-openai'
+
+    const ordersQuery = createConstrueQuery({
+      provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+      model: {
+        id: 'orders',
+        label: 'Orders',
+        description: 'Customer orders',
+        useCases: ['filter and sort orders by amount, status, and date'],
+        rules: [],
+        fields: [
+          { id: 'total',     type: 'number', operators: ['gt', 'gte', 'lt', 'between'] },
+          { id: 'status',    type: 'enum',   enumValues: ['open', 'shipped', 'cancelled'] },
+          { id: 'createdAt', type: 'date',   sortable: true },
+        ],
+      },
+    })
+
+    const spec = await ordersQuery.parse('orders over $100, shipped, newest first')
+    const rows = applyToArray(orders, spec)            // client-side
+    const { text, params } = toSQL(spec, { table: 'orders' }) // server-side
     ```
   </TabItem>
 </Tabs>
@@ -86,27 +141,28 @@ flowchart LR
 ## Built for production
 
 <CardGrid>
-  <Card title="4 AI providers" icon="star">
-    OpenAI, Anthropic, Google Gemini, and Ollama out of the box. Swap or combine with confidence tiers.
+  <Card title="5 AI providers" icon="star">
+    OpenAI, Anthropic, Google Gemini, Ollama, and Vercel AI SDK (20+ models). Swap or combine with confidence tiers.
   </Card>
 
-  <Card title="2 form adapters" icon="puzzle">
-    TanStack Form and React Hook Form. Bring your existing form stack — IntentForm adds intent resolution on top.
+  <Card title="Adapters and appliers" icon="puzzle">
+    Construe Form: TanStack Form and React Hook Form adapters. Construe Query: array, TanStack Table, AG Grid, SQL, and URL param appliers.
   </Card>
 
-  <Card title="Server-side patterns" icon="setting">
-    API key never in the browser. Node.js handler or Docker sidecar — your choice, both covered.
+  <Card title="Server-side key safety" icon="setting">
+    API key never in the browser. Node.js handler or Docker sidecar — your choice, both covered for both products.
   </Card>
 
   <Card title="Debug panel" icon="information">
-    `<IntentFormDebugPanel />` surfaces model selection, field scores, confidence, and provider usage at a glance.
+    `<ConstrueFormDebugPanel />` surfaces model selection, field scores, confidence, and provider usage at a glance.
   </Card>
 </CardGrid>
 
 ## Explore the docs
 
 <CardGrid>
-  <LinkCard title="How It Works" href="./concepts/intent-flow/" description="Full engine pipeline explained" />
-  <LinkCard title="All Packages" href="./concepts/packages/" description="Overview of every package and when to use it" />
-  <LinkCard title="Keep API Key Server-Side" href="./recipes/server-side-key/" description="Production security pattern" />
+  <LinkCard title="How It Works" href="./engine/intent-flow/" description="The shared engine pipeline, end to end" />
+  <LinkCard title="Construe Form" href="./form/overview/" description="Natural language to pre-filled, validated forms" />
+  <LinkCard title="Construe Query" href="./query/overview/" description="Natural language to safe, typed query specs" />
+  <LinkCard title="All Packages" href="./engine/packages/" description="Overview of every package and when to use it" />
 </CardGrid>

@@ -1,8 +1,8 @@
-export type { TanStackIntentFormProps } from "./tanstack-intent-form.js";
-export { TanStackIntentForm } from "./tanstack-intent-form.js";
+export type { TanStackConstrueFormProps } from "./tanstack-construe-form.js";
+export { TanStackConstrueForm } from "./tanstack-construe-form.js";
 export type {
   TanStackFormInstance,
-  UseTanStackIntentFormOptions,
-  UseTanStackIntentFormReturn,
-} from "./use-tanstack-intent-form.js";
-export { useTanStackIntentForm } from "./use-tanstack-intent-form.js";
+  UseTanStackConstrueFormOptions,
+  UseTanStackConstrueFormReturn,
+} from "./use-tanstack-construe-form.js";
+export { useTanStackConstrueForm } from "./use-tanstack-construe-form.js";

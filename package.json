@@ -1,5 +1,5 @@
 {
-  "name": "intentform",
+  "name": "construe",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
@@ -27,11 +27,11 @@
   },
   "size-limit": [
     {
-      "path": "packages/core/dist/index.js",
+      "path": "packages/engine/dist/index.js",
       "limit": "15 KB"
     },
     {
-      "path": "packages/react/dist/index.js",
+      "path": "packages/form/dist/index.js",
       "limit": "6 KB"
     },
     {

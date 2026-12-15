@@ -1,4 +1,4 @@
-# @intentform/example-mui
+# @construe/example-mui
 
 ## 0.0.2
 
@@ -7,8 +7,8 @@
 - First release
 - Updated dependencies [25962cd]
 - Updated dependencies
-  - @intentform/core@0.1.0
-  - @intentform/react@0.1.0
-  - @intentform/adapter-react-hook-form@0.1.0
-  - @intentform/provider-openai@0.1.0
-  - @intentform/shared@0.1.0
+  - @construe/core@0.1.0
+  - @construe/react@0.1.0
+  - @construe/adapter-react-hook-form@0.1.0
+  - @construe/provider-openai@0.1.0
+  - @construe/shared@0.1.0

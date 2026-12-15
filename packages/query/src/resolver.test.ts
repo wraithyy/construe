@@ -1,0 +1,177 @@
+import type {
+  AiProvider,
+  AiProviderInput,
+  AiProviderOutput,
+  ConfidenceTier,
+} from "@construe/engine";
+import { describe, expect, it } from "vitest";
+import { createConstrueQuery } from "./resolver.js";
+import type { QueryModel } from "./types.js";
+
+const FILTERS_RE = /filters/;
+const QUERY_ASSISTANT_RE = /query-building assistant/;
+const OPERATORS_RE = /operators: gt, gte, lt, between/;
+const PROVIDER_OR_TIERS_RE = /provider or tiers/;
+const NOT_BOTH_RE = /not both/;
+
+const ordersModel: QueryModel = {
+  id: "orders",
+  label: "Orders",
+  description: "Customer orders",
+  useCases: ["filter and sort orders"],
+  rules: [],
+  fields: [
+    { id: "total", type: "number", operators: ["gt", "gte", "lt", "between"] },
+    {
+      id: "status",
+      type: "enum",
+      enumValues: ["open", "shipped", "cancelled"],
+    },
+    { id: "createdAt", type: "date", sortable: true },
+    { id: "note", type: "string", filterable: false },
+  ],
+};
+
+function mockProvider(values: unknown, confidence = 0.9): AiProvider {
+  return {
+    generateStructured(_input: AiProviderInput): Promise<AiProviderOutput> {
+      return Promise.resolve({
+        confidence,
+        data: { model: "orders", values, fieldRelevance: {}, confidence },
+      });
+    },
+  };
+}
+
+describe("createConstrueQuery whitelist validation", () => {
+  it("keeps only valid filters and drops invalid ones", async () => {
+    const provider = mockProvider({
+      filters: [
+        { field: "total", operator: "gt", value: 100 }, // valid
+        { field: "status", operator: "eq", value: "shipped" }, // valid
+        { field: "unknownField", operator: "eq", value: 1 }, // unknown field
+        { field: "total", operator: "contains", value: "x" }, // op not allowed
+        { field: "status", operator: "eq", value: "nope" }, // bad enum value
+        { field: "total", operator: "gt", value: "not-a-number" }, // wrong type
+        { field: "note", operator: "eq", value: "hi" }, // not filterable
+      ],
+      sort: [
+        { field: "createdAt", direction: "desc" }, // valid
+        { field: "total", direction: "sideways" }, // bad direction
+        { field: "unknown", direction: "asc" }, // unknown field
+      ],
+    });
+
+    const engine = createConstrueQuery({ provider, model: ordersModel });
+    const spec = await engine.parse("orders over 100 shipped, newest first");
+
+    expect(spec.filters).toEqual([
+      { field: "total", operator: "gt", value: 100 },
+      { field: "status", operator: "eq", value: "shipped" },
+    ]);
+    expect(spec.sort).toEqual([{ field: "createdAt", direction: "desc" }]);
+    expect(spec.confidence).toBe(0.9);
+  });
+
+  it("validates in/between value shapes", async () => {
+    const provider = mockProvider({
+      filters: [
+        { field: "status", operator: "in", value: ["open", "shipped"] }, // valid
+        { field: "status", operator: "in", value: "open" }, // not an array
+        { field: "total", operator: "between", value: [10, 20] }, // valid
+        { field: "total", operator: "between", value: [10] }, // not 2-tuple
+      ],
+    });
+    const engine = createConstrueQuery({ provider, model: ordersModel });
+    const spec = await engine.parse("query");
+    expect(spec.filters).toEqual([
+      { field: "status", operator: "in", value: ["open", "shipped"] },
+      { field: "total", operator: "between", value: [10, 20] },
+    ]);
+  });
+
+  it("clamps confidence and passes through facets object", async () => {
+    const provider = mockProvider(
+      { filters: [], facets: { status: { kind: "terms" } } },
+      0.42
+    );
+    const engine = createConstrueQuery({ provider, model: ordersModel });
+    const spec = await engine.parse("q");
+    expect(spec.confidence).toBe(0.42);
+    expect(spec.facets).toEqual({ status: { kind: "terms" } });
+  });
+
+  it("injects a default query task when the model has none", async () => {
+    let captured: AiProviderInput | undefined;
+    const provider: AiProvider = {
+      generateStructured(input) {
+        captured = input;
+        return Promise.resolve({
+          confidence: 1,
+          data: { model: "orders", values: { filters: [] }, confidence: 1 },
+        });
+      },
+    };
+    const engine = createConstrueQuery({ provider, model: ordersModel });
+    await engine.parse("q");
+    const sentModel = captured?.models[0];
+    expect(sentModel?.task?.valuesInstruction).toMatch(FILTERS_RE);
+    expect(sentModel?.task?.role).toMatch(QUERY_ASSISTANT_RE);
+    // field descriptions are enriched with constraints
+    const totalField = sentModel?.fields.find((f) => f.id === "total");
+    expect(totalField?.description).toMatch(OPERATORS_RE);
+  });
+
+  it("routes through tiers when configured", async () => {
+    const calls: string[] = [];
+    const makeTier = (id: string, confidence: number): ConfidenceTier => ({
+      id,
+      threshold: id === "premium" ? undefined : 0.8,
+      provider: {
+        generateStructured() {
+          calls.push(id);
+          return Promise.resolve({
+            confidence,
+            data: {
+              model: "orders",
+              values: {
+                filters: [{ field: "total", operator: "gt", value: 5 }],
+              },
+              confidence,
+            },
+          });
+        },
+      },
+    });
+
+    const engine = createConstrueQuery({
+      model: ordersModel,
+      tiers: [makeTier("fast", 0.3), makeTier("premium", 0.95)],
+    });
+    const spec = await engine.parse("q");
+    // fast tier under threshold → escalates to premium
+    expect(calls).toEqual(["fast", "premium"]);
+    expect(spec.filters).toEqual([
+      { field: "total", operator: "gt", value: 5 },
+    ]);
+    expect(spec.confidence).toBe(0.95);
+  });
+
+  it("throws when neither provider nor tiers given, and when both given", () => {
+    expect(() => createConstrueQuery({ model: ordersModel })).toThrow(
+      PROVIDER_OR_TIERS_RE
+    );
+    expect(() =>
+      createConstrueQuery({
+        model: ordersModel,
+        provider: mockProvider({ filters: [] }),
+        tiers: [
+          {
+            id: "x",
+            provider: mockProvider({ filters: [] }),
+          },
+        ],
+      })
+    ).toThrow(NOT_BOTH_RE);
+  });
+});

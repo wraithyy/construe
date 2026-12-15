@@ -1,0 +1,59 @@
+---
+title: Next.js Integration
+description: Keep your OpenAI key server-side using Next.js App Router and @construe/server.
+---
+
+Use the Next.js App Router route handler to run Construe's engine on the server.
+
+## Install
+
+```bash
+pnpm add @construe/server @construe/client
+```
+
+## Server route handler
+
+```typescript
+// app/api/intent/route.ts
+import { createConstrueFormNextHandler } from '@construe/server'
+import { createConstrueForm } from '@construe/engine'
+import { openaiProvider } from '@construe/provider-openai'
+import { myModels } from '@/models'
+
+const engine = createConstrueForm({
+  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  models: myModels,
+})
+
+export const { POST } = createConstrueFormNextHandler(engine)
+```
+
+## Browser client
+
+```typescript
+// lib/engine.ts
+import { createClientConstrueForm } from '@construe/client'
+import { myModels } from '@/models'
+
+export const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
+  models: myModels,
+})
+```
+
+```typescript
+// app/page.tsx (Client Component)
+'use client'
+import { ConstrueForm } from '@construe/form'
+import { engine } from '@/lib/engine'
+
+export default function Page() {
+  return <ConstrueForm engine={engine} onSubmit={(v) => console.log(v)} />
+}
+```
+
+:::tip[Environment variables]
+In Next.js, server-only env vars (no `NEXT_PUBLIC_` prefix) are never sent to the browser. `OPENAI_API_KEY` without the prefix is safe by default.
+:::
+
+See [Server-Side Architecture](/deploy/server-side/) for a full comparison of patterns.

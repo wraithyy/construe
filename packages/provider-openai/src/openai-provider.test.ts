@@ -1,4 +1,4 @@
-import type { AiProviderInput } from "@intentform/shared";
+import type { AiProviderInput } from "@construe/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { openaiProvider } from "./openai-provider.js";
 

@@ -1,0 +1,95 @@
+---
+title: toSQL
+description: Compile a validated QuerySpec into a parameterized, injection-safe SQL statement across postgres, mysql, and sqlite. Values go into params, never the text.
+---
+
+`toSQL` compiles a [`QuerySpec`](/query/appliers/) into a `WHERE` + `ORDER BY` statement for a
+real database.
+
+```ts
+toSQL(spec: QuerySpec, opts?: ToSQLOptions): ToSQLResult
+
+interface ToSQLOptions {
+  dialect?: 'postgres' | 'mysql' | 'sqlite'
+  table?: string
+}
+
+interface ToSQLResult {
+  text: string
+  params: unknown[]
+}
+```
+
+## Parameterization
+
+Comparison **values never touch the SQL string**. Every value is pushed into the
+`params` array and referenced by a placeholder, so the result is safe to hand
+straight to a parameterized driver. `contains` and `startsWith` are compiled to
+`LIKE` with the wildcard baked into the *parameter* (`%term%` / `term%`), not the
+text. `in` expands to `IN (…)` with one placeholder per element; `between`
+becomes `BETWEEN ? AND ?`.
+
+## Identifier safety
+
+Column and table **identifiers** are validated against
+`/^[A-Za-z_][A-Za-z0-9_]*$/` and quoted as defense-in-depth. Anything that fails
+the pattern throws `@construe/query: invalid SQL identifier "…"`. Because the
+spec itself is already whitelist-validated by the resolver, identifiers are
+trusted field names — this is a second, belt-and-braces guard.
+
+## Dialects
+
+The `dialect` option selects placeholder and quoting style:
+
+| Dialect | Placeholder | Identifier quoting |
+| --- | --- | --- |
+| `postgres` (default) | `$1, $2, …` | `"col"` |
+| `mysql` | `?` | `` `col` `` |
+| `sqlite` | `?` | `"col"` |
+
+When `table` is omitted, no `SELECT * FROM …` prefix is emitted — you get just
+the `WHERE`/`ORDER BY` fragment to splice into your own query.
+
+## Worked example
+
+Given a spec for _"orders over $100, shipped, newest first"_:
+
+```ts
+const spec = {
+  filters: [
+    { field: 'total', operator: 'gt', value: 100 },
+    { field: 'status', operator: 'eq', value: 'shipped' },
+  ],
+  sort: [{ field: 'createdAt', direction: 'desc' }],
+  confidence: 0.91,
+}
+```
+
+Compile it for Postgres:
+
+```ts
+import { toSQL } from '@construe/query'
+
+const { text, params } = toSQL(spec, { table: 'orders', dialect: 'postgres' })
+// text:   SELECT * FROM "orders" WHERE "total" > $1 AND "status" = $2
+//         ORDER BY "createdAt" DESC
+// params: [100, 'shipped']
+
+const result = await db.query(text, params) // node-postgres, etc.
+```
+
+The same spec under `mysql` produces `?` placeholders and backtick-quoted
+identifiers:
+
+```ts
+const { text, params } = toSQL(spec, { table: 'orders', dialect: 'mysql' })
+// text:   SELECT * FROM `orders` WHERE `total` > ? AND `status` = ?
+//         ORDER BY `createdAt` DESC
+// params: [100, 'shipped']
+```
+
+## See also
+
+- [`applyToArray`](/query/appliers/apply-to-array/) — run the same spec over an in-memory array.
+- [`toTanStackTableState`](/query/appliers/to-tanstack-table/) — drive a TanStack Table.
+- [Query Playground](/query-playground/) — try it live, offline.

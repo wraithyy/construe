@@ -4,10 +4,10 @@
     "jsx": "react-jsx",
     "jsxImportSource": "react",
     "paths": {
-      "@intentform/core": ["../../packages/core/src/index.ts"],
-      "@intentform/react": ["../../packages/react/src/index.ts"],
-      "@intentform/shared": ["../../packages/shared/src/index.ts"],
-      "@intentform/provider-openai": [
+      "@construe/engine": ["../../packages/engine/src/index.ts"],
+      "@construe/form": ["../../packages/form/src/index.ts"],
+      "@construe/shared": ["../../packages/shared/src/index.ts"],
+      "@construe/provider-openai": [
         "../../packages/provider-openai/src/index.ts"
       ]
     }

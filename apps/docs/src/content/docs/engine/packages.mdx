@@ -1,0 +1,65 @@
+---
+title: Package Overview
+description: All packages in the Construe family — what each exports and when to install it.
+---
+
+Construe is split into small, focused packages. Install only what you need.
+
+The **engine** is the reusable kernel. Both products — **Construe Form** and **Construe Query** — are thin layers on top of it: they share the same model registry, provider interface, and confidence-tier routing, and differ only in the field metadata they declare and the output they produce.
+
+## Engine
+
+| Package | Exports | Install when |
+|---------|---------|--------------|
+| `@construe/engine` | `createConstrueForm`, `createConstrueQuery`, engine runtime, model registry, rule evaluator, tier routing | Always — the shared kernel |
+| `@construe/shared` | Shared TypeScript types (`FormModel`, `FieldDefinition`, `Rule`, `AiProvider`, etc.) | When defining models in a separate file or package |
+
+## Form
+
+| Package | Exports | Install when |
+|---------|---------|--------------|
+| `@construe/form` | `<ConstrueForm />`, `useConstrueForm`, `useConstrueFormEngine` | Any React app that renders the intent input + form (Construe Form) |
+
+## Query
+
+| Package | Exports | Install when |
+|---------|---------|--------------|
+| `@construe/query` | `createConstrueQuery`, `applyToArray`, `toSQL`, `toTanStackTableState`, `toAgGridFilterModel`, `toURLSearchParams`, `QueryModel`, `QuerySpec` types | Turning natural language into a safe, structured query (Construe Query) — see [Construe Query](/query/overview/) |
+
+## Form adapters
+
+| Package | Exports | Peer dep | Install when |
+|---------|---------|----------|--------------|
+| `@construe/adapter-tanstack-form` | `TanStackConstrueForm`, `useTanStackConstrueForm` | `@tanstack/react-form` | Greenfield — recommended for new projects |
+| `@construe/adapter-react-hook-form` | `RHFConstrueForm`, `useRHFConstrueForm` | `react-hook-form` | Migrating an existing RHF codebase |
+
+Both adapters are optional. Without one, Construe Form uses its built-in uncontrolled renderer.
+
+## AI providers
+
+| Package | Exports | Model default | Install when |
+|---------|---------|---------------|--------------|
+| `@construe/provider-openai` | `openaiProvider()` | `gpt-4o-mini` | Using OpenAI (most common) |
+| `@construe/provider-anthropic` | `anthropicProvider()` | `claude-3-5-haiku-20241022` | Using Anthropic |
+| `@construe/provider-google` | `googleProvider()` | `gemini-1.5-flash` | Using Google (cheapest fast tier) |
+| `@construe/provider-ollama` | `ollamaProvider()` | required (no default) | Local/offline inference (dev/testing) |
+| `@construe/provider-vercel` | `vercelProvider()` | (per model) | Routing through the Vercel AI SDK (20+ models) |
+
+See [AI Providers](/engine/providers/) for per-provider guidance.
+
+## Server-side
+
+| Package | Exports | Install when |
+|---------|---------|--------------|
+| `@construe/server` | `createConstrueFormHonoRoute`, `createConstrueFormNextHandler`, `createConstrueFormServerFn`, `createConstrueFormRoute` | Your backend is Node.js (Hono, Next.js, TanStack Start, or generic Web Fetch) |
+| `@construe/server-http` | Standalone HTTP server (CLI + Docker image) | Your backend is non-Node (Spring, .NET, Python, etc.) |
+| `@construe/client` | `createClientConstrueForm()` | Browser client that talks to an `@construe/server` or `@construe/server-http` endpoint |
+
+See [Server-Side Architecture](/deploy/server-side/) for when to use each pattern.
+
+## Tooling
+
+| Package | Exports | Install when |
+|---------|---------|--------------|
+| `@construe/debug-ui` | `<ConstrueFormDebugPanel />` | Development — inspect confidence, model selection, field relevance |
+| `@construe/test` | Test helpers and vitest matchers | Writing unit/integration tests for your models and rules |

@@ -1,0 +1,107 @@
+---
+title: Server-Side Architecture
+description: Keep API keys secure — three patterns for production deployments.
+---
+
+API keys for OpenAI, Anthropic, and Google must never be in browser bundles. Construe Form provides three server-side patterns depending on your stack.
+
+## Pattern 0 — Client-side only (demos only)
+
+```mermaid
+flowchart LR
+  B[Browser] -->|direct API call| AI[(AI provider)]
+  style B fill:#313244,stroke:#f38ba8,color:#cdd6f4
+  style AI fill:#313244,stroke:#cba6f7,color:#cdd6f4
+```
+
+The provider is instantiated in the browser with the API key passed directly. Only acceptable for local dev or playgrounds where the key is disposable.
+
+```typescript
+// ONLY for demos — key exposed in browser
+const engine = createConstrueForm({
+  provider: openaiProvider({ apiKey: import.meta.env.VITE_OPENAI_API_KEY }),
+  models: [...],
+})
+```
+
+## Pattern A — Node.js backend (`@construe/server`)
+
+The engine runs on your server. The browser uses `@construe/client` to POST a prompt string to your endpoint. API key never leaves the server.
+
+```mermaid
+flowchart LR
+  B[Browser] -->|POST /api/intent| S["@construe/server\nNode.js handler"]
+  S --> E["engine.parse()"]
+  E --> AI[(AI provider)]
+  AI --> R["IntentResolution\nJSON response"]
+  R --> B
+  style B fill:#313244,stroke:#89dceb,color:#cdd6f4
+  style S fill:#313244,stroke:#cba6f7,color:#cdd6f4
+  style E fill:#313244,stroke:#b4befe,color:#cdd6f4
+  style AI fill:#313244,stroke:#a6e3a1,color:#cdd6f4
+  style R fill:#313244,stroke:#fab387,color:#cdd6f4
+```
+
+Supported server frameworks:
+
+| Framework | Helper | Recipe |
+|-----------|--------|--------|
+| Hono | `createConstrueFormHonoRoute(engine)` | [Hono guide](/deploy/server-hono/) |
+| Next.js App Router | `createConstrueFormNextHandler(engine)` | [Next.js guide](/deploy/server-next/) |
+| TanStack Start | `createConstrueFormServerFn(engine)` | [TanStack Start guide](/deploy/server-tanstack-start/) |
+| Generic Web Fetch | `createConstrueFormRoute(engine)` | see below |
+
+**Generic handler** (Cloudflare Workers, Bun.serve, Deno.serve, etc.):
+
+```typescript
+import { createConstrueFormRoute } from '@construe/server'
+
+const handler = createConstrueFormRoute(engine)
+
+export default { fetch: handler }
+```
+
+**Browser client:**
+
+```typescript
+import { createClientConstrueForm } from '@construe/client'
+
+const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
+  models: myModels, // needed client-side for field rendering only
+})
+```
+
+## Pattern B — Non-Node backend (`@construe/server-http`)
+
+If your backend is Spring Boot, .NET, Django, or any other non-Node runtime, run `@construe/server-http` as a sidecar container. Your backend doesn't need to know about AI at all.
+
+```mermaid
+flowchart LR
+  B[Browser] -->|POST /api/intent| SC["@construe/server-http\nDocker sidecar"]
+  SC --> AI[(AI provider)]
+  AI --> R["JSON response"]
+  R --> B
+  style B fill:#313244,stroke:#89dceb,color:#cdd6f4
+  style SC fill:#313244,stroke:#f38ba8,color:#cdd6f4
+  style AI fill:#313244,stroke:#a6e3a1,color:#cdd6f4
+  style R fill:#313244,stroke:#fab387,color:#cdd6f4
+```
+
+See the [HTTP Sidecar guide](/deploy/server-http-sidecar/) for Docker Compose setup, env vars, and backend integration examples.
+
+## Choosing a pattern
+
+| Situation | Pattern |
+|-----------|---------|
+| Local dev / playground | 0 (client-side) |
+| Node.js backend (Hono, Next, TanStack Start) | A (`@construe/server`) |
+| Serverless / edge (Cloudflare, Vercel Edge) | A (generic Web Fetch handler) |
+| Non-Node backend (Spring, .NET, Python) | B (`@construe/server-http` sidecar) |
+
+## Auth and CORS
+
+When Pattern A or B is exposed to the browser, protect the endpoint:
+
+- **Auth:** set `CONSTRUE_AUTH_TOKEN` (sidecar) or validate a bearer token in your Node handler before calling the engine.
+- **CORS:** set `CONSTRUE_CORS_ORIGIN` (sidecar) or configure CORS middleware in your Node framework.

@@ -1,5 +1,5 @@
 {
-  "name": "@intentform/test",
+  "name": "@construe/test",
   "version": "0.1.0",
   "type": "module",
   "exports": {
@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@intentform/shared": "workspace:*"
+    "@construe/engine": "workspace:*",
+    "@construe/shared": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.5.4",

@@ -5,5 +5,5 @@ export default defineConfig({
   format: ["esm"],
   dts: true,
   clean: true,
-  external: ["@google/generative-ai", "@intentform/core", "@intentform/shared"],
+  external: ["@google/generative-ai", "@construe/engine", "@construe/shared"],
 });

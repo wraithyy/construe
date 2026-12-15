@@ -1,0 +1,105 @@
+---
+title: toPredicate
+description: Compile a validated QuerySpec into a reusable JS filter predicate — a (row) => boolean function for native Array.prototype.filter. Compose, stream, and reuse the match test.
+---
+
+`toPredicate` compiles a [`QuerySpec`](/query/appliers/) into a plain JavaScript predicate —
+a `(row) => boolean` function you can hand straight to native
+`Array.prototype.filter`, `find`, `some`, or any code that takes a row test.
+
+```ts
+toPredicate<T>(spec: QuerySpec): (row: T) => boolean
+```
+
+The returned predicate **AND-s every clause** in `spec.filters`: a row passes
+only if it satisfies all of them. `spec.sort` is irrelevant to a predicate, so
+it is ignored. With no filters the predicate returns `true` for every row.
+
+```ts
+import { toPredicate } from '@construe/query'
+
+const isMatch = toPredicate(spec) // (row) => boolean
+const rows = products.filter(isMatch)
+```
+
+## Operators
+
+The predicate uses exactly the same operator semantics as
+[`applyToArray`](/query/appliers/apply-to-array/) — they share one internal matcher:
+
+| Operator | Semantics |
+| --- | --- |
+| `eq` | Strict equality (`cell === value`). |
+| `neq` | Strict inequality (`cell !== value`). |
+| `gt` / `gte` / `lt` / `lte` | Ordered comparison. Numbers compare numerically; date-like strings (anything `Date.parse` accepts) and `Date` objects compare as timestamps; other strings compare lexicographically. |
+| `in` | `value` must be an array; matches when it `includes` the cell. |
+| `contains` | Case-insensitive substring match (both cell and value must be strings). |
+| `startsWith` | Case-insensitive prefix match (both cell and value must be strings). |
+| `between` | `value` must be a 2-element array `[lo, hi]`; matches when `lo <= cell <= hi`. |
+
+A cell that is `undefined` or `null` fails **every** filter that references it.
+
+## `toPredicate` vs `applyToArray`
+
+Both filter the same way — pick by what you need next:
+
+| Reach for | When you want to |
+| --- | --- |
+| `toPredicate` | **Compose, stream, or reuse** the match test — pass it to `filter`/`find`/`some`, combine it with other predicates, or apply it row-by-row. Sorting is your responsibility. |
+| [`applyToArray`](/query/appliers/apply-to-array/) | **Filter and sort in one call**, getting back a new, already-ordered array. |
+
+In fact `applyToArray` is just `rows.filter(toPredicate(spec))` followed by the
+`spec.sort` step — so `toPredicate` is the smaller, more composable primitive.
+
+## Worked example
+
+Given a spec for _"orders over $100, shipped"_:
+
+```ts
+const spec = {
+  filters: [
+    { field: 'total', operator: 'gt', value: 100 },
+    { field: 'status', operator: 'eq', value: 'shipped' },
+  ],
+  confidence: 0.91,
+}
+```
+
+Turn it into a predicate and run it with native `filter`:
+
+```ts
+import { toPredicate } from '@construe/query'
+
+const orders = [
+  { id: 1, total: 90,  status: 'shipped',   createdAt: '2026-01-02' },
+  { id: 2, total: 150, status: 'shipped',   createdAt: '2026-03-10' },
+  { id: 3, total: 220, status: 'open',      createdAt: '2026-02-01' },
+  { id: 4, total: 300, status: 'shipped',   createdAt: '2026-05-20' },
+]
+
+const isMatch = toPredicate(spec)          // (row) => boolean
+const visibleRows = orders.filter(isMatch)
+// → [
+//     { id: 2, total: 150, status: 'shipped', createdAt: '2026-03-10' },
+//     { id: 4, total: 300, status: 'shipped', createdAt: '2026-05-20' },
+//   ]
+// id 1 dropped (total not > 100); id 3 dropped (status not 'shipped').
+// Order is the source order — toPredicate never sorts.
+```
+
+Because it is a plain function, you can reuse and compose it:
+
+```ts
+const isMatch = toPredicate(spec)
+
+orders.some(isMatch)            // any matches?
+orders.find(isMatch)            // first match
+const count = orders.filter(isMatch).length
+```
+
+## See also
+
+- [`applyToArray`](/query/appliers/apply-to-array/) — filter **and** sort in one call.
+- [`toSQL`](/query/appliers/to-sql/) — push the same spec to a database instead.
+- [`toTanStackTableState`](/query/appliers/to-tanstack-table/) — drive a TanStack Table.
+- [Query Playground](/query-playground/) — try it live, offline.
