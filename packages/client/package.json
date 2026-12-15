@@ -1,6 +1,6 @@
 {
   "name": "@construe/client",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -21,13 +21,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@construe/engine": "workspace:*",
     "@construe/shared": "workspace:*"
   },
-  "peerDependencies": {
-    "@construe/engine": "workspace:*"
-  },
   "devDependencies": {
-    "@construe/engine": "workspace:*",
     "@construe/form": "workspace:*",
     "typescript": "^5.5.4",
     "vitest": "^3"
