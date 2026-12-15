@@ -1,5 +1,22 @@
 # @construe/example-mui
 
+## 0.0.3
+
+### Patch Changes
+
+- Updated dependencies [7586d7d]
+- Updated dependencies [0c433b5]
+- Updated dependencies [0c433b5]
+- Updated dependencies [ec92ec6]
+- Updated dependencies [ec92ec6]
+- Updated dependencies [ec92ec6]
+- Updated dependencies [ec92ec6]
+  - @construe/engine@0.2.0
+  - @construe/form@0.2.0
+  - @construe/shared@0.2.0
+  - @construe/provider-openai@0.2.0
+  - @construe/adapter-react-hook-form@0.2.0
+
 ## 0.0.2
 
 ### Patch Changes
