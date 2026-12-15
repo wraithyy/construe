@@ -112,6 +112,7 @@ export default defineConfig({
             { label: "Models & registry", link: "/engine/models/" },
             { label: "Providers", link: "/engine/providers/" },
             { label: "Confidence tiers", link: "/engine/confidence-tiers/" },
+            { label: "Extras", link: "/engine/extras/" },
             { label: "Errors & timeouts", link: "/engine/errors/" },
             { label: "Packages", link: "/engine/packages/" },
           ],
@@ -121,6 +122,7 @@ export default defineConfig({
           items: [
             { label: "Overview", link: "/form/overview/" },
             { label: "Conditional rules", link: "/form/rules/" },
+            { label: "Live suggestions", link: "/form/suggestions/" },
             {
               label: "Form adapters",
               items: [
@@ -158,6 +160,7 @@ export default defineConfig({
           label: "Construe Query",
           items: [
             { label: "Overview", link: "/query/overview/" },
+            { label: "Over HTTP", link: "/query/server/" },
             {
               label: "Appliers",
               items: [

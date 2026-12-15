@@ -36,6 +36,7 @@ packages/ (@construe/* scope)
   engine/           # Kernel: model registry, provider interface, parser, rule engine
   form/             # Construe Form: <ConstrueForm />, hooks, React renderer
   query/            # Construe Query: intent→query spec (reuses engine); ships toPredicate, toSorter, applyToArray, toSQL, validateQuerySpec. TanStack Table and AG Grid appliers are docs recipes
+  suggest/          # Live "suggest while typing" mode: one cheap provider, no tier escalation (reuses engine)
   adapter-tanstack-form/  # TanStack Form integration
   adapter-react-hook-form/  # React Hook Form integration
   provider-openai/  # OpenAI adapter; OpenAI-compatible endpoints via baseURL
@@ -101,6 +102,8 @@ retry, timeout and abort behaviour.
   confidence: number
 }
 ```
+
+Declared `extras` (`ExtraDefinition`) come back as `resolution.extras: Record<string, string>` in the same call. `text` extras are untrusted model output: render as plain text only. Suggest mode returns `IntentSuggestion` (`modelId`, `confidence`, `missingFields`, optional `extras`).
 
 ## Public API Shape
 

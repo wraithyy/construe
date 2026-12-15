@@ -18,8 +18,11 @@ export type {
 } from "./field-frame.js";
 export { FieldFrame } from "./field-frame.js";
 export { FieldRenderer } from "./field-renderer.js";
+export { pickHintExtra } from "./hint-extra.js";
 export type { IntentInputProps } from "./intent-input.js";
 export { IntentInput } from "./intent-input.js";
+export type { IntentSuggestionHintProps } from "./intent-suggestion-hint.js";
+export { IntentSuggestionHint } from "./intent-suggestion-hint.js";
 export type { ConstrueFormLabels } from "./labels.js";
 export { DEFAULT_LABELS, resolveLabels } from "./labels.js";
 // Form types
@@ -37,6 +40,11 @@ export type {
   UseConstrueFormReturn,
 } from "./types.js";
 export { useConstrueForm } from "./use-construe-form.js";
+export type {
+  UseIntentSuggestionOptions,
+  UseIntentSuggestionReturn,
+} from "./use-intent-suggestion.js";
+export { useIntentSuggestion } from "./use-intent-suggestion.js";
 export type { LiveRules } from "./use-live-rules.js";
 export { useLiveRules } from "./use-live-rules.js";
 export type {
@@ -44,5 +52,7 @@ export type {
   UseSubmissionReturn,
 } from "./use-submission.js";
 export { useSubmission } from "./use-submission.js";
+export type { UseSuggestionHintOptions } from "./use-suggestion-hint.js";
+export { useSuggestionHint } from "./use-suggestion-hint.js";
 export type { SubmissionResult } from "./validate-submission.js";
 export { pickFieldValues, validateSubmission } from "./validate-submission.js";

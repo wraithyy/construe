@@ -1,4 +1,9 @@
-import type { AiProvider, AiProviderInput, Model } from "@construe/engine";
+import type {
+  AiProvider,
+  AiProviderInput,
+  Model,
+  ProviderPricing,
+} from "@construe/engine";
 import {
   DEFAULT_MAX_OUTPUT_TOKENS,
   ENVELOPE_JSON_SCHEMA,
@@ -35,6 +40,11 @@ export interface VercelProviderOptions {
    * model-provider agnostic.
    */
   model: LanguageModel;
+  /**
+   * Price per million tokens. When set, `usage.cost` is filled from the token
+   * counts the API reports.
+   */
+  pricing?: ProviderPricing;
   /** Total time budget; the in-flight request is aborted. The AI SDK keeps its own retry policy. */
   timeoutMs?: number;
   /**

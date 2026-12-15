@@ -16,6 +16,14 @@ The HTTP handlers (`createConstrueFormRoute` and its framework wrappers, and the
 Every accepted request spends LLM tokens. Put them behind your own authentication
 and rate limiting. The `authorize` hook is the place to check the caller.
 
+This applies to the suggest route too (`createConstrueSuggestRoute`,
+`createConstrueSuggestServerFnHandlers`, and the `suggest` option of the sidecar). The
+browser calls it on every pause in typing, so it is the most expensive endpoint
+to leave open. See [Live suggestions](/form/suggestions/#cost-and-abuse).
+
+Token usage and cost are sent to a caller only when the request asks with
+`"usage": true`. Set `allowUsage: false` on a route to never send them.
+
 ## Data sent to the AI provider
 
 Each resolution sends the following to the provider you configured:
@@ -24,13 +32,31 @@ Each resolution sends the following to the provider you configured:
 - the registered models: `id`, `label`, `description`, `useCases`, and each
   field's `id`, `label`, `type`, `required`, `description` and option values;
 - the `context` object, if you pass one (and, over HTTP, only when
-  `allowClientContext` is enabled).
+  `allowClientContext` is enabled);
+- the `instruction` of each declared [extra](/engine/extras/).
+
+Suggest mode sends the same model metadata on every typing pause, except the
+field option values, which it removes.
 
 The model `schema` and the rule definitions are not sent. Do not put personal
 data in model or field descriptions unless your provider agreement covers it. Check
 the retention and training terms of the provider you use. The Construe packages
 do not persist prompts or replies themselves; logging is your choice (see the
 production checklist).
+
+## Client and server context
+
+Two kinds of extra context can reach the model prompt, and they carry different
+trust:
+
+- **Client `context`** comes from the request body, so the browser controls it. The
+  routes drop it unless `allowClientContext: true` is set. When it is set, the
+  `maxContextBytes` limit applies. Enable it only for data that a user could type
+  anyway, and keep it out of anything that must be trusted.
+- **Server context** is set by your `context` option, from data your server read,
+  such as a session. The model is told that it is reference data, but the prompt
+  still treats it as data, not instructions. Build it only from server-side
+  sources. See [Trusted server context](/deploy/server-side/#trusted-server-context).
 
 ## Prompt injection
 
@@ -108,6 +134,56 @@ substitute for access control on who can create or change a model.
 - The engine cannot tell an injected instruction from a legitimate one. Prompt
   injection cannot be ruled out.
 
+### What a successful injection can still do
+
+Assume an attacker can make the model follow instructions hidden in the prompt.
+The checks above bound the result to valid, declared output, and inside those
+bounds the attacker is free:
+
+- **Read back anything that is in the prompt.** The model can copy the
+  [server context](/deploy/server-side/), the model and field descriptions, or the
+  instructions of your extras into a text field or a `text` extra, and that
+  travels to the browser. Put only data in server context that the signed-in
+  user is allowed to see. Internal scores, staff notes and other people's data do
+  not belong there.
+- **Pick any allowed value.** An `enum` extra such as `route` or `urgency`, a
+  select field, and the chosen model can all be steered to any of their declared
+  options. Use them for triage and convenience. Never let them decide
+  authorization, approval, payout or fraud handling on their own.
+- **Write any text into text fields and `text` extras.** It is shown to the same
+  user as plain text, so the harm stays with them, but do not forward it to
+  staff tools, emails or other systems as if it were trusted.
+- **Report a high `confidence`.** Confidence is model output. An inflated value
+  skips [tier escalation](/engine/confidence-tiers/); do not read it as proof
+  that the result is correct.
+- **Spend tokens.** Input size is capped, request rate is not. Rate limiting is
+  yours to add in `authorize`.
+
+Two things are outside the library altogether. The server does not re-check a
+submitted form: rules and validation run in the browser, so validate the payload
+again on your backend. And a custom field renderer that inserts a value as HTML
+removes the text-only guarantee.
+
+The hardening is covered by unit tests of the output handling. It has not been
+measured against adversarial prompts on real models, and smaller models follow
+instructions loosely in both directions. If the outcome matters, test your own
+models and prompts with hostile input before you rely on it.
+
+## Extras and suggestions
+
+[Extras](/engine/extras/) add model-written outputs to a resolution, and
+[suggestions](/form/suggestions/) add a second, cheaper LLM call on every typing
+pause. Both follow the same rules as the rest of the output:
+
+- Extras and their instructions are defined on the server. The browser cannot add
+  or change them.
+- An `enum` extra is kept only when it equals one of its `options`. Use it for
+  anything code branches on.
+- A `text` extra is sanitised and truncated, but it is still untrusted. Render it
+  as text only, never as HTML, a URL or a redirect target.
+- The suggest endpoint needs its own rate limit in `authorize`. Client-side
+  debouncing reduces traffic but does not limit it.
+
 ## API keys
 
 Provider keys must never be in browser code. The built-in providers take an
@@ -131,7 +207,10 @@ them out of it.
 - [ ] The route sits behind authentication: `authorize` returns `false` for
       anonymous callers, or your framework middleware does it.
 - [ ] Rate limiting is applied per user or per client, with a cost-aware budget,
-      because every accepted request calls the provider.
+      because every accepted request calls the provider. The suggest route gets
+      its own limit, since it runs on every typing pause.
+- [ ] Extras and suggestion tips are rendered as text. Values that code branches
+      on are `enum` extras, not `text`.
 - [ ] Provider keys are loaded from the environment or a secrets manager on the
       server only. They are not in the repository, in the browser bundle, or in
       `context`.
@@ -144,6 +223,10 @@ them out of it.
       backend validates the submitted payload again before it saves or acts on it.
 - [ ] Authorization and business rules are enforced on the backend. Hidden fields
       and rules are a usability feature, not a control.
+- [ ] Server context holds only data the signed-in user may see. Assume the
+      model can be made to repeat anything in the prompt.
+- [ ] No decision with consequences (approval, payout, access, fraud routing)
+      rests on an `enum` extra, the chosen model or `confidence` alone.
 - [ ] CORS is limited to your application's origin. On Hono, pass that origin to
       `cors({ origin })`; the bare `cors()` default allows any origin.
 - [ ] The data-processing terms of the chosen AI provider cover the prompts and
@@ -167,3 +250,5 @@ them out of it.
 | Keys in error messages | `secrets` scrubbed by `runProviderCall`; route sends fixed messages only |
 | Malformed AI response passed to app | `PARSE` error, and the next tier is tried when there is one |
 | SQL injection through a query | Parameterized `toSQL`, validated identifiers, whitelisted clauses |
+| Model text rendered as markup or used as a link | `text` extras and suggestion tips are plain text; branch only on `enum` extras |
+| Suggest endpoint spends tokens on every typing pause | Client debounce and abort; `authorize` with rate limiting on the server |

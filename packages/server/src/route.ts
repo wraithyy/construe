@@ -2,8 +2,30 @@ import type { ConstrueFormEngine } from "@construe/engine";
 import {
   ConstrueFormError,
   type ConstrueFormErrorCode,
+  type ConstrueSuggestEngine,
   serializeResolution,
 } from "@construe/shared";
+
+/** JSON-serialisable value; what a server function may return over the wire. */
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+
+/**
+ * The part of a query engine the route needs. Structural on purpose so this
+ * package does not depend on `@construe/query`; its `ConstrueQueryEngine`
+ * satisfies it.
+ */
+export interface QueryResolverLike {
+  resolve(
+    input: string,
+    options?: { context?: Record<string, unknown>; signal?: AbortSignal }
+  ): Promise<{ modelId: string; spec: unknown; usage?: unknown }>;
+}
 
 export type ConstrueFormRouteHandler = (req: Request) => Promise<Response>;
 
@@ -25,6 +47,12 @@ export interface ConstrueFormRouteOptions {
    * so an untrusted client could use it for prompt injection.
    */
   allowClientContext?: boolean;
+  /**
+   * Let a request ask for token usage and cost with `"usage": true`. Default
+   * true. Set to false to never send usage to callers; the flag is then
+   * ignored and server-side hooks still see usage.
+   */
+  allowUsage?: boolean;
   /** Maximum request body size in bytes, enforced while streaming. Default 16384. */
   maxBodyBytes?: number;
   /** Maximum serialized size of `context` in bytes. Default 4096. */
@@ -44,6 +72,20 @@ export interface ConstrueFormRouteHandlerOptions
   authorize?: (
     request: Request
   ) => boolean | Response | Promise<boolean | Response>;
+  /**
+   * Supplies SERVER-TRUSTED context for the model, e.g. the signed-in
+   * customer's profile, read from the request's session. Called once per valid
+   * request and passed to the engine as `serverContext`.
+   *
+   * Not to be confused with the `context` field of the request body: that one
+   * comes from the client, is forwarded as the engine's `context` only when
+   * `allowClientContext` is on, and is never merged with this one. Return only
+   * data the server itself produced. If the callback throws, the error goes to
+   * `onError` and the client gets a generic 500.
+   */
+  context?: (
+    request: Request
+  ) => Record<string, unknown> | Promise<Record<string, unknown>>;
   /**
    * Called with the real error (never sent to the client) so the host app can
    * log it. Exceptions thrown by the hook are swallowed.
@@ -142,6 +184,23 @@ async function readLimited(req: Request, max: number): Promise<string | null> {
 export interface ValidatedInput {
   context?: Record<string, unknown>;
   prompt: string;
+  /** Present only when the request asked for token usage in the response. */
+  usage?: true;
+}
+
+/**
+ * Token usage and cost are returned only to a request that asks for them
+ * (`"usage": true` in the body): most browsers have no use for the numbers.
+ */
+export function applyUsage<T extends { usage?: unknown }>(
+  body: T,
+  input: ValidatedInput
+): Omit<T, "usage"> | T {
+  if (input.usage) {
+    return body;
+  }
+  const { usage: _dropped, ...rest } = body;
+  return rest;
 }
 
 type InputResult =
@@ -162,7 +221,14 @@ export function validateInput(
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return bad("Body must be a JSON object");
   }
-  const { prompt, context } = body as Record<string, unknown>;
+  const { prompt, context, usage } = body as Record<string, unknown>;
+  if (usage !== undefined && typeof usage !== "boolean") {
+    return bad("usage must be a boolean");
+  }
+  const wantsUsage =
+    usage === true && options.allowUsage !== false
+      ? { usage: true as const }
+      : {};
   if (typeof prompt !== "string" || prompt.trim().length === 0) {
     return bad("prompt must be a non-empty string");
   }
@@ -172,7 +238,7 @@ export function validateInput(
   }
 
   if (options.allowClientContext !== true || context === undefined) {
-    return { ok: true, input: { prompt } };
+    return { ok: true, input: { prompt, ...wantsUsage } };
   }
   if (
     typeof context !== "object" ||
@@ -187,7 +253,11 @@ export function validateInput(
   }
   return {
     ok: true,
-    input: { prompt, context: context as Record<string, unknown> },
+    input: {
+      prompt,
+      context: context as Record<string, unknown>,
+      ...wantsUsage,
+    },
   };
 }
 
@@ -243,19 +313,13 @@ async function parseBody(
 }
 
 /**
- * Creates a Web Fetch API handler for server-side intent resolution.
- *
- * Request: `POST` with `Content-Type: application/json` and body
- * `{ "prompt": string, "context"?: object }`.
- * Errors: `{ "error": { "code": string, "message": string } }` with a fixed,
- * generic message; see the package README for the status mapping.
- *
- * The handler does no authentication or rate limiting of its own. Use
- * `authorize` or put it behind your framework's middleware.
+ * Everything except the engine call: method, auth, content type, body limit,
+ * input validation, error mapping and headers. Shared so the resolve and
+ * suggest routes cannot drift apart on hardening.
  */
-export function createConstrueFormRoute(
-  engine: ConstrueFormEngine,
-  options: ConstrueFormRouteHandlerOptions = {}
+function createJsonPostRoute(
+  options: ConstrueFormRouteHandlerOptions,
+  run: (input: ValidatedInput, request: Request) => Promise<{ usage?: unknown }>
 ): ConstrueFormRouteHandler {
   return async (req: Request): Promise<Response> => {
     if (req.method !== "POST") {
@@ -289,14 +353,10 @@ export function createConstrueFormRoute(
     if (!checked.ok) {
       return errorResponse(checked.status, checked.code, checked.message);
     }
-    const { prompt, context } = checked.input;
 
     try {
-      const resolution = await engine.resolveIntent(prompt, {
-        signal: req.signal,
-        ...(context === undefined ? {} : { context }),
-      });
-      return Response.json(serializeResolution(resolution), {
+      const body = applyUsage(await run(checked.input, req), checked.input);
+      return Response.json(body, {
         headers: SECURITY_HEADERS,
       });
     } catch (error) {
@@ -305,4 +365,115 @@ export function createConstrueFormRoute(
       return errorResponse(info.status, info.code, info.message);
     }
   };
+}
+
+/**
+ * Creates a Web Fetch API handler for server-side intent resolution.
+ *
+ * Request: `POST` with `Content-Type: application/json` and body
+ * `{ "prompt": string, "context"?: object, "usage"?: boolean }`. Token usage
+ * is left out of the response unless `usage` is `true`.
+ * Errors: `{ "error": { "code": string, "message": string } }` with a fixed,
+ * generic message; see the package README for the status mapping.
+ *
+ * The handler does no authentication or rate limiting of its own. Use
+ * `authorize` or put it behind your framework's middleware.
+ */
+export function createConstrueFormRoute(
+  engine: ConstrueFormEngine,
+  options: ConstrueFormRouteHandlerOptions = {}
+): ConstrueFormRouteHandler {
+  return createJsonPostRoute(options, async ({ prompt, context }, req) => {
+    const serverContext = await readServerContext(options, req);
+    return serializeResolution(
+      await engine.resolveIntent(prompt, {
+        signal: req.signal,
+        ...(context === undefined ? {} : { context }),
+        ...(serverContext === undefined ? {} : { serverContext }),
+      })
+    );
+  });
+}
+
+/** Query options: the query resolver takes no server context, so that knob is gone. */
+export type ConstrueQueryRouteHandlerOptions = Omit<
+  ConstrueFormRouteHandlerOptions,
+  "context"
+>;
+
+/**
+ * Creates a Web Fetch API handler for natural-language query resolution.
+ *
+ * Same request shape, limits, auth and error mapping as
+ * `createConstrueFormRoute`; the response is `{ modelId, spec, usage? }` with
+ * `usage` only when the request asked for it. Client `context` is forwarded
+ * only when `allowClientContext` is on.
+ */
+export function createConstrueQueryRoute(
+  engine: QueryResolverLike,
+  options: ConstrueQueryRouteHandlerOptions = {}
+): ConstrueFormRouteHandler {
+  return createJsonPostRoute(options, ({ prompt, context }, req) =>
+    engine.resolve(prompt, {
+      signal: req.signal,
+      ...(context === undefined ? {} : { context }),
+    })
+  );
+}
+
+async function readServerContext(
+  options: ConstrueFormRouteHandlerOptions,
+  req: Request
+): Promise<Record<string, unknown> | undefined> {
+  if (!options.context) {
+    return;
+  }
+  try {
+    return await options.context(req);
+  } catch (error) {
+    // Wrapped so a ConstrueFormError thrown by the callback cannot leak its
+    // code to the client; the original stays reachable through `cause`.
+    throw new Error("Server context callback failed", { cause: error });
+  }
+}
+
+// Lower than the resolve default: this route is hit on every typing pause, so
+// the prompt size is the main lever on what one anonymous request can cost.
+const DEFAULT_SUGGEST_MAX_PROMPT_LENGTH = 500;
+
+/**
+ * Suggest options: client context is never accepted, so its knobs are gone.
+ * `maxPromptLength` defaults to 500 here; longer text gets a 413.
+ */
+export type ConstrueSuggestRouteHandlerOptions = Omit<
+  ConstrueFormRouteHandlerOptions,
+  "allowClientContext" | "context" | "maxContextBytes"
+>;
+
+/**
+ * Creates a Web Fetch API handler for live suggestions while the user types.
+ *
+ * Same request shape and error mapping as `createConstrueFormRoute`, but the
+ * body is only `{ "prompt": string, "usage"?: boolean }`; any `context` is
+ * ignored. The response is the `IntentSuggestion` as JSON, without `usage`
+ * unless the request asked for it.
+ *
+ * This endpoint is hit on every typing pause, so `authorize` with rate
+ * limiting matters even more here than on the resolve route: each call costs
+ * LLM tokens and there is no built-in throttle.
+ */
+export function createConstrueSuggestRoute(
+  engine: ConstrueSuggestEngine,
+  options: ConstrueSuggestRouteHandlerOptions = {}
+): ConstrueFormRouteHandler {
+  // Forced off after the spread so a cast-in option cannot re-enable it.
+  return createJsonPostRoute(
+    {
+      ...options,
+      allowClientContext: false,
+      maxPromptLength:
+        options.maxPromptLength ?? DEFAULT_SUGGEST_MAX_PROMPT_LENGTH,
+    },
+    ({ prompt }, req) => engine.suggest(prompt, { signal: req.signal })
+  );
 }

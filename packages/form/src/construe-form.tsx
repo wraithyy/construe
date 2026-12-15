@@ -2,6 +2,7 @@ import type { FormEvent, ReactElement } from "react";
 import { useEffect, useId } from "react";
 import { FieldFrame } from "./field-frame.js";
 import { FieldRenderer } from "./field-renderer.js";
+import { pickHintExtra } from "./hint-extra.js";
 import { IntentInput } from "./intent-input.js";
 import { resolveLabels } from "./labels.js";
 import type {
@@ -10,6 +11,7 @@ import type {
   FieldDefinition,
 } from "./types.js";
 import { useConstrueForm } from "./use-construe-form.js";
+import { useSuggestionHint } from "./use-suggestion-hint.js";
 
 /**
  * Intent-driven form: shows an intent input (unless `prompt` is set), resolves
@@ -25,10 +27,12 @@ import { useConstrueForm } from "./use-construe-form.js";
 export function ConstrueForm({
   components,
   engine,
+  hintExtra,
   labels: labelOverrides,
   onSubmit,
   onSubmitError,
   prompt,
+  suggest,
 }: ConstrueFormProps): ReactElement {
   const formId = useId();
   const labels = resolveLabels(labelOverrides);
@@ -55,6 +59,15 @@ export function ConstrueForm({
     onSubmitError,
   });
 
+  const suggestion = useSuggestionHint({
+    engine,
+    hidden: status === "loading",
+    hintExtra,
+    labels,
+    // Controlled mode has no typing, so the hook gets no engine and stays idle.
+    suggest: prompt === undefined ? suggest : undefined,
+  });
+
   useEffect(() => {
     if (prompt) {
       resolve(prompt).catch(() => undefined);
@@ -66,6 +79,7 @@ export function ConstrueForm({
     prompt === undefined ? (
       <IntentInput
         busy={status === "loading"}
+        {...suggestion}
         labels={labels}
         onSubmit={(text) => {
           // refine falls back to resolve while nothing is resolved yet.
@@ -105,6 +119,7 @@ export function ConstrueForm({
     );
   }
 
+  const hint = pickHintExtra(resolution, hintExtra);
   const visibleFields = model.fields.filter(
     (f: FieldDefinition) => !hiddenFields.has(f.id)
   );
@@ -123,6 +138,7 @@ export function ConstrueForm({
   return (
     <>
       {intent}
+      {hint && <p data-testid="construe-hint">{hint}</p>}
       {/* noValidate: our own validation shows accessible, localizable messages. */}
       <form
         aria-busy={isSubmitting}

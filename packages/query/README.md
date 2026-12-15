@@ -115,7 +115,7 @@ toSQL(spec: QuerySpec, opts?): { text, params }          // parameterized, injec
 validateQuerySpec(raw: unknown, model: QueryModel): QuerySpec
 
 // several models: resolve() also reports which model matched the input
-engine.resolve(input, options?): Promise<QueryResolution>   // { modelId, spec }
+engine.resolve(input, options?): Promise<QueryResolution>   // { modelId, spec, usage? }
 ```
 
 ### Several models
@@ -123,6 +123,15 @@ engine.resolve(input, options?): Promise<QueryResolution>   // { modelId, spec }
 Pass `models` instead of `model` (not both) to let the provider pick the table the
 input is about. `engine.resolve()` returns `{ modelId, spec }`, with the spec
 validated against that model. With one model, `parse()` is enough.
+
+### Resolving on the server
+
+Resolve with `createConstrueQueryRoute` or `createConstrueQueryServerFnHandlers` from
+`@construe/server`. The response is `{ modelId, spec, usage? }`. In the browser, pick
+the model by `modelId` and run `validateQuerySpec(spec, model)` before applying the
+spec. `engine.resolve()` also returns `usage` (tokens and cost, summed over the
+attempted tiers) when the provider reports it. The docs site has a full recipe under
+"Query over HTTP".
 
 ### Re-validating a spec you did not get from the model
 
@@ -155,7 +164,7 @@ AG Grid `/query/appliers/to-ag-grid/`, URL params `/query/appliers/to-url-params
 - `QueryFilter` — `{ field, operator, value }`.
 - `QuerySort` — `{ field, direction }`.
 - `QuerySpec` — `{ filters, sort?, confidence, dropped? }`; `dropped` lists rejected clauses as `DroppedClause`.
-- `QueryResolution` — `{ modelId, spec }`, returned by `engine.resolve()`.
+- `QueryResolution` — `{ modelId, spec, usage? }`, returned by `engine.resolve()`. `usage` is the token count (and cost, when the provider reports it) summed over every attempted tier.
 
 ## Usage
 

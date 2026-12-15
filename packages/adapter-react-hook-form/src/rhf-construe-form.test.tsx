@@ -61,7 +61,8 @@ describe("RHFConstrueForm", () => {
     render(<RHFConstrueForm engine={engine} prompt="I need to file a claim" />);
     await waitFor(() => screen.getByTestId("rhf-construe-form"));
     const nameInput = screen.getByLabelText("Full Name") as HTMLInputElement;
-    expect(nameInput.value).toBe("Jane Doe");
+    // React Hook Form seeds values in an effect after the form mounts.
+    await waitFor(() => expect(nameInput.value).toBe("Jane Doe"));
   });
 
   it("does not render fields hidden by a rule", async () => {
@@ -389,5 +390,82 @@ describe("RHFConstrueForm intent input and refine", () => {
   it("renders no input in controlled mode", () => {
     render(<RHFConstrueForm engine={makeEngine()} prompt="" />);
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+});
+
+describe("RHFConstrueForm hintExtra", () => {
+  const withExtras = (extras: Record<string, string>) =>
+    makeEngine({
+      resolveIntent: vi.fn().mockResolvedValue({ ...mockResolution, extras }),
+    });
+
+  it("shows the chosen extra as a hint", async () => {
+    const engine = withExtras({ hint: "I prefilled the date." });
+    render(<RHFConstrueForm engine={engine} hintExtra="hint" prompt="go" />);
+    const hint = await screen.findByTestId("construe-hint");
+    expect(hint.textContent).toBe("I prefilled the date.");
+  });
+
+  it("renders no hint when hintExtra is not set", async () => {
+    const engine = withExtras({ hint: "I prefilled the date." });
+    render(<RHFConstrueForm engine={engine} prompt="go" />);
+    await screen.findByTestId("rhf-construe-form");
+    expect(screen.queryByTestId("construe-hint")).toBeNull();
+  });
+
+  it("renders no hint when the resolution lacks the extra", async () => {
+    const engine = withExtras({ other: "text" });
+    render(<RHFConstrueForm engine={engine} hintExtra="hint" prompt="go" />);
+    await screen.findByTestId("rhf-construe-form");
+    expect(screen.queryByTestId("construe-hint")).toBeNull();
+  });
+
+  it("ignores prototype members such as constructor", async () => {
+    const engine = withExtras({});
+    render(
+      <RHFConstrueForm engine={engine} hintExtra="constructor" prompt="go" />
+    );
+    await screen.findByTestId("rhf-construe-form");
+    expect(screen.queryByTestId("construe-hint")).toBeNull();
+  });
+
+  it("renders markup in the hint as literal text", async () => {
+    const engine = withExtras({ hint: "<b>x</b>" });
+    render(<RHFConstrueForm engine={engine} hintExtra="hint" prompt="go" />);
+    const hint = await screen.findByTestId("construe-hint");
+    expect(hint.textContent).toBe("<b>x</b>");
+    expect(hint.querySelector("b")).toBeNull();
+  });
+});
+
+describe("RHFConstrueForm suggest", () => {
+  const suggestion = {
+    modelId: "claim",
+    confidence: 0.9,
+    missingFields: ["email"],
+  };
+
+  it("shows a live suggestion after a typing pause", async () => {
+    const suggest = { suggest: vi.fn().mockResolvedValue(suggestion) };
+    render(<RHFConstrueForm engine={makeEngine()} suggest={suggest} />);
+    await userEvent.type(screen.getByRole("textbox"), "I want to file a claim");
+    await waitFor(() =>
+      expect(screen.getByTestId("construe-suggestion").textContent).toBe(
+        "Looks like: Claim Consider adding: Email"
+      )
+    );
+    expect(suggest.suggest).toHaveBeenCalledWith(
+      "I want to file a claim",
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+  });
+
+  it("makes no request in controlled mode", async () => {
+    const suggest = { suggest: vi.fn().mockResolvedValue(suggestion) };
+    render(
+      <RHFConstrueForm engine={makeEngine()} prompt="go" suggest={suggest} />
+    );
+    await act(() => new Promise((r) => setTimeout(r, 600)));
+    expect(suggest.suggest).not.toHaveBeenCalled();
   });
 });

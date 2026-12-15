@@ -14,8 +14,10 @@ export type {
 } from "./standard-schema.js";
 export { isStandardSchema, validateStandard } from "./standard-schema.js";
 export type {
+  ConstrueSuggestEngine,
   InferSchemaOutput,
   IntentResolution,
+  IntentSuggestion,
   TierAttempt,
   TierEscalationReason,
 } from "./types.js";

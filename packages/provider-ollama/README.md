@@ -37,6 +37,7 @@ const resolution = await engine.resolveIntent("user intent");
 | `maxOutputTokens` | `number` | `2048` | Cap on the reply length. A truncated reply fails with `PARSE` |
 | `retries` | `number` | 0 | Extra attempts for transient failures only (network, HTTP 408/409/429/5xx) |
 | `timeoutMs` | `number` | none | Total time budget across attempts; the in-flight request is aborted and fails with `TIMEOUT` |
+| `pricing` | `{ inputPerMTok, outputPerMTok }` | none | Prices per million tokens; fills `usage.cost` when the SDK reports none. Local models usually need none |
 
 
 

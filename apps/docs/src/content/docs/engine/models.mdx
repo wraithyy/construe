@@ -55,7 +55,7 @@ The engine itself has no schema-library dependency.
 | `schema` | `StandardSchemaV1` (optional) | Validates the AI's `values`. Without it, values are passed through unvalidated. |
 | `fields` | `FieldDefinition[]` | Ordered list of fields. Sent to the AI and rendered by the form. |
 | `rules` | `Rule[]` | Conditional logic. See [Conditional rules](/form/rules/). |
-| `task` | `ModelTask` (optional) | Replaces the default instructions for non-form domains. Used by [Construe Query](/query/overview/). |
+| `task` | `ModelTask` (optional) | Replaces the default instructions for non-form domains: `role`, `valuesInstruction`, and `omitFieldRelevance` (tells the model to return an empty `fieldRelevance` when the task never reads it). Used by [Construe Query](/query/overview/). |
 
 ## Field definition
 
@@ -97,6 +97,19 @@ are not declared in `fields` are removed by the engine before validation, so the
 schema only sees declared fields. A value that does not fit its field's type or
 options is removed as well. Models with a `task` are the exception, because their
 values are not keyed by field id.
+
+## Engine-level prompt options
+
+`createConstrueForm` accepts two options that shape the prompt for every model:
+
+- `task` re-frames the whole engine for a non-form domain. It replaces the default
+  instructions, and it takes precedence over a model's own `task`. An engine-level
+  `task` does **not** turn off whitelisting: `values` are still limited to the
+  declared fields of each model. Only a model that carries its own `task` is exempt,
+  as described above.
+- `maxContextChars` caps the JSON of each context block in the prompt (client and
+  server context). The default is 2000 characters. Longer blocks are cut and marked
+  `[truncated]`.
 
 ## Multiple models
 

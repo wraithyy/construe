@@ -40,6 +40,7 @@ const result = await engine.resolveIntent("user intent here", {
 | --- | --- | --- |
 | `endpoint` | required | Server route accepting `POST { prompt }` |
 | `timeoutMs` | `30000` | Aborts the request and throws `TIMEOUT` |
+| `usage` | `false` | Sends `"usage": true` so the server includes token usage and cost in the response |
 | `headers` | none | Object, or `() => headers \| Promise<headers>` called per request (fresh CSRF/auth tokens) |
 | `credentials` | fetch default | Passed to `fetch` (`"include"` for cookie auth) |
 | `fetch` | `globalThis.fetch` | Custom fetch |
@@ -57,11 +58,22 @@ server's `{ error: { code, message } }` body, falling back to `PROVIDER`.
 Server text is length-capped and non-JSON bodies are never surfaced. The legacy
 `{ error: string }` body is still understood.
 
+## Suggest client
+
+`createClientConstrueSuggest({ endpoint })` posts `{ prompt }` to a suggest route
+(`createConstrueSuggestRoute` or the sidecar's `suggest` option) and returns an
+object with `suggest(text, { signal? })`. It takes the same transport options as
+the form client (`headers`, `credentials`, `fetch`) and a `timeoutMs` (default
+10000). It does not debounce: `useIntentSuggestion` in `@construe/form` does that,
+with a 500 ms delay and a 10-character minimum. Pass the returned object to
+`ConstrueForm`'s `suggest` prop.
+
 ## API
 
 | Export | Purpose |
 | --- | --- |
 | `createClientConstrueForm(config)` | Client engine factory |
+| `createClientConstrueSuggest(config)` | Client for the suggest route |
 
 ## See also
 

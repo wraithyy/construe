@@ -1,0 +1,92 @@
+---
+title: Query over HTTP
+description: Resolve a natural-language query on the server, send the QuerySpec to the browser, and re-validate it there before applying it.
+---
+
+The provider key stays on the server, so the query is resolved there. The browser
+receives a `QuerySpec` and applies it to data it already has. The browser does not
+trust the response: it checks the spec again with `validateQuerySpec` before
+applying it, because a spec is only data that came over the network.
+
+## Server: resolve the query
+
+`createConstrueQueryRoute` returns a Web Fetch handler. It takes
+`{ "prompt": string, "context"?: object, "usage"?: boolean }` and responds with
+`{ modelId, spec, usage? }`. The same limits, auth hook and error shape as
+`createConstrueFormRoute` apply, and the route is unauthenticated by default.
+
+```typescript
+// server/query.ts (server only)
+import { createConstrueQuery } from '@construe/query'
+import { openaiProvider } from '@construe/provider-openai'
+import { createConstrueQueryRoute } from '@construe/server'
+import { ordersModel } from '../shared/orders-model'
+
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) throw new Error('OPENAI_API_KEY is not set')
+
+const queryEngine = createConstrueQuery({
+  model: ordersModel,
+  provider: openaiProvider({ apiKey }),
+})
+
+export const queryHandler = createConstrueQueryRoute(queryEngine, {
+  authorize: async (request) => (await isSignedIn(request)) === true, // your check
+})
+```
+
+`queryEngine.resolve(prompt)` returns the same `{ modelId, spec, usage? }` in
+server code. `usage` sums tokens and cost over every attempted tier, and it is
+present only when the provider reports usage.
+
+Mount `queryHandler` on a POST route, as you would `createConstrueFormRoute`. For
+TanStack Start, `createConstrueQueryServerFnHandlers(queryEngine)` gives you the
+validator and handler for a server function with the same result. See [TanStack Start](/deploy/server-tanstack-start/).
+
+## Browser: validate, then apply
+
+`ordersModel` is plain data, so the browser can import the same definition from a
+shared module. The browser needs it to validate the spec.
+
+```typescript
+// browser
+import { applyToArray, validateQuerySpec, type QueryModel } from '@construe/query'
+import { ordersModel } from '../shared/orders-model'
+
+const models: QueryModel[] = [ordersModel] // every model the server can pick
+
+// Order is your row type.
+export async function runQuery(prompt: string, rows: Order[]) {
+  const res = await fetch('/api/query', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ prompt }),
+  })
+  if (!res.ok) throw new Error(`query failed: ${res.status}`)
+
+  const body: { modelId: string; spec: unknown } = await res.json()
+  const model = models.find((m) => m.id === body.modelId)
+  if (!model) throw new Error(`unknown query model: ${body.modelId}`)
+
+  // Re-validate: the spec must match the model's whitelist before it is applied.
+  const spec = validateQuerySpec(body.spec, model)
+  return applyToArray(rows, spec)
+}
+```
+
+`validateQuerySpec(raw, model)` applies the same whitelist as the resolver, so a
+clause that the model does not allow is removed. Removed clauses are listed in
+`spec.dropped`.
+
+When the server has one model, `modelId` is that model's id. With several models,
+the `modelId` tells the browser which definition to validate against.
+
+:::caution[A spec that comes back from the browser is untrusted]
+If the browser sends a spec back to your server (for example to run it against a
+database), treat it like any other request body. Pass it through
+`validateQuerySpec(raw, model)` before `toSQL` or any applier: `toSQL` checks that
+identifiers are well formed, but only validation against the model restricts them
+to the fields you declared. Add tenant and row-level predicates on the server
+yourself; a spec never carries them. Where you can, resolve and execute in one
+server call so the spec does not leave the server at all.
+:::

@@ -1,0 +1,122 @@
+---
+title: Extras
+description: Ask the model for extra outputs, such as a hint or a routing value, in the same call that resolves the intent.
+---
+
+Extras are outputs you declare on the engine that the model returns next to the
+resolved values. They come from the same LLM call, so they add no request and
+no extra round trip. Use them for a short hint for the user, or for a value your
+code branches on, such as a route.
+
+## Declaring extras
+
+```typescript
+import { createConstrueForm } from '@construe/engine'
+
+const engine = createConstrueForm({
+  models: [accidentReport, travelBooking],
+  provider,
+  extras: [
+    {
+      id: 'hint',
+      instruction: 'One sentence telling the user what to add next.',
+      maxLength: 200,
+    },
+    {
+      id: 'route',
+      type: 'enum',
+      instruction: 'The team that should handle this request.',
+      options: ['claims', 'travel', 'other'],
+    },
+  ],
+})
+```
+
+Each entry is an `ExtraDefinition`:
+
+| Field | Required | Purpose |
+| --- | --- | --- |
+| `id` | yes | Key of the value in `resolution.extras`. `__proto__`, `constructor` and `prototype` are rejected |
+| `instruction` | yes | What the model should put there. It is written in the system prompt, so keep it server-side |
+| `type` | no | `"text"` (default) or `"enum"` |
+| `options` | for `enum` | The allowed values. Must be non-empty |
+| `maxLength` | no | Longest accepted text, in characters. Default 280 |
+
+`createConstrueForm` throws a `CONFIG` error for an empty id, a duplicate id, an
+empty instruction, an `enum` without options, or a `maxLength` that is not a
+positive integer.
+
+The system prompt is unchanged when no extras are configured.
+
+## Text and enum
+
+- **`text`** is a short plain string. Line breaks and control characters are
+  replaced or removed, the value is trimmed, and it is cut to `maxLength`. A value
+  that is empty after cleaning is dropped.
+- **`enum`** is kept only when it equals one of `options` exactly. Anything else
+  is dropped.
+
+Extras the model omits, returns with the wrong type, or returns outside the
+declared keys are dropped without an error. A missing or invalid extra never fails
+a resolution and never escalates to the next tier.
+
+## Reading extras on the server
+
+`resolution.extras` is a `Record<string, string>`, keyed by extra id. It is
+present only when at least one extra survived the checks.
+
+```typescript
+const engine = createConstrueForm({
+  models,
+  provider,
+  extras,
+  onResolutionEnd: (resolution) => {
+    if (resolution.extras?.route === 'claims') {
+      enqueueClaim(resolution.values)
+    }
+  },
+})
+
+const resolution = await engine.resolveIntent(prompt)
+resolution.extras?.hint // string | undefined
+```
+
+`onResolutionEnd` runs after a successful resolution. The type is `string` for
+every extra, so compare an `enum` value against its options at runtime, as in the
+example above, before you act on it.
+
+## Reading extras in the browser
+
+The browser receives the same `extras` object. Both `createClientConstrueForm`
+and the `@construe/server` routes carry it in the response.
+
+```typescript
+const client = createClientConstrueForm({ endpoint: '/api/intent', models })
+const resolution = await client.resolveIntent(prompt)
+resolution.extras?.hint
+```
+
+Rendering a text extra is the job of `hintExtra`. It shows the extra as plain text
+above the form once the intent is resolved:
+
+```tsx
+<ConstrueForm engine={client} hintExtra="hint" />
+```
+
+The same prop is available on `TanStackConstrueForm` and `RHFConstrueForm`. The
+live suggestion hint can show an extra too; see [Live suggestions](/form/suggestions/).
+
+:::caution[Extras are model output, not data you can trust]
+- A `text` extra is written by the model. It is sanitised (control, zero-width and bidi characters removed) and truncated, but its
+  content is still untrusted. Show it as text only. Never render it as HTML, never
+  use it as a URL or a redirect target, and never put it in a query or a command.
+- Use an `enum` for anything that code branches on, such as a route, a status or
+  a permission. A `text` value is never a safe switch.
+- The `instruction` text is server-side only. The browser cannot add, change or
+  remove extras: it sends a prompt and, if you allow it, a context object.
+- A custom provider that is not built on `runProviderCall` gets the extras in
+  `input.extras`, but the engine only returns them if the provider puts them in
+  the prompt. Pass `input.extras` to `buildSystemPrompt` yourself, and ask the
+  model to return them under an `extras` key. Otherwise the resolution has no
+  extras.
+:::

@@ -1,5 +1,9 @@
 import type { BaseField, ConstrueFormEngine, Model } from "@construe/engine";
-import type { IntentResolution, StandardSchemaV1 } from "@construe/shared";
+import type {
+  ConstrueSuggestEngine,
+  IntentResolution,
+  StandardSchemaV1,
+} from "@construe/shared";
 import type { ComponentType } from "react";
 import type { ConstrueFormLabels } from "./labels.js";
 
@@ -123,6 +127,8 @@ export type FieldComponents = Partial<
 export interface ConstrueFormProps {
   components?: FieldComponents;
   engine: ConstrueFormEngine;
+  /** Id of the extra to show above the form as plain text. */
+  hintExtra?: string | undefined;
   /** Overrides for built-in UI strings (English defaults). */
   labels?: Partial<ConstrueFormLabels> | undefined;
   /** Receives validated values; hidden fields are stripped. */
@@ -136,4 +142,9 @@ export interface ConstrueFormProps {
    * rendered. Leave it undefined to show the built-in intent input.
    */
   prompt?: string;
+  /**
+   * Enables live suggestions under the intent input. Every typing pause is
+   * one request to this engine.
+   */
+  suggest?: ConstrueSuggestEngine | undefined;
 }

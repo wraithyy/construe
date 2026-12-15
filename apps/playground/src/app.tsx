@@ -1,11 +1,22 @@
-import { createConstrueForm } from "@construe/engine";
-import { ConstrueForm } from "@construe/form";
+import { createConstrueForm, type ExtraDefinition } from "@construe/engine";
+import {
+  ConstrueForm,
+  DEFAULT_LABELS,
+  useSuggestionHint,
+} from "@construe/form";
 import { openaiProvider } from "@construe/provider-openai";
+import { createConstrueSuggest } from "@construe/suggest";
 import { useMemo, useState } from "react";
 import { accidentReportModel, contactFormModel } from "./models.js";
 import { QueryDemo } from "./query-demo.js";
 
 const MODELS = [contactFormModel, accidentReportModel];
+
+const HINT_EXTRA: ExtraDefinition = {
+  id: "hint",
+  instruction: "One short sentence telling the user what to add next.",
+  maxLength: 200,
+};
 
 type Tab = "query" | "form";
 
@@ -22,14 +33,32 @@ function FormDemo() {
     (import.meta.env.VITE_OPENAI_API_KEY as string | undefined) ?? ""
   );
 
+  const provider = useMemo(
+    () => openaiProvider({ apiKey, dangerouslyAllowBrowser: true }),
+    [apiKey]
+  );
+
   const engine = useMemo(
     () =>
       createConstrueForm({
         models: MODELS,
-        provider: openaiProvider({ apiKey, dangerouslyAllowBrowser: true }),
+        provider,
+        extras: [HINT_EXTRA],
       }),
-    [apiKey]
+    [provider]
   );
+
+  const suggest = useMemo(
+    () => createConstrueSuggest({ models: MODELS, provider }),
+    [provider]
+  );
+
+  const { hint, onTextChange } = useSuggestionHint({
+    engine,
+    labels: DEFAULT_LABELS,
+    suggest,
+    hintExtra: "hint",
+  });
 
   function handleResolve() {
     setActivePrompt(inputText);
@@ -85,6 +114,7 @@ function FormDemo() {
         <textarea
           onChange={(e) => {
             setInputText(e.target.value);
+            onTextChange(e.target.value);
           }}
           placeholder="e.g. I need to report a car accident that happened today at Main St..."
           rows={4}
@@ -100,6 +130,11 @@ function FormDemo() {
           }}
           value={inputText}
         />
+        {hint && (
+          <div style={{ marginTop: 8, fontSize: 14, color: "#444" }}>
+            {hint}
+          </div>
+        )}
       </div>
 
       <button
@@ -130,6 +165,7 @@ function FormDemo() {
         >
           <ConstrueForm
             engine={engine}
+            hintExtra="hint"
             onSubmit={handleSubmit}
             prompt={activePrompt}
           />

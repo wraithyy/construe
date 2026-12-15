@@ -1,4 +1,8 @@
-import type { AiProvider, AiProviderInput } from "@construe/engine";
+import type {
+  AiProvider,
+  AiProviderInput,
+  ProviderPricing,
+} from "@construe/engine";
 import { DEFAULT_MAX_OUTPUT_TOKENS, runProviderCall } from "@construe/engine";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
@@ -8,6 +12,11 @@ export interface GoogleProviderOptions {
   maxOutputTokens?: number;
   maxPromptLength?: number;
   model?: string;
+  /**
+   * Price per million tokens. When set, `usage.cost` is filled from the token
+   * counts the API reports.
+   */
+  pricing?: ProviderPricing;
   /** Extra attempts for transient failures (network, 408/409/429/5xx). Default 0. */
   retries?: number;
   /** Total time budget across attempts; the in-flight request is aborted. */

@@ -253,6 +253,39 @@ describe("createClientConstrueForm", () => {
       }
     });
 
+    it("returns extras from the response and still accepts payloads without them", async () => {
+      const withExtras = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: vi.fn().mockResolvedValue({
+          ...serializeResolution(makeResolution()),
+          extras: { hint: "x" },
+        }),
+      });
+      const result = await make(withExtras).resolveIntent("x");
+      expect(result.extras).toStrictEqual({ hint: "x" });
+
+      const without = await make(makeFetch(makeResolution())).resolveIntent(
+        "x"
+      );
+      expect(without.extras).toBeUndefined();
+    });
+
+    it("throws PARSE when extras is malformed", async () => {
+      for (const extras of [{ hint: 1 }, [], 5]) {
+        const fetchMock = vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: vi.fn().mockResolvedValue({
+            ...serializeResolution(makeResolution()),
+            extras,
+          }),
+        });
+        const err = await errorOf(make(fetchMock).resolveIntent("x"));
+        expect(err?.code).toBe("PARSE");
+      }
+    });
+
     it("wraps network failures as PROVIDER without leaking the cause message", async () => {
       const err = await errorOf(
         make(

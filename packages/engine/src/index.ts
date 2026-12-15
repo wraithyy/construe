@@ -8,6 +8,11 @@ export type {
   TierEscalationReason,
 } from "@construe/shared";
 export { createConstrueForm } from "./create-construe-form.js";
+export {
+  DEFAULT_EXTRA_MAX_LENGTH,
+  restrictExtras,
+  validateExtraDefinitions,
+} from "./extras.js";
 // Kernel types and utilities (domain-agnostic)
 export type {
   AiProvider,
@@ -15,6 +20,7 @@ export type {
   AiProviderOutput,
   BaseField,
   ConfidenceTier,
+  ExtraDefinition,
   IntentResolution,
   Model,
   ModelTask,
@@ -37,6 +43,7 @@ export type {
   ProviderCallContext,
   ProviderCallOptions,
   ProviderCallResult,
+  ProviderPricing,
 } from "./provider-call.js";
 export {
   DEFAULT_MAX_OUTPUT_TOKENS,

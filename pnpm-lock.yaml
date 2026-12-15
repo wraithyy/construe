@@ -260,6 +260,9 @@ importers:
       '@construe/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@construe/suggest':
+        specifier: workspace:*
+        version: link:../../packages/suggest
       '@construe/test':
         specifier: workspace:*
         version: link:../../packages/test
@@ -674,6 +677,22 @@ importers:
       zod:
         specifier: ^3.23.8
         version: 3.25.76
+    devDependencies:
+      typescript:
+        specifier: ^5.5.4
+        version: 5.9.3
+      vitest:
+        specifier: ^2.0.5
+        version: 2.1.9(@types/node@24.12.2)(jsdom@25.0.1)(lightningcss@1.32.0)(terser@5.46.2)
+
+  packages/suggest:
+    dependencies:
+      '@construe/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@construe/shared':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
       typescript:
         specifier: ^5.5.4

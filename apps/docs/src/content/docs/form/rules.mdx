@@ -21,6 +21,31 @@ const accidentReportModel = {
 strictly equal (`===`) to `value`. It returns one builder method per effect. The
 `rules(...)` helper only collects them into an array; a plain array also works.
 
+## Conditions
+
+`when(field, value)` is shorthand for `when(field).is(value)`. The one-argument form
+offers three operators:
+
+| Condition | Fires when |
+|-----------|------------|
+| `when(field).is(value)` | `values[field] === value` |
+| `when(field).in([...])` | the value is one of the listed values |
+| `when(field).notIn([...])` | the value is not one of the listed values, or the field is empty |
+
+For a multiselect field, `in` and `notIn` look at the array: `in` fires when any
+selected item is in the list, and `notIn` is its negation. A `notIn` or `in`
+condition whose list is not an array never fires.
+
+Show a field only for some values by hiding it for every other value. Use
+`notIn` with the values that keep it visible, as one rule:
+
+```typescript
+rules: rules(
+  // Show "carrierName" only when transport is "road" or "rail".
+  when('transport').notIn(['road', 'rail']).hide('carrierName'),
+)
+```
+
 ## Available effects
 
 | Method | Effect |
@@ -39,12 +64,26 @@ can be read-only only through a custom component.
 - Rules are applied in array order. A later matching rule overrides an earlier
   one, so `hide` followed by `show` on the same field leaves it visible.
 - A `show` rule on its own changes nothing, because the field is already visible.
-  To show a field only for some values, hide it for the others, as in the
-  examples above.
-- A rule whose condition field is itself hidden does not fire. A stale value in a
-  hidden field cannot drive other rules.
+  To show a field only for some values, use `notIn` as shown above.
 - Fields with `required: true` in the model start as required. `hide` removes
   that, and `require` or `unrequire` can change it.
+
+## Hidden controllers
+
+A field that is hidden can still be the **controller** of a rule. The rule is not
+ignored, because a stale value in a hidden field must not decide what becomes
+visible. The rules of a hidden controller behave as follows:
+
+- Its `hide` rules still apply. Their targets are hidden too, and this repeats
+  transitively: if A hides B and B hides C, hiding A also hides C.
+- Its `show` rules are ignored. A hidden controller cannot reveal its targets.
+- Its `require` and `unrequire` rules are ignored.
+
+Because of this, a field that is hidden is never required, whatever the rules
+say.
+
+Earlier versions of this page said a rule on a hidden field does not fire. That is
+no longer the whole story: its `hide` rules still take effect, as described above.
 
 ## Where rules run
 

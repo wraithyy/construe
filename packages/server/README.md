@@ -53,7 +53,14 @@ createConstrueFormRoute(engine, {
 | `createConstrueFormRoute(engine, options?)` | Web Fetch API handler (Request → Response) |
 | `createConstrueFormNextHandler(engine, options?)` | `{ POST }` for Next.js App Router |
 | `createConstrueFormHonoRoute(engine, options?)` | Hono handler (uses `c.req.raw`) |
-| `createConstrueFormServerFn(engine, options?)` | TanStack Start server function (use middleware for auth) |
+| `createConstrueFormServerFnHandlers(engine, options?)` | `{ inputValidator, handler }` for a TanStack Start server function; pass them to `createServerFn` in your own file (use middleware for auth). `createConstrueFormServerFn` is deprecated: a server function built inside a library is not split out of the client bundle |
+| `createConstrueSuggestRoute(engine, options?)` | Web Fetch handler for live suggestions (`POST { prompt }`, returns `IntentSuggestion`). Same hardening and error map as the intent route, no `context`, and `maxPromptLength` defaults to `500` |
+| `createConstrueSuggestServerFnHandlers(engine, options?)` | Same, for live suggestions (`{ data: { prompt } }`) |
+| `createConstrueQueryRoute(engine, options?)` | Web Fetch handler for query resolution (`POST { prompt }`, returns `{ modelId, spec, usage? }`). Same hardening and error map as the intent route, no server context |
+| `createConstrueQueryServerFnHandlers(engine, options?)` | Same, for query resolution (`{ data: { prompt } }`) |
+
+Suggest routes need an engine from `@construe/suggest`. Give them their own
+`authorize` with rate limiting: they run on every typing pause.
 
 ### Options
 
@@ -64,7 +71,25 @@ createConstrueFormRoute(engine, {
 | `allowClientContext` | `false` | Forward `context` from the body to the engine. It reaches the model prompt, so enable only for trusted clients |
 | `maxContextBytes` | `4096` | Serialized `context` cap |
 | `authorize(request)` | none | `true` continue, `false` 401, `Response` returned as-is (not on the TanStack Start function) |
-| `onError(error, request)` | none | Receives the real error for server-side logging; its exceptions are ignored. `createConstrueFormServerFn` (TanStack Start) calls `onError(error)` with the error only, without a request |
+| `onError(error, request)` | none | Receives the real error for server-side logging; its exceptions are ignored. The TanStack Start handlers call `onError(error)` with the error only, without a request |
+
+### Server context
+
+The `context` option (a callback that receives the request, or no arguments for the
+TanStack Start server functions) supplies trusted data for the model, such as a
+session's customer profile. It is passed to the engine as `serverContext`, separate
+from the client `context` in the body. A throwing callback is reported to `onError`,
+and the caller gets a generic error. Build the value only from server-side data.
+
+### Token usage in responses
+
+Token usage and cost are returned only to a request that asks for them. Send
+`"usage": true` in the body (`{ "prompt": "...", "usage": true }`) and the
+response includes `usage`; otherwise the key is omitted. This applies to the
+intent route, the suggest route, both TanStack Start server functions and the
+HTTP sidecar. A non-boolean `usage` is a 400. Server-side hooks such as
+`onResolutionEnd` always see usage. Set the route option `allowUsage: false`
+to ignore the flag and never return usage to callers.
 
 `request.signal` is forwarded to `engine.resolveIntent`, so a client disconnect
 cancels the upstream call. All responses carry `Cache-Control: no-store` and

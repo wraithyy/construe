@@ -1,6 +1,10 @@
-import { createAPIFileRoute } from "@tanstack/react-start/api";
+import { createFileRoute } from "@tanstack/react-router";
 import { intentRouteHandler } from "../../server/intent.js";
 
-export const APIRoute = createAPIFileRoute("/api/intent")({
-  POST: ({ request }) => intentRouteHandler(request),
+export const Route = createFileRoute("/api/intent")({
+  server: {
+    handlers: {
+      POST: ({ request }) => intentRouteHandler(request),
+    },
+  },
 });

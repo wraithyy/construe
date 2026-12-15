@@ -617,3 +617,32 @@ describe("validateQuerySpec", () => {
     expect(spec.dropped).toHaveLength(2);
   });
 });
+
+describe("createConstrueQuery usage", () => {
+  it("reports token usage on resolve", async () => {
+    const usage = { tokensIn: 12, tokensOut: 3 };
+    const provider: AiProvider = {
+      generateStructured: () =>
+        Promise.resolve({
+          confidence: 0.9,
+          data: {
+            model: "orders",
+            values: { filters: [] },
+            fieldRelevance: {},
+            confidence: 0.9,
+          },
+          usage,
+        }),
+    };
+    const engine = createConstrueQuery({ model: ordersModel, provider });
+    expect((await engine.resolve("all orders")).usage).toEqual(usage);
+  });
+
+  it("omits usage when the provider reports none", async () => {
+    const engine = createConstrueQuery({
+      model: ordersModel,
+      provider: mockProvider({ filters: [] }),
+    });
+    expect(await engine.resolve("all orders")).not.toHaveProperty("usage");
+  });
+});
