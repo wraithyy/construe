@@ -1,7 +1,10 @@
 export type ConstrueFormErrorCode =
+  | "ABORTED"
   | "CONFIG"
   | "PARSE"
+  | "PROMPT_TOO_LONG"
   | "PROVIDER"
+  | "TIMEOUT"
   | "UNKNOWN_MODEL"
   | "VALIDATION";
 

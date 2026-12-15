@@ -41,4 +41,5 @@ export type {
   ConstrueFormConfig,
   ConstrueFormEngine,
   FieldComponentsMap,
+  ResolveIntentOptions,
 } from "./types.js";
