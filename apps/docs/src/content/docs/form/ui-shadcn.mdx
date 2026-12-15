@@ -8,7 +8,7 @@ Map Construe's field types to [shadcn/ui](https://ui.shadcn.com) components. Ins
 ## Install
 
 ```bash
-pnpm add @construe/engine @construe/form zod
+pnpm add @construe/engine @construe/form @construe/client zod
 npx shadcn@latest add input select textarea label
 ```
 
@@ -26,37 +26,38 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import type { ChangeEvent } from 'react'
 import type { FieldComponents } from '@construe/form'
 
 export const shadcnComponents: FieldComponents = {
-  text: ({ field, value, onChange }) => (
+  text: ({ field, id, value, onChange }) => (
     <div className="space-y-1">
-      <Label htmlFor={field.id}>{field.label}</Label>
+      <Label htmlFor={id}>{field.label}</Label>
       <Input
-        id={field.id}
-        value={value ?? ''}
-        onChange={(e) => onChange(e.target.value)}
+        id={id}
+        value={typeof value === 'string' ? value : ''}
+        onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
       />
     </div>
   ),
 
-  number: ({ field, value, onChange }) => (
+  number: ({ field, id, value, onChange }) => (
     <div className="space-y-1">
-      <Label htmlFor={field.id}>{field.label}</Label>
+      <Label htmlFor={id}>{field.label}</Label>
       <Input
-        id={field.id}
+        id={id}
         type="number"
-        value={value ?? ''}
-        onChange={(e) => onChange(Number(e.target.value))}
+        value={typeof value === 'number' ? value : ''}
+        onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
       />
     </div>
   ),
 
-  select: ({ field, value, onChange }) => (
+  select: ({ field, id, value, onChange }) => (
     <div className="space-y-1">
-      <Label>{field.label}</Label>
-      <Select value={value ?? ''} onValueChange={onChange}>
-        <SelectTrigger>
+      <Label htmlFor={id}>{field.label}</Label>
+      <Select value={typeof value === 'string' ? value : ''} onValueChange={onChange}>
+        <SelectTrigger id={id}>
           <SelectValue placeholder="Select…" />
         </SelectTrigger>
         <SelectContent>
@@ -70,13 +71,13 @@ export const shadcnComponents: FieldComponents = {
     </div>
   ),
 
-  textarea: ({ field, value, onChange }) => (
+  textarea: ({ field, id, value, onChange }) => (
     <div className="space-y-1">
-      <Label htmlFor={field.id}>{field.label}</Label>
+      <Label htmlFor={id}>{field.label}</Label>
       <Textarea
-        id={field.id}
-        value={value ?? ''}
-        onChange={(e) => onChange(e.target.value)}
+        id={id}
+        value={typeof value === 'string' ? value : ''}
+        onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onChange(e.target.value)}
       />
     </div>
   ),
@@ -85,16 +86,19 @@ export const shadcnComponents: FieldComponents = {
 
 ## Wire up
 
+The model comes from the [accident report recipe](/form/accident-report/#model-definition).
+The browser engine only POSTs to your server route (see [Next.js](/deploy/server-next/)),
+so the provider API key never reaches the client bundle.
+
 ```typescript
 // src/App.tsx
-import { createConstrueForm } from '@construe/engine'
+import { createClientConstrueForm } from '@construe/client'
 import { ConstrueForm } from '@construe/form'
-import { openaiProvider } from '@construe/provider-openai'
 import { shadcnComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'
 
-const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
   models: [accidentReportModel],
 })
 

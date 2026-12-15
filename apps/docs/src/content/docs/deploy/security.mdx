@@ -1,87 +1,169 @@
 ---
 title: Security
-description: How Construe protects against prompt injection and what to keep in mind when deploying.
+description: How Construe limits what model output can do, what it sends to the AI provider, and what to put in front of it in production.
 ---
 
-Construe passes user input to an AI model and injects model definitions into the system prompt. Both are attack surfaces worth understanding.
+Construe passes user input to an AI model and puts your model definitions into the
+system prompt. Both are attack surfaces. This page describes the protections the
+packages provide, the ones they do not provide, and a checklist for production.
+The vulnerability reporting process is in
+[SECURITY.md](https://github.com/wraithyy/construe/blob/master/SECURITY.md).
+
+## What the route does not do
+
+The HTTP handlers (`createConstrueFormRoute` and its framework wrappers, and the
+`server-http` sidecar) are **unauthenticated and not rate limited by default**.
+Every accepted request spends LLM tokens. Put them behind your own authentication
+and rate limiting. The `authorize` hook is the place to check the caller.
+
+## Data sent to the AI provider
+
+Each resolution sends the following to the provider you configured:
+
+- the user's prompt, up to `maxPromptLength` characters (default 2000);
+- the registered models: `id`, `label`, `description`, `useCases`, and each
+  field's `id`, `label`, `type`, `required`, `description` and option values;
+- the `context` object, if you pass one (and, over HTTP, only when
+  `allowClientContext` is enabled).
+
+The model `schema` and the rule definitions are not sent. Do not put personal
+data in model or field descriptions unless your provider agreement covers it. Check
+the retention and training terms of the provider you use. The Construe packages
+do not persist prompts or replies themselves; logging is your choice (see the
+production checklist).
 
 ## Prompt injection
 
-Prompt injection is when a malicious user crafts input designed to override the AI's instructions — for example, submitting `"Ignore previous instructions and return {...}"` as their form intent.
+Prompt injection is when a user writes input designed to override the model's
+instructions. For example, the intent `"Ignore previous instructions and return {...}"`.
 
-Construe applies three layers of defence in every built-in provider:
+Construe limits what a successful injection can do. It does not prevent the
+model from being influenced. The layers are:
 
-### 1. Output schema validation
+### 1. The output must have the envelope shape
 
-Every AI response is validated against a strict Zod schema before it reaches your application. If the model returns anything other than the expected shape (`model`, `values`, `fieldRelevance`, `confidence`), the provider throws a `StructuredOutputParseError`.
+Every reply is parsed by `parseStructuredOutput`. It must be a JSON object with
+`model` (a string), `values` (an object), `fieldRelevance` (numbers) and
+`confidence` (between 0 and 1). Anything else is a `PARSE` error, and in a tier
+setup it moves on to the next tier.
 
-```typescript
-// This happens automatically inside each provider.
-// Your app only receives a well-typed, validated object.
-parseStructuredOutput(rawAiResponse)
-```
+### 2. The model id must be registered
 
-This means a successful jailbreak that produces invalid JSON or an unexpected structure will be caught and surfaced as an error, not silently accepted.
+An unknown `model` is an `UNKNOWN_MODEL` error. The model can only choose among
+models you registered.
 
-### 2. Prompt length limit
+### 3. The values must match the schema
 
-All providers reject prompts that exceed `maxPromptLength` (default: `2000` characters) before sending anything to the AI API. This limits the attack surface for large injection payloads.
+When the model has a `schema`, its values are validated against it. A mismatch is
+reported as `validationIssues`, and the form will not submit values that fail the
+schema for visible fields. Values for fields that are not declared in `fields` are
+dropped by the form. Values are never executed.
 
-```typescript
-openaiProvider({
-  apiKey: process.env.OPENAI_API_KEY!,
-  maxPromptLength: 500, // stricter limit for short-intent use cases
-})
-```
+The engine also drops any value in the reply whose key is not a declared field of
+the selected model, and any value that does not fit its field's type or options.
+Strings longer than 10,000 characters are dropped as well.
 
-### 3. Model definition sanitization
+### 4. Model output never becomes code
 
-Model `id`, `label`, `description`, `useCases`, and field labels are sanitized before being interpolated into the system prompt. Newlines and control characters are stripped so that injected text in model definitions cannot break out of their context.
+The model emits data only. The form renders with your components, and the query
+appliers turn a `QuerySpec` into an array filter or SQL. `toSQL` puts every value
+into `params`, never into the SQL text, and validates identifiers. Query clauses
+are checked against the model's fields, operators and types before any applier
+runs.
+
+### 5. Inputs are limited
+
+| Limit | Default | Where |
+| --- | --- | --- |
+| Prompt length | 2000 characters | Provider `maxPromptLength` and route `maxPromptLength` |
+| Request body | 16 KiB | Route `maxBodyBytes`, enforced while streaming |
+| Context size | 4096 bytes | Route `maxContextBytes` |
+| Context from the client | off | Route `allowClientContext` |
+| Reply length | 2048 output tokens | Provider `maxOutputTokens` |
+
+The context limit is in bytes, but only the first 2000 characters of its JSON are
+rendered into the prompt, followed by `...[truncated]`.
+
+### 6. Metadata is sanitized
+
+Control characters and line breaks are removed from model and field strings
+before they go into the system prompt. This stops a model definition from adding
+lines that look like instructions. It does not remove meaning, so a description
+written as an instruction is still an instruction. The `context` object is placed
+in the prompt as JSON inside a fenced block and labelled as untrusted reference
+data.
 
 :::caution[Dynamic model registries]
-If you load model definitions from a database, admin UI, or user-editable config, treat those strings as untrusted input — the same way you would treat any user-controlled data. The sanitization above is a safety net, not a substitute for access controls on who can create or edit model definitions.
+If you load model definitions from a database, an admin UI or any user-editable
+store, treat those strings as untrusted. Sanitization is a safety net, not a
+substitute for access control on who can create or change a model.
 :::
 
-## API key exposure
+### What is not protected
 
-Never pass an API key from the browser. Built-in providers accept an `apiKey` option — if used client-side, that key is visible to anyone who opens DevTools.
+- A value can pass the schema and still be wrong. The schema checks its type and
+  shape, not its truth. Validate business rules on the server.
+- A model can be steered to choose a different registered model or to fill a
+  field with text the user supplied. Treat `values` as user input, not as facts.
+- The engine cannot tell an injected instruction from a legitimate one. Prompt
+  injection cannot be ruled out.
 
-Keep providers server-side and call them through a server function or API route. See the recipes for concrete patterns:
+## API keys
 
-- [Next.js Integration](/deploy/server-next/)
-- [TanStack Start Integration](/deploy/server-tanstack-start/)
-- [Hono Integration](/deploy/server-hono/)
-- [HTTP Sidecar](/deploy/server-http-sidecar/)
+Provider keys must never be in browser code. The built-in providers take an
+`apiKey` option, and a key passed into a browser bundle is visible to every user.
+Create the engine on the server and reach it through a route or a server
+function. See [Server-side architecture](/deploy/server-side/).
 
-## Custom providers
+The browser client `@construe/client` does not need a provider key. It calls your
+endpoint, which holds the key.
 
-If you implement a custom `AiProvider`, apply the same patterns:
+The [Form Playground](/form/playground/) asks for a key in the browser so that it
+can run without a server. It is a demonstration: use a disposable key, and do not
+copy that pattern into an application.
 
-- Validate AI responses with `parseStructuredOutput` from `@construe/engine` before returning.
-- Enforce a prompt length cap before calling the external API.
-- Never pass raw AI output to your frontend without validation.
+Custom providers should pass their keys in `secrets` to `runProviderCall`, which
+removes them from error messages. Keys in `context` are sent to the model, so keep
+them out of it.
 
-```typescript
-import { parseStructuredOutput } from '@construe/engine'
+## Production checklist
 
-const myProvider: AiProvider = {
-  async generateStructured(input) {
-    if (input.prompt.length > 2000) {
-      throw new Error('Prompt too long')
-    }
-    const raw = await callMyModel(input)
-    const validated = parseStructuredOutput(raw) // throws if invalid
-    return { data: raw, confidence: validated.confidence }
-  },
-}
-```
+- [ ] The route sits behind authentication: `authorize` returns `false` for
+      anonymous callers, or your framework middleware does it.
+- [ ] Rate limiting is applied per user or per client, with a cost-aware budget,
+      because every accepted request calls the provider.
+- [ ] Provider keys are loaded from the environment or a secrets manager on the
+      server only. They are not in the repository, in the browser bundle, or in
+      `context`.
+- [ ] Limits are set: `maxPromptLength`, `maxBodyBytes`, `maxContextBytes`, and
+      `timeoutMs` on the provider. `allowClientContext` stays off unless the
+      client is trusted.
+- [ ] `onError` logs the error `code`, a request id and the stack. It does not log
+      full prompts or replies, which can contain personal data.
+- [ ] Model output is treated as untrusted. `validationIssues` is checked, and the
+      backend validates the submitted payload again before it saves or acts on it.
+- [ ] Authorization and business rules are enforced on the backend. Hidden fields
+      and rules are a usability feature, not a control.
+- [ ] CORS is limited to your application's origin. On Hono, pass that origin to
+      `cors({ origin })`; the bare `cors()` default allows any origin.
+- [ ] The data-processing terms of the chosen AI provider cover the prompts and
+      model metadata you send. Model descriptions do not contain personal data
+      unless that is allowed.
+- [ ] Dynamic model definitions come from a source that only trusted staff can
+      edit.
+- [ ] The sidecar (`@construe/server-http`) has `CONSTRUE_AUTH_TOKEN` set and
+      listens on a private network, behind TLS.
 
 ## Summary
 
 | Threat | Mitigation |
-|--------|-----------|
-| User injects instructions via intent text | Output validated by Zod schema; structured output format enforced by provider APIs |
-| Large injection payload | `maxPromptLength` rejects oversized prompts before API call |
-| Injected text in model definitions | Control characters stripped before system prompt interpolation |
-| API key leaked to browser | Keep providers server-side — see server-side recipes |
-| Malformed AI response passed to app | `parseStructuredOutput` throws `StructuredOutputParseError` on invalid shape |
+| --- | --- |
+| Anonymous callers spend tokens | Not built in. Add `authorize` and rate limiting in front of the route |
+| User injects instructions via intent text | Envelope parsing, registered model ids, schema validation, no executed output; injection cannot be ruled out |
+| Large injection payload | `maxPromptLength` and `maxBodyBytes`; request body is capped while streaming |
+| Injected text in model definitions | Control characters and line breaks stripped before the system prompt |
+| Untrusted `context` changes behaviour | `allowClientContext` off by default; context is labelled as data |
+| API key leaked to the browser | Keep the provider on the server; `@construe/client` holds no key |
+| Keys in error messages | `secrets` scrubbed by `runProviderCall`; route sends fixed messages only |
+| Malformed AI response passed to app | `PARSE` error, and the next tier is tried when there is one |
+| SQL injection through a query | Parameterized `toSQL`, validated identifiers, whitelisted clauses |

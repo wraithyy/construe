@@ -2,6 +2,7 @@
   "name": "@construe/engine",
   "version": "0.1.0",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "import": "./dist/index.js",
@@ -17,8 +18,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@construe/shared": "workspace:*",
-    "zod": "^3.23.8"
+    "@construe/shared": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.5.4",

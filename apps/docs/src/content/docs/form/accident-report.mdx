@@ -3,7 +3,7 @@ title: "Recipe: Accident Report"
 description: Full working accident report form with conditional fields and AI pre-fill.
 ---
 
-Copy-paste this and it works. Requires `OPENAI_API_KEY` in your environment.
+The recipe has three parts: the model, a server route that holds `OPENAI_API_KEY`, and a client component that calls the route. The browser never sees the key.
 
 ## Model definition
 
@@ -69,35 +69,53 @@ export const accidentReportModel: FormModel = {
     },
   ],
   rules: [
-    when('injuryType', 'severe').show('hospitalName'),
+    when('injuryType', 'none').hide('hospitalName'),
+    when('injuryType', 'minor').hide('hospitalName'),
     when('injuryType', 'severe').require('hospitalName'),
-    when('injuryType', 'moderate').show('hospitalName'),
   ],
 }
 ```
 
-## Engine setup
+## Server route
 
 ```typescript
-// engine.ts
+// app/api/intent/route.ts (server only)
 import { createConstrueForm } from '@construe/engine'
+import { createConstrueFormNextHandler } from '@construe/server'
 import { openaiProvider } from '@construe/provider-openai'
-import { accidentReportModel } from './models/accident-report'
+import { accidentReportModel } from '@/models/accident-report'
+import { isSignedIn } from '@/lib/auth' // your session check
 
-export const engine = createConstrueForm({
-  provider: openaiProvider({
-    apiKey: process.env.OPENAI_API_KEY!,
-  }),
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) throw new Error('OPENAI_API_KEY is not configured')
+
+const engine = createConstrueForm({
+  provider: openaiProvider({ apiKey }),
+  models: [accidentReportModel],
+})
+
+export const { POST } = createConstrueFormNextHandler(engine, {
+  authorize: async (request) => (await isSignedIn(request)) === true,
+})
+```
+
+## Client engine and component
+
+```typescript
+// lib/engine.ts (browser)
+import { createClientConstrueForm } from '@construe/client'
+import { accidentReportModel } from '@/models/accident-report'
+
+export const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
   models: [accidentReportModel],
 })
 ```
 
-## Component
-
 ```typescript
-// AccidentReportPage.tsx
+// AccidentReportPage.tsx (Client Component)
 import { ConstrueForm } from '@construe/form'
-import { engine } from './engine'
+import { engine } from '@/lib/engine'
 
 export default function AccidentReportPage() {
   return (
@@ -122,4 +140,4 @@ export default function AccidentReportPage() {
 - `"car hit me in the parking lot, moderate injury, taken to City Hospital"`
 - `"slipped on wet floor in the office kitchen, no injury"`
 
-The `hospitalName` field appears automatically when `injuryType` is `moderate` or `severe`.
+The `hospitalName` field is hidden when `injuryType` is `none` or `minor`, and it is required when `injuryType` is `severe`. For `moderate` it is shown and optional.

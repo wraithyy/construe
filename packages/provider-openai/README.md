@@ -1,13 +1,13 @@
 # @construe/provider-openai
 
-> OpenAI provider for Construe intent resolution.
+> OpenAI provider for Construe.
 
-Plug OpenAI's GPT models into the Construe engine for structured output generation.
+Plugs OpenAI chat models into the Construe engine. Output is constrained with a JSON schema.
 
 ## Install
 
 ```bash
-pnpm add @construe/provider-openai
+pnpm add @construe/provider-openai @construe/engine
 ```
 
 ## Usage
@@ -18,42 +18,71 @@ import { openaiProvider } from "@construe/provider-openai";
 
 const engine = createConstrueForm({
   provider: openaiProvider({
-    apiKey: process.env.OPENAI_API_KEY,
-    model: "gpt-4o", // optional; default: gpt-4o-mini
+    apiKey: process.env.OPENAI_API_KEY!,
+    model: "gpt-4.1-mini",
   }),
-  models: [
-    {
-      id: "example",
-      label: "Example",
-      description: "...",
-      schema: z.object({}),
-      fields: [],
-    },
-  ],
+  models: [/* your models */],
 });
 
-const result = await engine.parse("user intent");
+const resolution = await engine.resolveIntent("user intent");
+```
+
+## Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `apiKey` | `string` | — | Your OpenAI API key (required) |
+| `model` | `string` | `"gpt-4.1-mini"` | Model ID |
+| `maxPromptLength` | `number` | `2000` | Prompts longer than this are rejected with `PROMPT_TOO_LONG` |
+| `maxOutputTokens` | `number` | `2048` | Cap on the reply length. A truncated reply fails with `PARSE`; a refusal fails with `PROVIDER` |
+| `retries` | `number` | 2 | Extra attempts for transient failures only (network, HTTP 408/409/429/5xx) |
+| `baseURL` | `string` | OpenAI | OpenAI-compatible endpoint, see below |
+| `fetch` | `typeof fetch` | global | Custom transport (proxy, mTLS agent) |
+| `defaultHeaders` | `Record<string, string>` | — | Extra headers on every request; values are redacted from errors |
+| `structuredOutput` | `"json_schema" \| "json_object" \| "none"` | `"json_schema"` | Reply constraint; use `json_object` or `none` when a server rejects `json_schema` |
+| `tokenLimitParam` | `"max_completion_tokens" \| "max_tokens"` | `"max_completion_tokens"` | Parameter name for the output cap |
+| `timeoutMs` | `number` | none | Total time budget across attempts; the in-flight request is aborted and fails with `TIMEOUT` |
+
+
+
+## OpenAI-compatible endpoints
+
+Set `baseURL` to use any server that speaks the OpenAI chat API. Always set
+`model` explicitly for non-OpenAI endpoints; the default is an OpenAI model id.
+`apiKey` is required by the type, local servers accept any non-empty string.
+
+```ts
+// xAI Grok
+openaiProvider({ apiKey: process.env.XAI_API_KEY!, baseURL: "https://api.x.ai/v1", model: "grok-4" });
+
+// Local server (LM Studio, vLLM, llama.cpp): often needs a looser format
+openaiProvider({
+  apiKey: "local",
+  baseURL: "http://localhost:1234/v1",
+  model: "qwen2.5-7b-instruct",
+  structuredOutput: "json_object", // or "none"
+  tokenLimitParam: "max_tokens",
+});
+
+// Gateway that needs an extra header
+openaiProvider({
+  apiKey: process.env.GATEWAY_KEY!,
+  baseURL: "https://gateway.example.com/v1",
+  model: "my-deployment",
+  defaultHeaders: { "x-team": process.env.GATEWAY_TEAM! },
+});
 ```
 
 ## API
 
 | Export | Purpose |
 | --- | --- |
-| `openaiProvider(options)` | Create OpenAI provider instance |
-
-### Options
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `apiKey` | `string` | — | Your OpenAI API key (required) |
-| `model` | `string` | `"gpt-4o-mini"` | Model ID (e.g. `gpt-4o`, `gpt-4-turbo`) |
-| `maxPromptLength` | `number` | `2000` | Reject prompts longer than this |
-| `defaultConfidence` | `number` | `0.8` | Base confidence when model emits none |
+| `openaiProvider(options)` | Creates the OpenAI provider |
 
 ## See also
 
-- [Providers](https://wraithyy.github.io/construe/engine/providers/) — All provider options
-- [OpenAI API Docs](https://platform.openai.com/docs/api-reference)
+- [Providers guide](https://wraithyy.github.io/construe/engine/providers/)
+- [OpenAI documentation](https://platform.openai.com/docs/api-reference)
 
 ## License
 

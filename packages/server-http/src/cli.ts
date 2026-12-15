@@ -11,7 +11,8 @@ async function main(): Promise<void> {
 
   if (!config.authToken) {
     process.stderr.write(
-      "Warning: CONSTRUE_AUTH_TOKEN not set — server is unauthenticated\n"
+      "WARNING: running WITHOUT authentication (CONSTRUE_ALLOW_NO_AUTH=true). " +
+        "Anyone who can reach this port can spend your LLM tokens.\n"
     );
   }
 
@@ -51,12 +52,26 @@ async function main(): Promise<void> {
     ? { origin: config.corsOrigins }
     : undefined;
 
+  // Provider SDK errors can echo request details; never log our own secrets.
+  const secrets = [config.apiKey, config.authToken].filter(
+    (v): v is string => typeof v === "string" && v.length > 0
+  );
+  const redact = (text: string): string =>
+    secrets.reduce((acc, s) => acc.split(s).join("[redacted]"), text);
+
   const server = createServer({
     engine,
+    onError: (err) => {
+      const text =
+        err instanceof Error ? `${err.name}: ${err.message}` : "error";
+      process.stderr.write(`${redact(text)}\n`);
+    },
     port: config.port,
     host: config.host,
     path: config.path,
     auth,
+    allowUnauthenticatedNonLoopback: config.allowPublicNoAuth,
+    maxConcurrent: config.maxConcurrent,
     ...(cors === undefined ? {} : { cors }),
   });
 
@@ -66,7 +81,12 @@ async function main(): Promise<void> {
     `@construe/server-http listening on http://${config.host}:${server.port}${config.path}\n`
   );
 
+  let shuttingDown = false;
   function shutdown(): void {
+    if (shuttingDown) {
+      return;
+    }
+    shuttingDown = true;
     server
       .close()
       .then(() => process.exit(0))

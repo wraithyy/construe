@@ -70,6 +70,8 @@ export interface AiProviderInput {
   context?: Record<string, unknown>;
   models: Model[];
   prompt: string;
+  /** Cancels the in-flight provider request when aborted. */
+  signal?: AbortSignal;
 }
 
 export interface AiProviderOutput {

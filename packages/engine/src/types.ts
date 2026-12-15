@@ -26,6 +26,14 @@ export interface ConstrueFormConfig {
   tiers?: ConfidenceTier[];
 }
 
+/** Per-call options for {@link ConstrueFormEngine.resolveIntent}. */
+export interface ResolveIntentOptions {
+  /** Extra structured context forwarded to the provider (e.g. current form values, locale). */
+  context?: Record<string, unknown>;
+  /** Cancels the resolution; the returned promise rejects with code "ABORTED". */
+  signal?: AbortSignal;
+}
+
 /** The live engine returned by createConstrueForm — use this to query models and resolve intent. */
 export interface ConstrueFormEngine {
   /** The config object passed to createConstrueForm. */
@@ -35,5 +43,8 @@ export interface ConstrueFormEngine {
   /** Returns all registered model definitions. */
   getModels(): Model[];
   /** Resolves a natural-language prompt to a structured IntentResolution. */
-  resolveIntent(prompt: string): Promise<IntentResolution>;
+  resolveIntent(
+    prompt: string,
+    options?: ResolveIntentOptions
+  ): Promise<IntentResolution>;
 }

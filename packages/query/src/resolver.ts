@@ -3,12 +3,20 @@ import type {
   AiProviderOutput,
   Model,
   ModelTask,
+  TierCheck,
 } from "@construe/engine";
-import { parseStructuredOutput, routeThroughTiers } from "@construe/engine";
+import {
+  parseStructuredOutput,
+  resolveWithProviders,
+  sanitizePromptString,
+  validateProviderRouting,
+} from "@construe/engine";
 import { ConstrueFormError } from "@construe/shared";
 import type {
   ConstrueQueryConfig,
   ConstrueQueryEngine,
+  DroppedClause,
+  DroppedReason,
   QueryField,
   QueryFilter,
   QueryModel,
@@ -89,42 +97,6 @@ function augmentModel(model: QueryModel): QueryModel {
   };
 }
 
-function extractConfidence(output: AiProviderOutput): number {
-  return parseStructuredOutput(output.data).confidence;
-}
-
-function validateConfig(config: ConstrueQueryConfig): void {
-  const hasProvider = config.provider !== undefined;
-  const hasTiers = config.tiers !== undefined && config.tiers.length > 0;
-  if (!(hasProvider || hasTiers)) {
-    throw new ConstrueFormError("CONFIG", "provide either provider or tiers");
-  }
-  if (hasProvider && hasTiers) {
-    throw new ConstrueFormError(
-      "CONFIG",
-      "provide either provider or tiers, not both"
-    );
-  }
-}
-
-async function fetchProviderOutput(
-  config: ConstrueQueryConfig,
-  input: AiProviderInput
-): Promise<AiProviderOutput> {
-  if (config.tiers && config.tiers.length > 0) {
-    const result = await routeThroughTiers(
-      config.tiers,
-      input,
-      extractConfidence
-    );
-    return result.output;
-  }
-  if (!config.provider) {
-    throw new ConstrueFormError("PROVIDER", "No provider configured");
-  }
-  return await config.provider.generateStructured(input);
-}
-
 function clamp01(n: number): number {
   if (Number.isNaN(n)) {
     return 0;
@@ -132,12 +104,16 @@ function clamp01(n: number): number {
   return Math.min(1, Math.max(0, n));
 }
 
+// Date.parse alone accepts things like "1" or "March 7"; require real ISO 8601.
+const ISO_DATE_RE =
+  /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
+
 function isIsoDateString(value: unknown): boolean {
-  if (typeof value !== "string") {
-    return false;
-  }
-  const ms = Date.parse(value);
-  return !Number.isNaN(ms);
+  return (
+    typeof value === "string" &&
+    ISO_DATE_RE.test(value) &&
+    !Number.isNaN(Date.parse(value))
+  );
 }
 
 /** Type check for a scalar value against the field's primitive type. */
@@ -161,6 +137,12 @@ function isValidScalar(value: unknown, field: QueryField): boolean {
   }
 }
 
+// Bounds what a hostile model reply or URL can force into SQL.
+const MAX_IN_VALUES = 100;
+const MAX_FILTERS = 20;
+const MAX_SORTS = 5;
+const MAX_CONFIDENCE_WHEN_DROPPED = 0.5;
+
 /** Validates the value shape for a given operator + field. */
 function isValidFilterValue(
   value: unknown,
@@ -171,6 +153,7 @@ function isValidFilterValue(
     return (
       Array.isArray(value) &&
       value.length > 0 &&
+      value.length <= MAX_IN_VALUES &&
       value.every((v) => isValidScalar(v, field))
     );
   }
@@ -203,59 +186,86 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * Whitelist-validate a single raw filter clause. Returns a typed `QueryFilter`
- * only when the field is known + filterable, the operator is allowed for that
- * field, and the value passes the type check. Returns `undefined` otherwise
- * (lenient — bad clauses are dropped, not thrown on).
- */
-export function validateFilter(
-  raw: unknown,
-  byId: Map<string, QueryField>
-): QueryFilter | undefined {
-  if (!isPlainObject(raw)) {
+const MAX_DROPPED_FIELD_LENGTH = 64;
+
+function droppedField(raw: unknown): string | undefined {
+  if (!isPlainObject(raw) || typeof raw.field !== "string") {
     return;
   }
-  const { field: fieldId, operator, value } = raw;
-  if (typeof fieldId !== "string") {
-    return;
-  }
-  const field = byId.get(fieldId);
-  if (!field || field.filterable === false) {
-    return;
-  }
-  if (!isQueryOperator(operator)) {
-    return;
-  }
-  if (!allowedOperators(field).includes(operator)) {
-    return;
-  }
-  if (!isValidFilterValue(value, operator, field)) {
-    return;
-  }
-  return { field: fieldId, operator, value };
+  return sanitizePromptString(raw.field).slice(0, MAX_DROPPED_FIELD_LENGTH);
 }
 
-/** Whitelist-validate a single raw sort entry. */
-export function validateSort(
+type Checked<T> = { ok: true; value: T } | { ok: false; reason: DroppedReason };
+
+function checkFilter(
   raw: unknown,
   byId: Map<string, QueryField>
-): QuerySort | undefined {
-  if (!isPlainObject(raw)) {
-    return;
+): Checked<QueryFilter> {
+  if (!isPlainObject(raw) || typeof raw.field !== "string") {
+    return { ok: false, reason: "invalid_clause" };
+  }
+  const { field: fieldId, operator, value } = raw;
+  const field = byId.get(fieldId);
+  if (!field || field.filterable === false) {
+    return { ok: false, reason: "unknown_field" };
+  }
+  if (
+    !(isQueryOperator(operator) && allowedOperators(field).includes(operator))
+  ) {
+    return { ok: false, reason: "operator_not_allowed" };
+  }
+  if (!isValidFilterValue(value, operator, field)) {
+    return { ok: false, reason: "invalid_value" };
+  }
+  return { ok: true, value: { field: fieldId, operator, value } };
+}
+
+function checkSort(
+  raw: unknown,
+  byId: Map<string, QueryField>
+): Checked<QuerySort> {
+  if (!isPlainObject(raw) || typeof raw.field !== "string") {
+    return { ok: false, reason: "invalid_clause" };
   }
   const { field: fieldId, direction } = raw;
-  if (typeof fieldId !== "string") {
-    return;
-  }
   const field = byId.get(fieldId);
   if (!field || field.sortable === false) {
-    return;
+    return { ok: false, reason: "unknown_field" };
   }
   if (direction !== "asc" && direction !== "desc") {
-    return;
+    return { ok: false, reason: "invalid_direction" };
   }
-  return { field: fieldId, direction };
+  return { ok: true, value: { field: fieldId, direction } };
+}
+
+function validateList<T>(
+  raw: unknown,
+  kind: DroppedClause["kind"],
+  max: number,
+  check: (raw: unknown) => Checked<T>
+): { dropped: DroppedClause[]; valid: T[] } {
+  const valid: T[] = [];
+  const dropped: DroppedClause[] = [];
+  for (const item of Array.isArray(raw) ? raw : []) {
+    const r = check(item);
+    const field = droppedField(item);
+    if (!r.ok) {
+      dropped.push({
+        kind,
+        reason: r.reason,
+        ...(field !== undefined && { field }),
+      });
+    } else if (valid.length < max) {
+      valid.push(r.value);
+    } else {
+      dropped.push({
+        kind,
+        reason: "limit_exceeded",
+        ...(field !== undefined && { field }),
+      });
+    }
+  }
+  return { valid, dropped };
 }
 
 /**
@@ -270,50 +280,128 @@ function buildQuerySpec(
 ): QuerySpec {
   const byId = new Map(model.fields.map((f) => [f.id, f]));
 
-  const rawFilters = Array.isArray(values.filters) ? values.filters : [];
-  const filters = rawFilters
-    .map((raw) => validateFilter(raw, byId))
-    .filter((f): f is QueryFilter => f !== undefined);
+  const f = validateList(values.filters, "filter", MAX_FILTERS, (r) =>
+    checkFilter(r, byId)
+  );
+  const s = validateList(values.sort, "sort", MAX_SORTS, (r) =>
+    checkSort(r, byId)
+  );
+  const dropped = [...f.dropped, ...s.dropped];
 
-  const rawSort = Array.isArray(values.sort) ? values.sort : [];
-  const sort = rawSort
-    .map((raw) => validateSort(raw, byId))
-    .filter((s): s is QuerySort => s !== undefined);
-
-  const spec: QuerySpec = { filters, confidence: clamp01(confidence) };
-  if (sort.length > 0) {
-    spec.sort = sort;
+  // A silently narrowed query is less trustworthy than the model claimed.
+  const spec: QuerySpec = {
+    filters: f.valid,
+    confidence:
+      dropped.length > 0
+        ? Math.min(clamp01(confidence), MAX_CONFIDENCE_WHEN_DROPPED)
+        : clamp01(confidence),
+  };
+  if (s.valid.length > 0) {
+    spec.sort = s.valid;
   }
-  if (isPlainObject(values.facets)) {
-    spec.facets = values.facets;
+  if (dropped.length > 0) {
+    spec.dropped = dropped;
   }
   return spec;
 }
 
+const MAX_ERROR_ID_LENGTH = 64;
+
+/** Returns the configured models; throws CONFIG unless exactly one of `model` and `models` is usable. */
+function configuredModels(config: ConstrueQueryConfig): QueryModel[] {
+  if ((config.model === undefined) === (config.models === undefined)) {
+    throw new ConstrueFormError(
+      "CONFIG",
+      "provide either model or models, not both"
+    );
+  }
+  const models = config.models ?? (config.model ? [config.model] : []);
+  if (models.length === 0) {
+    throw new ConstrueFormError("CONFIG", "models must not be empty");
+  }
+  if (new Set(models.map((m) => m.id)).size !== models.length) {
+    throw new ConstrueFormError("CONFIG", "model ids must be unique");
+  }
+  return models;
+}
+
 /**
- * Create a natural-language query engine bound to a {@link QueryModel}.
+ * Validate any untrusted spec-shaped value (URL, browser request, storage)
+ * with exactly the whitelist, caps and `dropped` reporting applied to LLM
+ * output. `confidence` is clamped to 0..1 and defaults to 1 (no model was
+ * involved); a non-object input yields an empty spec.
+ */
+export function validateQuerySpec(raw: unknown, model: QueryModel): QuerySpec {
+  const values = isPlainObject(raw) ? raw : {};
+  const confidence =
+    typeof values.confidence === "number" ? values.confidence : 1;
+  return buildQuerySpec(values, confidence, model);
+}
+
+/**
+ * Create a natural-language query engine bound to one {@link QueryModel}, or
+ * to several, in which case the provider picks the matching one.
  *
- * Reuses `@construe/engine` end-to-end: the augmented model is sent through the
- * configured provider (or `routeThroughTiers` when `tiers` are set), the output
- * envelope is parsed by `parseStructuredOutput`, and the resulting `values` are
- * whitelist-validated into a safe {@link QuerySpec}.
+ * Reuses `@construe/engine` end-to-end: the augmented models are sent through
+ * the configured provider (or `routeThroughTiers` when `tiers` are set), the
+ * output envelope is parsed by `parseStructuredOutput`, and the resulting
+ * `values` are whitelist-validated against the matched model into a safe
+ * {@link QuerySpec}.
  */
 export function createConstrueQuery(
   config: ConstrueQueryConfig
 ): ConstrueQueryEngine {
-  validateConfig(config);
+  validateProviderRouting(config);
 
-  const augmentedModel: Model = augmentModel(config.model);
+  const models = configuredModels(config);
+  const byId = new Map(models.map((m) => [m.id, m]));
+  const augmentedModels: Model[] = models.map(augmentModel);
+  // With one model there is nothing to choose, so the id the provider echoes is ignored.
+  const onlyModel = models.length === 1 ? models[0] : undefined;
+
+  // Runs per tier, so naming an unregistered model escalates like in the form engine.
+  const matchModel = (
+    output: AiProviderOutput
+  ): Promise<TierCheck<QueryModel>> => {
+    if (onlyModel) {
+      return Promise.resolve({ value: onlyModel });
+    }
+    const { modelId } = parseStructuredOutput(output.data);
+    const model = byId.get(modelId);
+    if (!model) {
+      return Promise.reject(
+        new ConstrueFormError(
+          "UNKNOWN_MODEL",
+          `Unknown model "${sanitizePromptString(modelId).slice(0, MAX_ERROR_ID_LENGTH)}" returned by provider`
+        )
+      );
+    }
+    return Promise.resolve({ value: model });
+  };
+
+  const resolve: ConstrueQueryEngine["resolve"] = async (input, options) => {
+    const aiInput: AiProviderInput = {
+      prompt: input,
+      models: augmentedModels,
+      ...(options?.signal !== undefined && { signal: options.signal }),
+      ...(options?.context !== undefined && { context: options.context }),
+    };
+    // Same escalation path as the form engine: errors and malformed output
+    // on a non-final tier move on to the next tier.
+    const {
+      output,
+      confidence,
+      checked: model,
+    } = await resolveWithProviders(config, aiInput, matchModel);
+    const parsed = parseStructuredOutput(output.data);
+    return {
+      modelId: model.id,
+      spec: buildQuerySpec(parsed.values, confidence, model),
+    };
+  };
 
   return {
-    async parse(input: string): Promise<QuerySpec> {
-      const aiInput: AiProviderInput = {
-        prompt: input,
-        models: [augmentedModel],
-      };
-      const output = await fetchProviderOutput(config, aiInput);
-      const parsed = parseStructuredOutput(output.data);
-      return buildQuerySpec(parsed.values, parsed.confidence, config.model);
-    },
+    resolve,
+    parse: async (input, options) => (await resolve(input, options)).spec,
   };
 }

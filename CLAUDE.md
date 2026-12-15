@@ -21,7 +21,7 @@ Core flow: `Intent (natural language) → AI → Structured JSON → Model selec
 - **Package manager:** pnpm workspaces
 - **Build:** ESM, tree-shakeable, optional SSR compatibility
 - **Tests:** Vitest
-- **Lint/Format:** ESLint + Prettier
+- **Lint/Format:** Biome via ultracite (`pnpm check`, `pnpm fix`)
 - **Releases:** Changesets
 
 ## Repository Structure
@@ -35,10 +35,10 @@ apps/
 packages/ (@construe/* scope)
   engine/           # Kernel: model registry, provider interface, parser, rule engine
   form/             # Construe Form: <ConstrueForm />, hooks, React renderer
-  query/            # Construe Query: intent→query spec (reuses engine)
+  query/            # Construe Query: intent→query spec (reuses engine); ships toPredicate, toSorter, applyToArray, toSQL, validateQuerySpec. TanStack Table and AG Grid appliers are docs recipes
   adapter-tanstack-form/  # TanStack Form integration
   adapter-react-hook-form/  # React Hook Form integration
-  provider-openai/  # OpenAI adapter
+  provider-openai/  # OpenAI adapter; OpenAI-compatible endpoints via baseURL
   provider-anthropic/  # Anthropic adapter
   provider-google/  # Google AI adapter
   provider-ollama/  # Ollama adapter
@@ -51,16 +51,18 @@ packages/ (@construe/* scope)
   test/             # Testing utilities
 ```
 
-## Commands (once scaffolded)
+## Commands
 
 ```bash
-pnpm install          # install all workspace deps
-pnpm build            # build all packages
-pnpm test             # run all tests
-pnpm test --filter <package>  # run tests for one package
-pnpm lint             # lint all packages
-pnpm format           # prettier all packages
-pnpm changeset        # create a changeset for release
+pnpm install                 # install all workspace deps
+pnpm build                   # build all packages
+pnpm test                    # run all tests
+pnpm --filter <pkg> test     # run tests for one package
+pnpm -r typecheck            # tsc --noEmit in each package that has it
+pnpm check                   # Biome via ultracite: lint and format check
+pnpm fix                     # apply Biome via ultracite fixes
+pnpm size                    # size-limit budgets
+pnpm changeset               # create a changeset for release
 ```
 
 ## Core Contracts
@@ -68,13 +70,13 @@ pnpm changeset        # create a changeset for release
 ### AI Provider interface
 ```typescript
 interface AiProvider {
-  generateStructured(input): Promise<{
-    data: unknown
-    confidence: number
-    usage?: { tokensIn: number; tokensOut: number; cost?: number }
-  }>
+  generateStructured(input: AiProviderInput): Promise<AiProviderOutput>
 }
+// AiProviderInput: { prompt, models, context?, signal? }
+// AiProviderOutput: { data: unknown, confidence: number, usage?: { tokensIn, tokensOut, cost? } }
 ```
+First-party providers build on `runProviderCall` (`@construe/engine`), which owns the
+retry, timeout and abort behaviour.
 
 ### Model definition
 ```typescript
@@ -83,9 +85,10 @@ interface AiProvider {
   label: string
   description: string
   useCases: string[]
-  schema: ZodSchema
+  schema?: StandardSchemaV1   // any Standard Schema library, not only Zod
   fields: FieldDefinition[]
   rules: Rule[]
+  task?: ModelTask            // optional re-framing for non-form domains
 }
 ```
 
@@ -101,17 +104,26 @@ interface AiProvider {
 
 ## Public API Shape
 
+The provider lives on the server. The browser uses a client engine that posts to the
+route. Adapters (`TanStackConstrueForm`, `RHFConstrueForm`) are components, not config keys.
+
 ```typescript
-const engine = createConstrueForm({
-  adapter: tanstackAdapter(),
-  provider: openaiProvider(),
-  models: [...]
+// server route (server only)
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) throw new Error("OPENAI_API_KEY is not configured")
+const engine = createConstrueForm({ provider: openaiProvider({ apiKey }), models })
+export const { POST } = createConstrueFormNextHandler(engine, {
+  authorize: async (request) => (await isSignedIn(request)) === true, // session check
 })
 
-<ConstrueForm engine={engine} />
+// browser
+const client = createClientConstrueForm({ endpoint: "/api/intent", models })
+<ConstrueForm engine={client} />
 ```
 
 ## Phased Execution Plan
+
+Historical: all phases below have shipped.
 
 | Phase | Goal |
 |-------|------|
@@ -133,13 +145,17 @@ const engine = createConstrueForm({
 
 ```typescript
 tiers: [
-  { id: "fast",    threshold: 0.72 },
-  { id: "smart",   threshold: 0.88 },
-  { id: "premium" }                   // fallback, no threshold
+  { id: "fast",    provider: fastProvider,    threshold: 0.72 },
+  { id: "smart",   provider: smartProvider,   threshold: 0.88 },
+  { id: "premium", provider: premiumProvider }   // final tier, no threshold
 ]
 ```
 
-Escalation triggers: low confidence, parse failure, missing required fields, rule conflict.
+Escalation triggers: provider error, parse failure, unknown model id, schema
+validation of a value the model produced (a missing required field does not
+escalate), low confidence (below the tier's `threshold`). There is no rule-conflict
+trigger. A caller abort is never escalated. The last tier's result is final, and a
+`threshold` on the last tier is ignored.
 
 ## Anti-Goals
 

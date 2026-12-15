@@ -1,0 +1,147 @@
+---
+title: Errors, Cancellation and Timeouts
+description: The error codes Construe throws, what each one means, and how to handle them in your application.
+---
+
+Every failure the engine raises is a `ConstrueFormError`. It has a stable `code`
+and a message written for developers, not for end users. Do not show the message
+to users, and do not match on it.
+
+```typescript
+import type { ConstrueFormEngine } from '@construe/engine'
+import { ConstrueFormError } from '@construe/shared'
+
+// Your own UI and logging helpers.
+declare function showRetryMessage(): void
+declare function showGenericError(): void
+declare const logger: { error: (entry: object) => void }
+
+export async function resolve(
+  engine: ConstrueFormEngine,
+  prompt: string,
+  signal: AbortSignal
+) {
+  try {
+    return await engine.resolveIntent(prompt, { signal })
+  } catch (err) {
+    if (err instanceof ConstrueFormError) {
+      switch (err.code) {
+        case 'ABORTED':
+          return // the caller left or superseded the request
+        case 'TIMEOUT':
+          return showRetryMessage()
+        default:
+          logger.error({ code: err.code, err })
+          return showGenericError()
+      }
+    }
+    throw err // not ours: a bug or an unexpected runtime error
+  }
+}
+```
+
+The class is exported from `@construe/shared`. The engine does not re-export it.
+
+## Error codes
+
+| Code | Thrown when | Tier behaviour | HTTP route status |
+| --- | --- | --- | --- |
+| `CONFIG` | Engine configuration is invalid: no models, duplicate model ids, both or neither of `provider` and `tiers`. Thrown synchronously by `createConstrueForm`. | Not applicable | 500 |
+| `PROMPT_TOO_LONG` | The prompt is longer than the provider's `maxPromptLength`. Checked before any request is sent. | Escalates like any error on a non-final tier | 413 |
+| `PROVIDER` | The provider call failed: network error, HTTP error after retries, a refusal by the model, or an error thrown by a custom provider and wrapped. The message has API keys removed. | Escalates on a non-final tier | 502 |
+| `TIMEOUT` | The provider's `timeoutMs` budget ran out. | Escalates on a non-final tier | 504 |
+| `PARSE` | The reply is not JSON, it does not match the envelope shape, or it was cut off at `maxOutputTokens`. | Escalates on a non-final tier | 502 |
+| `UNKNOWN_MODEL` | The envelope's `model` is not a registered model id. | Escalates on a non-final tier | 502 |
+| `ABORTED` | The `signal` passed to `resolveIntent` fired. | Never escalates | 499, empty body |
+| `VALIDATION` | Reserved in the type. The engine does not throw it: a schema mismatch is reported in `validationIssues`. | Not applicable | 502 if it ever arrives |
+
+Errors from the last tier, or from a single provider, reach the caller. Errors
+from earlier tiers are recorded in `attempts` and the next tier is tried. See
+[Confidence Tiers](/engine/confidence-tiers/).
+
+When a tier chain fails, the `ConstrueFormError` carries `attempts` and `usage`
+for the tiers that ran, so you can see what was spent before the failure. They
+are absent for single-provider calls.
+
+A schema mismatch is not an error. Check `resolution.validationIssues` after a
+successful call. The raw `values` are then returned, so do not write them to the
+backend without validating them again.
+
+## Cancellation
+
+Pass an `AbortSignal` to `resolveIntent`:
+
+```typescript
+const controller = new AbortController()
+const pending = engine.resolveIntent(prompt, { signal: controller.signal })
+controller.abort() // pending rejects with ABORTED
+```
+
+- The promise rejects with `ABORTED` as soon as the signal fires, even if a
+  custom provider ignores the signal.
+- Built-in providers also abort the HTTP request in flight.
+- Aborts are never retried and never escalated to another tier.
+- `ABORTED` is passed to `onError` like any other error. Filter it out before you
+  alert on errors.
+- Model output that names fields outside the model is trimmed before validation,
+  so an unexpected key never reaches your code. See [Models](/engine/models/).
+
+`<ConstrueForm />` and the adapter hooks cancel the previous request when a new
+prompt is resolved, and cancel the pending request when the component unmounts.
+
+The HTTP route passes the client's disconnect to the engine as the signal, so an
+abandoned browser request stops the upstream call.
+
+## Timeouts
+
+There are two independent timeouts:
+
+- **Provider `timeoutMs`** (server side): the total budget across all retries of
+  one provider call. It is set on the provider options (see
+  [AI Providers](/engine/providers/)). When it expires, the request is aborted
+  and the call fails with `TIMEOUT`.
+- **Client `timeoutMs`** (browser side, `@construe/client`): the time the browser
+  waits for the server, default `30000` ms. It fails with `TIMEOUT` on the client.
+
+Set the client timeout above the server's total budget, otherwise the browser
+gives up while the server is still working. The server route answers a provider
+timeout with 504 `TIMEOUT`.
+
+## Retries
+
+Retries happen inside the provider and are not visible as separate errors. Only
+transient failures are retried: network errors and HTTP 408, 409, 429 and 5xx.
+Authentication and validation errors (4xx) fail at once. The backoff and defaults
+are in [AI Providers](/engine/providers/#shared-options).
+
+## Errors across the HTTP boundary
+
+`@construe/server` never sends provider or engine messages to the browser. It
+sends a fixed message and one of the codes below. The complete status table is
+in the [server package README](https://github.com/wraithyy/construe/blob/master/packages/server/README.md).
+
+```json
+{ "error": { "code": "TIMEOUT", "message": "Upstream provider timed out" } }
+```
+
+`@construe/client` turns this body back into a `ConstrueFormError` with the same
+code. An error body it cannot read, or a code it does not know, becomes
+`PROVIDER`. A successful response whose shape is wrong becomes `PARSE`. A network
+failure becomes `PROVIDER`.
+
+The sidecar (`@construe/server-http`) adds transport codes of its own:
+
+- `OVERLOADED`, status 503 with `Retry-After: 1`, when `CONSTRUE_MAX_CONCURRENT`
+  requests are already in flight;
+- `UNAUTHORIZED`, status 401 with `WWW-Authenticate: Bearer`, for a missing or
+  wrong bearer token;
+- `NOT_FOUND`, status 404, for any path other than the intent route and `/health`.
+
+Errors thrown by your own server code, for example by an `authorize` hook, are
+reported separately as `UNAUTHORIZED` or `INTERNAL` and are not engine codes.
+
+## Logging
+
+Use `onError` on the route or on the engine to log the real error on the server.
+Log the `code`, the request id and the error chain. Avoid logging full prompts:
+they can contain personal data. See [Security](/deploy/security/#production-checklist).

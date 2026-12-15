@@ -26,8 +26,11 @@ Comparison **values never touch the SQL string**. Every value is pushed into the
 `params` array and referenced by a placeholder, so the result is safe to hand
 straight to a parameterized driver. `contains` and `startsWith` are compiled to
 `LIKE` with the wildcard baked into the *parameter* (`%term%` / `term%`), not the
-text. `in` expands to `IN (…)` with one placeholder per element; `between`
-becomes `BETWEEN ? AND ?`.
+text. The `%`, `_` and `!` characters in the search term are escaped with `!`
+and the clause declares it with `ESCAPE '!'`, so they match literally. `in` expands
+to `IN (…)` with one placeholder per element, and an empty list becomes `1 = 0`
+(matches nothing) because `IN ()` is invalid SQL. `between` becomes
+`BETWEEN … AND …`.
 
 ## Identifier safety
 
@@ -39,6 +42,10 @@ trusted field names — this is a second, belt-and-braces guard.
 
 ## Dialects
 
+Every parameter must be `null`, a string, a number or a boolean. `toSQL` throws
+`SQL parameters must be scalar values` for anything else, such as an object or a
+nested array.
+
 The `dialect` option selects placeholder and quoting style:
 
 | Dialect | Placeholder | Identifier quoting |
@@ -47,14 +54,20 @@ The `dialect` option selects placeholder and quoting style:
 | `mysql` | `?` | `` `col` `` |
 | `sqlite` | `?` | `"col"` |
 
+The output is for a parameterized driver call. The `ESCAPE '!'` clause is part of
+the text in every dialect.
+
 When `table` is omitted, no `SELECT * FROM …` prefix is emitted — you get just
-the `WHERE`/`ORDER BY` fragment to splice into your own query.
+the `WHERE`/`ORDER BY` fragment to splice into your own query. An empty spec with
+no table returns an empty string.
 
 ## Worked example
 
 Given a spec for _"orders over $100, shipped, newest first"_:
 
 ```ts
+import type { QuerySpec } from '@construe/query'
+
 const spec = {
   filters: [
     { field: 'total', operator: 'gt', value: 100 },
@@ -62,7 +75,7 @@ const spec = {
   ],
   sort: [{ field: 'createdAt', direction: 'desc' }],
   confidence: 0.91,
-}
+} satisfies QuerySpec
 ```
 
 Compile it for Postgres:
@@ -91,5 +104,5 @@ const { text, params } = toSQL(spec, { table: 'orders', dialect: 'mysql' })
 ## See also
 
 - [`applyToArray`](/query/appliers/apply-to-array/) — run the same spec over an in-memory array.
-- [`toTanStackTableState`](/query/appliers/to-tanstack-table/) — drive a TanStack Table.
-- [Query Playground](/query-playground/) — try it live, offline.
+- [TanStack Table recipe](/query/appliers/to-tanstack-table/) — drive a TanStack Table (copy-paste recipe).
+- [Query Playground](/query/playground/) — try it live, offline.

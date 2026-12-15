@@ -1,9 +1,10 @@
 import type { BaseField, Rule, RuleEngineResult } from "./model.js";
 
-export function evaluateRules<TField extends BaseField = BaseField>(
+function applyRules<TField extends BaseField>(
   rules: Rule[],
   fields: TField[],
-  values: Record<string, unknown>
+  values: Record<string, unknown>,
+  hiddenBefore: ReadonlySet<string>
 ): RuleEngineResult {
   const hidden = new Set<string>();
   const required = new Set<string>();
@@ -16,7 +17,9 @@ export function evaluateRules<TField extends BaseField = BaseField>(
   }
 
   for (const rule of rules) {
-    if (values[rule.when.field] === rule.when.value) {
+    // A hidden field is invisible to the user, so its stale value must not drive other rules.
+    const field = rule.when.field;
+    if (!hiddenBefore.has(field) && values[field] === rule.when.value) {
       switch (rule.then.effect) {
         case "hide":
           hidden.add(rule.then.target);
@@ -37,8 +40,26 @@ export function evaluateRules<TField extends BaseField = BaseField>(
     }
   }
 
-  return {
-    hiddenFields: hidden,
-    requiredFields: required,
-  };
+  return { hiddenFields: hidden, requiredFields: required };
+}
+
+export function evaluateRules<TField extends BaseField = BaseField>(
+  rules: Rule[],
+  fields: TField[],
+  values: Record<string, unknown>
+): RuleEngineResult {
+  let result = applyRules(rules, fields, values, new Set());
+  // Hiding a field can change which rules fire; iterate until stable. Cyclic
+  // rules may never settle, so the pass count is bounded by the rule count.
+  for (const _rule of rules) {
+    const next = applyRules(rules, fields, values, result.hiddenFields);
+    const stable =
+      next.hiddenFields.size === result.hiddenFields.size &&
+      [...next.hiddenFields].every((id) => result.hiddenFields.has(id));
+    result = next;
+    if (stable) {
+      break;
+    }
+  }
+  return result;
 }

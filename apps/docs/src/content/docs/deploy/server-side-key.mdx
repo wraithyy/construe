@@ -4,90 +4,75 @@ description: How to use Construe without exposing your AI provider API key in th
 ---
 
 :::caution[Never expose API keys in the browser]
-Putting `OPENAI_API_KEY` (or any provider key) in client-side code makes it visible to every user of your app. Always keep it on the server.
+Putting `OPENAI_API_KEY` (or any provider key) in client-side code makes it visible to every user of your app. Create the engine on the server only.
 :::
 
-## Option A: Server-side proxy endpoint
+The pattern has two halves. The server creates the engine with the key from the
+environment and exposes one route. The browser creates a client engine that calls
+that route and never sees the key or the provider.
 
-Create an API route on your server that holds the key and forwards requests.
-
-**TanStack Start server function:**
+## Server: the engine and its route
 
 ```typescript
-// app/server/intent.ts
-import { createServerFn } from '@tanstack/start'
+// server/intent.ts (server only)
 import { createConstrueForm } from '@construe/engine'
 import { openaiProvider } from '@construe/provider-openai'
-import { accidentReportModel } from '../models/accident-report'
+import { createConstrueFormRoute } from '@construe/server'
+import { myModels } from './models'
+
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) {
+  throw new Error('OPENAI_API_KEY is not set') // fail at startup, not per request
+}
 
 const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
-  models: [accidentReportModel],
+  provider: openaiProvider({ apiKey, timeoutMs: 20_000 }),
+  models: myModels,
 })
 
-export const parseIntent = createServerFn('POST', async ({ intent, modelId }) => {
-  return engine.parse(intent, modelId)
+export const intentRoute = createConstrueFormRoute(engine, {
+  authorize: async (request) => (await hasValidSession(request)) === true, // your auth check
+  onError: (error) => logger.error({ error }),
 })
 ```
 
-**Next.js API route:**
+Mount `intentRoute` at `POST /api/intent` in your framework. The framework
+recipes show the exact wiring: [Next.js](/deploy/server-next/),
+[Hono](/deploy/server-hono/), [TanStack Start](/deploy/server-tanstack-start/).
+
+## Browser: a client engine with no key
 
 ```typescript
-// app/api/intent/route.ts
-import { createConstrueForm } from '@construe/engine'
-import { openaiProvider } from '@construe/provider-openai'
-import { accidentReportModel } from '@/models/accident-report'
+// lib/engine.ts (browser)
+import { createClientConstrueForm } from '@construe/client'
+import { myModels } from './models'
 
-const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
-  models: [accidentReportModel],
-})
-
-export async function POST(request: Request) {
-  const { intent, modelId } = await request.json()
-  const result = await engine.parse(intent, modelId)
-  return Response.json(result)
-}
-```
-
-## Option B: Custom fetch provider
-
-Pass a custom provider to the client-side engine. The provider calls your server endpoint instead of the AI provider directly.
-
-```typescript
-// providers/server-provider.ts
-import type { AiProvider, AiProviderInput } from '@construe/engine'
-
-export function serverProvider(endpoint = '/api/intent'): AiProvider {
-  return {
-    async generateStructured(input: AiProviderInput) {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
-      })
-      if (!response.ok) {
-        throw new Error(`Intent API error: ${response.status}`)
-      }
-      return response.json()
-    },
-  }
-}
-```
-
-```typescript
-// client engine — no API key here
-import { createConstrueForm } from '@construe/engine'
-import { serverProvider } from './providers/server-provider'
-
-export const engine = createConstrueForm({
-  provider: serverProvider('/api/intent'),
-  models: [accidentReportModel],
+export const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
+  models: myModels, // used only to render the fields
 })
 ```
 
-Your server endpoint (Option A) then uses the real provider with the key from the environment.
+Pass `engine` to `<ConstrueForm />` as usual. The browser sends only the prompt. The
+server decides the models, the prompt limits and the provider.
+
+## Non-Node backends
+
+If your backend is not Node.js, run the [HTTP sidecar](/deploy/server-http-sidecar/).
+Your backend proxies `POST /api/intent` to it, and the key stays in the sidecar's
+environment.
+
+## Patterns to avoid
+
+- **A provider in the browser** (`openaiProvider({ apiKey: import.meta.env.VITE_…})`).
+  The key ships in the bundle.
+- **A browser provider that forwards the whole `AiProviderInput` to your server.**
+  Your server would then accept model definitions and system prompts from the
+  client. Keep the models on the server, and send only the prompt.
+- **Putting the key in `context`.** Context goes into the model prompt and is
+  sent to the provider.
 
 :::tip
-Option B is more flexible — you can add auth headers, rate limiting, and request logging to your proxy endpoint before forwarding to the AI provider.
+Use the server route's `authorize` and rate limiting. Every accepted request
+spends tokens. See [Security](/deploy/security/#production-checklist).
 :::

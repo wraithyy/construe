@@ -1,13 +1,13 @@
 # @construe/provider-anthropic
 
-> Anthropic provider for Construe intent resolution.
+> Anthropic provider for Construe.
 
-Plug Claude models into the Construe engine for structured output generation.
+Plugs Claude models into the Construe engine. The reply is forced into a single tool call that follows the envelope schema.
 
 ## Install
 
 ```bash
-pnpm add @construe/provider-anthropic
+pnpm add @construe/provider-anthropic @construe/engine
 ```
 
 ## Usage
@@ -18,42 +18,38 @@ import { anthropicProvider } from "@construe/provider-anthropic";
 
 const engine = createConstrueForm({
   provider: anthropicProvider({
-    apiKey: process.env.ANTHROPIC_API_KEY,
-    model: "claude-3-5-sonnet-20241022", // optional; default: claude-3-5-haiku-20241022
+    apiKey: process.env.ANTHROPIC_API_KEY!,
+    model: "claude-3-5-haiku-20241022",
   }),
-  models: [
-    {
-      id: "example",
-      label: "Example",
-      description: "...",
-      schema: z.object({}),
-      fields: [],
-    },
-  ],
+  models: [/* your models */],
 });
 
-const result = await engine.parse("user intent");
+const resolution = await engine.resolveIntent("user intent");
 ```
+
+## Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `apiKey` | `string` | — | Your Anthropic API key (required) |
+| `model` | `string` | `"claude-3-5-haiku-20241022"` | Model ID |
+| `maxPromptLength` | `number` | `2000` | Prompts longer than this are rejected with `PROMPT_TOO_LONG` |
+| `maxOutputTokens` | `number` | `2048` | Cap on the reply length. A truncated reply fails with `PARSE` |
+| `retries` | `number` | 2 | Extra attempts for transient failures only (network, HTTP 408/409/429/5xx) |
+| `timeoutMs` | `number` | none | Total time budget across attempts; the in-flight request is aborted and fails with `TIMEOUT` |
+
+
 
 ## API
 
 | Export | Purpose |
 | --- | --- |
-| `anthropicProvider(options)` | Create Anthropic provider instance |
-
-### Options
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `apiKey` | `string` | — | Your Anthropic API key (required) |
-| `model` | `string` | `"claude-3-5-haiku-20241022"` | Model ID (e.g. `claude-3-5-sonnet-20241022`) |
-| `maxPromptLength` | `number` | `2000` | Reject prompts longer than this |
-| `defaultConfidence` | `number` | `0.8` | Base confidence when model emits none |
+| `anthropicProvider(options)` | Creates the Anthropic provider |
 
 ## See also
 
-- [Providers](https://wraithyy.github.io/construe/engine/providers/) — All provider options
-- [Anthropic API Docs](https://docs.anthropic.com/)
+- [Providers guide](https://wraithyy.github.io/construe/engine/providers/)
+- [Anthropic documentation](https://docs.anthropic.com/)
 
 ## License
 

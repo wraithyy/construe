@@ -1,19 +1,11 @@
 import type { TanStackFormInstance } from "@construe/adapter-tanstack-form";
 import type { FieldDefinition } from "@construe/shared";
-import type { FieldApi, Validator } from "@tanstack/react-form";
+import type { AnyFieldApi } from "@tanstack/react-form";
 import { Checkbox } from "./ui/checkbox.js";
 import { Input } from "./ui/input.js";
 import { Label } from "./ui/label.js";
 import { Select } from "./ui/select.js";
 import { Textarea } from "./ui/textarea.js";
-
-type AnyFieldApi = FieldApi<
-  Record<string, unknown>,
-  string,
-  Validator<unknown, unknown> | undefined,
-  Validator<Record<string, unknown>, unknown> | undefined,
-  unknown
->;
 
 interface ShadcnFieldProps {
   field: FieldDefinition;

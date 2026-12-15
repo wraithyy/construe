@@ -1,5 +1,5 @@
-import type { Rule } from "@construe/shared";
 import { describe, expect, it } from "vitest";
+import type { Rule } from "./model.js";
 import { rules, when } from "./rule-builder.js";
 
 describe("when", () => {

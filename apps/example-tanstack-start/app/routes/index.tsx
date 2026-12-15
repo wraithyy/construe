@@ -1,4 +1,3 @@
-import type { TanStackFormInstance } from "@construe/adapter-tanstack-form";
 import { createClientConstrueForm } from "@construe/client";
 import type { IntentResolution } from "@construe/shared";
 import { useForm } from "@tanstack/react-form";
@@ -34,12 +33,12 @@ function IndexPage() {
       ? undefined
       : MODELS.find((m) => m.id === resolution.modelId);
 
-  const form = useForm<Record<string, unknown>>({
+  const form = useForm({
     defaultValues: {} as Record<string, unknown>,
     onSubmit: async ({ value }) => {
       setSubmitted(value);
     },
-  }) as TanStackFormInstance;
+  });
 
   async function handleResolve() {
     if (prompt.trim().length === 0) {

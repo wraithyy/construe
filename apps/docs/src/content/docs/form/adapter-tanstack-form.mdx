@@ -1,97 +1,133 @@
 ---
 title: TanStack Form adapter
-description: Render Construe Form fields using TanStack Form field components.
+description: Run Construe Form on TanStack Form, with the ready-made component or with your own layout through the hook.
 ---
 
-Define a `components` map where each field renders via TanStack Form's `form.Field`, then pass it to `<ConstrueForm />`. Construe drives the form; TanStack Form handles field-level reactivity and validation.
+`@construe/adapter-tanstack-form` keeps the form's values in a TanStack Form
+instance. The Construe engine resolves the intent, the adapter loads the
+resolved values into the form, and submission goes through the same validation
+as `<ConstrueForm />`. See [Form Adapters](/form/adapters/) for how the three
+options compare.
 
 ## Install
 
 ```bash
-pnpm add @construe/engine @construe/form @tanstack/react-form zod
+pnpm add @construe/adapter-tanstack-form @tanstack/react-form
 ```
 
-## Field components map
+Requires TanStack Form 1.x (`@tanstack/react-form >=1.0.0`); 0.x is no longer
+supported.
 
-```typescript
-// src/field-components.tsx
-import type { FieldComponents } from '@construe/form'
-import type { ReactFormExtendedApi } from '@tanstack/react-form'
+## Ready-made component
 
-export function makeTanstackComponents(
-  form: ReactFormExtendedApi<any, any>
-): FieldComponents {
-  return {
-    text: ({ field, value, onChange }) => (
-      <form.Field name={field.id}>
-        {(f) => (
-          <div>
-            <label htmlFor={field.id}>{field.label}</label>
-            <input
-              id={field.id}
-              value={value ?? f.state.value ?? ''}
-              onChange={(e) => {
-                f.handleChange(e.target.value)
-                onChange(e.target.value)
-              }}
-            />
-          </div>
-        )}
-      </form.Field>
-    ),
+```tsx
+import { TanStackConstrueForm } from '@construe/adapter-tanstack-form'
 
-    select: ({ field, value, onChange }) => (
-      <form.Field name={field.id}>
-        {(f) => (
-          <div>
-            <label htmlFor={field.id}>{field.label}</label>
-            <select
-              id={field.id}
-              value={value ?? f.state.value ?? ''}
-              onChange={(e) => {
-                f.handleChange(e.target.value)
-                onChange(e.target.value)
-              }}
-            >
-              {field.options?.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </div>
-        )}
-      </form.Field>
-    ),
-  }
-}
+<TanStackConstrueForm
+  engine={engine}
+  labels={{ submit: 'Send request' }}
+  onSubmit={(values) => saveRequest(values)}
+  onSubmitError={(error) => report(error)}
+/>
 ```
 
-## Wire up
+The component takes the same props as `<ConstrueForm />`. Field components from
+`components` follow the contract in [Custom field rendering](/form/adapters/#custom-field-rendering).
 
-```typescript
-// src/App.tsx
-import { createConstrueForm } from '@construe/engine'
-import { ConstrueForm } from '@construe/form'
-import { openaiProvider } from '@construe/provider-openai'
-import { useForm } from '@tanstack/react-form'
-import { makeTanstackComponents } from './field-components'
-import { accidentReportModel } from './models/accident-report'
+## Custom layout with the hook
 
-const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
-  models: [accidentReportModel],
-})
+Use `useTanStackConstrueForm(engine, options?)` when the built-in layout is not
+enough. The hook loads the resolved values into the form, evaluates the rules
+against the current values, and returns the Construe state you need to render.
 
-export default function App() {
-  const form = useForm({
-    defaultValues: { location: '', date: '', injuryType: '', bodyPart: '' },
-    onSubmit: ({ value }) => console.log(value),
-  })
+```tsx
+import type { ConstrueFormEngine } from '@construe/engine'
+import { useTanStackConstrueForm } from '@construe/adapter-tanstack-form'
+
+function ClaimForm({ engine }: { engine: ConstrueFormEngine }) {
+  const {
+    form,
+    model,
+    hiddenFields,
+    requiredFields,
+    fieldErrors,
+    formErrors,
+    submitError,
+    isSubmitting,
+    status,
+    resolve,
+  } = useTanStackConstrueForm(engine, { onSubmit: saveClaim })
+
+  if (status === 'loading') return <p role="status">Working on it…</p>
 
   return (
-    <ConstrueForm
-      engine={engine}
-      components={makeTanstackComponents(form)}
-    />
+    <div>
+      <button onClick={() => resolve('my car was hit at the lights')}>
+        Pre-fill
+      </button>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          form.handleSubmit()
+        }}
+      >
+        {model?.fields
+          .filter((f) => !hiddenFields.has(f.id))
+          .map((f) => (
+            <form.Field key={f.id} name={f.id}>
+              {(field) => (
+                <label>
+                  {f.label}
+                  {requiredFields.has(f.id) && ' *'}
+                  <input
+                    aria-invalid={Boolean(fieldErrors[f.id]) || undefined}
+                    value={typeof field.state.value === 'string' ? field.state.value : ''}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                  />
+                  {fieldErrors[f.id] && <span role="alert">{fieldErrors[f.id]}</span>}
+                </label>
+              )}
+            </form.Field>
+          ))}
+        {formErrors.map((message) => (
+          <p key={message} role="alert">{message}</p>
+        ))}
+        {submitError && <p role="alert">{submitError}</p>}
+        <button disabled={isSubmitting} type="submit">Submit</button>
+      </form>
+    </div>
   )
 }
 ```
+
+Points to keep in mind when you write your own layout:
+
+- Render only the fields that are not in `hiddenFields`. Hidden values are removed
+  from the submitted payload anyway.
+- Show `fieldErrors` and `formErrors`. Those come from Construe's validation, not
+  from TanStack's validators, so TanStack's own error state is not used for them.
+- `form.handleSubmit()` calls `onSubmit` only when the values pass validation.
+  Do not call `onSubmit` yourself.
+- The `form` instance is the TanStack one, so `form.Field`, `form.state` and the
+  other TanStack APIs are available.
+
+## Props and options
+
+| Name | Type | Purpose |
+| --- | --- | --- |
+| `engine` | `ConstrueFormEngine` | Required. Created with `createConstrueForm` |
+| `components` | `FieldComponentsMap` | Per-type overrides. Merged over engine-level components |
+| `labels` | `Partial<ConstrueFormLabels>` | Overrides for the built-in strings |
+| `onSubmit` | `(values) => void \| Promise<void>` | Receives validated visible values |
+| `onSubmitError` | `(error) => void` | Called when `onSubmit` rejects |
+| `prompt` | `string` | Controlled mode: resolved when it changes, no intent input rendered. Leave it out to show the built-in intent input |
+
+The hook `useTanStackConstrueForm(engine, options?)` accepts `labels`, `onSubmit`
+and `onSubmitError`. It returns `resolve(prompt, options?)` (replaces all values)
+and `refine(prompt, options?)`, which sends the form's current visible values as
+`context` and merges the result over them when the model is unchanged. Over
+`@construe/client` the server needs `allowClientContext` for the model to see
+those values.
+
+`<TanStackConstrueForm />` renders the intent input when `prompt` is undefined
+and uses the `promptLabel`, `promptPlaceholder` and `promptSubmit` labels.

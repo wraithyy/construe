@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConstrueFormDebugPanel } from "./debug-panel.js";
 
 const TOGGLE_BUTTON = /ConstrueForm Debug/i;
@@ -44,5 +44,21 @@ describe("ConstrueFormDebugPanel", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: TOGGLE_BUTTON }));
     screen.getByText("Provider unavailable");
+  });
+});
+
+describe("production guard", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("renders nothing when NODE_ENV is production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const { container } = render(<ConstrueFormDebugPanel prompt="secret" />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("renders in production only with enableInProduction", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    render(<ConstrueFormDebugPanel enableInProduction />);
+    screen.getByRole("button", { name: TOGGLE_BUTTON });
   });
 });

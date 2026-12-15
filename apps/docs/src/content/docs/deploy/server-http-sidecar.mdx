@@ -1,11 +1,28 @@
 ---
 title: HTTP Sidecar (Non-Node Backends)
-description: Run Construe Form as a standalone Docker container for Spring Boot, .NET, Python, or any non-Node backend.
+description: Run Construe as a standalone HTTP service next to Spring Boot, .NET, Python or any other non-Node backend.
 ---
 
-If your backend is Spring Boot, .NET, Django, FastAPI, or any other non-Node runtime, run `@construe/server-http` as a sidecar container. Your backend stays unchanged — it just calls the sidecar's HTTP API.
+If your backend is Spring Boot, .NET, Django, FastAPI or any other non-Node runtime,
+run `@construe/server-http` as a sidecar service. Your backend proxies intent
+requests to it. The provider key lives in the sidecar's environment, and the
+browser never talks to the sidecar directly.
+
+```
+[Browser] → [your backend] → [@construe/server-http] → [AI provider]
+                 ↑ auth, rate limits
+```
 
 ## Docker Compose
+
+The image is not published to a registry. Build it locally from the repository root
+first:
+
+```bash
+docker build -f packages/server-http/Dockerfile -t construe/server-http .
+```
+
+The compose file below then uses the local image:
 
 ```yaml
 services:
@@ -15,36 +32,81 @@ services:
   construe:
     image: construe/server-http:latest
     ports:
-      - "3721:3721"
+      - "3001:3001"
     environment:
       CONSTRUE_PROVIDER: openai
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       CONSTRUE_MODELS_PATH: /app/models.js
       CONSTRUE_AUTH_TOKEN: ${CONSTRUE_AUTH_TOKEN}
-      CONSTRUE_CORS_ORIGIN: https://your-app.com
+      CONSTRUE_CORS_ORIGIN: https://your-app.example
+      CONSTRUE_HOST: 0.0.0.0
     volumes:
       - ./models.js:/app/models.js:ro
 ```
 
+Publish the port only if you need it on the host. In a compose network, your
+backend reaches the sidecar as `http://construe:3001`.
+
 ## Environment variables
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `CONSTRUE_PROVIDER` | Yes | `openai`, `anthropic`, `google`, or `ollama` |
-| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY` | Yes (per provider) | AI provider API key |
-| `CONSTRUE_MODELS_PATH` | Yes | Path to a `.js` file that exports `{ models }` |
-| `CONSTRUE_PORT` | No (default `3721`) | HTTP listen port |
-| `CONSTRUE_AUTH_TOKEN` | No | Bearer token required on every request |
-| `CONSTRUE_CORS_ORIGIN` | No | Allowed CORS origin (e.g. `https://your-app.com`) |
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `CONSTRUE_PROVIDER` | No | `openai` | `openai`, `anthropic`, `google` or `ollama`. The Docker image bundles only `openai`; see below |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY` | Yes, for the matching provider | — | Provider API key |
+| `CONSTRUE_API_KEY` | No | — | Fallback key for any provider |
+| `CONSTRUE_OLLAMA_BASE_URL` | No | `http://localhost:11434` | Ollama server URL |
+| `CONSTRUE_MODELS_PATH` | Yes | — | Absolute path to a trusted `.js` file that exports `models` |
+| `CONSTRUE_PORT` | No | `3001` | Listen port |
+| `CONSTRUE_HOST` | No | `127.0.0.1` | Listen address. Containers set `0.0.0.0`; use that only behind network controls |
+| `CONSTRUE_PATH` | No | `/api/intent` | Route path |
+| `CONSTRUE_AUTH_TOKEN` | Yes, unless `CONSTRUE_ALLOW_NO_AUTH=true` | — | Bearer token, at least 32 characters. The sidecar refuses to start without it |
+| `CONSTRUE_ALLOW_NO_AUTH` | No | — | `true` allows running without a token, on a loopback `CONSTRUE_HOST` only. Logs a warning. Only an explicit `true` counts |
+| `CONSTRUE_ALLOW_PUBLIC_NO_AUTH` | No | — | Must be exactly `i-understand-the-risk` to run without a token on a non-loopback `CONSTRUE_HOST` |
+| `CONSTRUE_MAX_CONCURRENT` | No | `16` | Maximum requests in flight. Further requests get 503 `OVERLOADED` with `Retry-After: 1` |
+| `CONSTRUE_CORS_ORIGIN` | No | — | Comma-separated list of exact origins |
+| `CONSTRUE_LOG_LEVEL` | No | `info` | `debug`, `info`, `warn` or `error` |
+
+The Docker image bundles only the OpenAI provider. To run `anthropic`, `google` or
+`ollama` in the image, copy and install that provider package the way the
+Dockerfile does for OpenAI; the comments in `packages/server-http/Dockerfile`
+describe the steps.
+
+On a non-loopback `CONSTRUE_HOST` (the Docker image sets `0.0.0.0`),
+`CONSTRUE_ALLOW_NO_AUTH=true` is not enough. The server also requires
+`CONSTRUE_ALLOW_PUBLIC_NO_AUTH=i-understand-the-risk`, or it refuses to start.
+
+The CLI cannot set the provider model, `timeoutMs` or `retries`. Each provider uses
+its default model. The Ollama provider has no default model, so the CLI passes
+`llama3.2`.
 
 ## Endpoints
 
 ```
-POST /api/intent   { prompt: string } → IntentResolution
-GET  /health       → { status: "ok" }
+POST /api/intent   Authorization: Bearer <token>   { "prompt": "..." }  → IntentResolution
+GET  /health       → { "status": "ok" }   (no auth; for probes)
 ```
 
-## Spring Boot example
+Errors use the same body as the Node handlers, `{ "error": { "code", "message" } }`,
+with fixed messages. The codes and status codes are listed in
+[Errors](/engine/errors/#errors-across-the-http-boundary).
+
+## Limits and shutdown
+
+- The body is capped at 16 KiB while it streams in. The prompt is limited to
+  2000 characters, and that check runs after the JSON body is parsed.
+- Node's request timeouts cover receiving the request, not the model call:
+  `requestTimeout` allows 30 seconds to receive the whole request and
+  `headersTimeout` allows 10 seconds for the headers. The sidecar CLI sets no
+  timeout on the model call. The upstream call is cancelled when the client
+  disconnects.
+- On `SIGTERM` or `SIGINT` the sidecar stops accepting connections and force-closes
+  the rest after 10 seconds.
+- `CONSTRUE_MAX_CONCURRENT` caps simultaneous model calls. It is a cost guard,
+  not a rate limit: enforce per-caller rate limiting in your backend or gateway.
+
+## Spring Boot proxy
+
+Your backend holds the token and calls the sidecar. The browser never sees either.
 
 ```java
 @Service
@@ -60,7 +122,7 @@ public class ConstrueFormClient {
         HttpEntity<Map<String, String>> req = new HttpEntity<>(body, headers);
 
         return restTemplate.postForObject(
-            "http://construe:3721/api/intent",
+            "http://construe:3001/api/intent",
             req,
             IntentResolution.class
         );
@@ -68,19 +130,48 @@ public class ConstrueFormClient {
 }
 ```
 
+Expose your own endpoint, such as `POST /api/intent`, with your authentication and
+rate limiting, and call `resolve` from it. The [Spring recipe](/deploy/server-spring/)
+shows the browser side.
+
 ## Browser client
+
+The browser calls your backend, which has the same shape as the sidecar's
+endpoint. Do not put the sidecar token in browser code.
 
 ```typescript
 import { createClientConstrueForm } from '@construe/client'
 import { myModels } from './models'
 
 export const engine = createClientConstrueForm({
-  endpoint: 'https://your-app.com/api/intent',
-  models: myModels,
-  headers: {
-    Authorization: `Bearer ${import.meta.env.VITE_CONSTRUE_TOKEN}`,
-  },
+  endpoint: '/api/intent', // your backend, which proxies to the sidecar
+  models: myModels,        // used to render the fields
 })
 ```
 
-See [Server-Side Architecture](/deploy/server-side/) for a comparison of all production patterns.
+## models.js
+
+The file is loaded with `import()`, so it runs with the sidecar's privileges and
+can read its environment. Mount it read-only, and keep it under version control.
+
+```javascript
+// models.js: loaded by CONSTRUE_MODELS_PATH
+export const models = [
+  {
+    id: 'accidentReport',
+    label: 'Accident Report',
+    description: 'Vehicle accident and incident reporting form',
+    useCases: ['accident', 'crash', 'collision', 'insurance claim'],
+    // schema: a Standard Schema object (optional). Keep it self-contained,
+    // because the container only has the modules it was built with.
+    fields: [ /* FieldDefinition[] */ ],
+    rules: [],
+  },
+]
+```
+
+The file must export a non-empty array, either as the named export `models` or as
+the default export. The sidecar fails to start otherwise.
+
+See [Server-side architecture](/deploy/server-side/) for a comparison of the
+patterns, and [Security](/deploy/security/) for the production checklist.

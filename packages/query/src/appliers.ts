@@ -1,10 +1,7 @@
 import type {
-  AgGridFilter,
-  AgGridState,
   QueryFilter,
   QueryOperator,
   QuerySpec,
-  TanStackTableState,
   ToSQLOptions,
   ToSQLResult,
 } from "./types.js";
@@ -176,107 +173,6 @@ export function applyToArray<T>(rows: T[], spec: QuerySpec): T[] {
   return [...rows].filter(toPredicate<T>(spec)).sort(toSorter<T>(spec));
 }
 
-/**
- * Project a {@link QuerySpec} into the subset of TanStack Table state we
- * support: `{ columnFilters, sorting }`. Filters map to `columnFilters` as
- * `{ id: field, value }`. For operators beyond `eq`, the value is wrapped as
- * `{ operator, value }` so a custom `filterFn` can read the intended operator;
- * `eq` filters pass the bare value through for the default equality filterFn.
- */
-export function toTanStackTableState(spec: QuerySpec): TanStackTableState {
-  const columnFilters = spec.filters.map((filter) => ({
-    id: filter.field,
-    value:
-      filter.operator === "eq"
-        ? filter.value
-        : { operator: filter.operator, value: filter.value },
-  }));
-
-  const sorting = (spec.sort ?? []).map((s) => ({
-    id: s.field,
-    desc: s.direction === "desc",
-  }));
-
-  return { columnFilters, sorting };
-}
-
-/**
- * Map a single {@link QueryFilter} to its AG Grid filter-model entry. The
- * `filterType` for `eq`/`neq` is inferred from `typeof value` (number → number
- * filter, otherwise text). `between` carries a 2-tuple as `[filter, filterTo]`;
- * `in` becomes a set filter. Returns `undefined` for value shapes that cannot
- * be represented (e.g. a `between` without a 2-tuple).
- */
-function filterToAgGrid(filter: QueryFilter): AgGridFilter | undefined {
-  const { operator, value } = filter;
-  switch (operator) {
-    case "contains":
-      return { filterType: "text", type: "contains", filter: value };
-    case "startsWith":
-      return { filterType: "text", type: "startsWith", filter: value };
-    case "eq":
-    case "neq": {
-      const type = operator === "eq" ? "equals" : "notEqual";
-      return typeof value === "number"
-        ? { filterType: "number", type, filter: value }
-        : { filterType: "text", type, filter: value };
-    }
-    case "gt":
-      return { filterType: "number", type: "greaterThan", filter: value };
-    case "gte":
-      return {
-        filterType: "number",
-        type: "greaterThanOrEqual",
-        filter: value,
-      };
-    case "lt":
-      return { filterType: "number", type: "lessThan", filter: value };
-    case "lte":
-      return { filterType: "number", type: "lessThanOrEqual", filter: value };
-    case "between": {
-      if (!Array.isArray(value) || value.length !== 2) {
-        return;
-      }
-      return {
-        filterType: "number",
-        type: "inRange",
-        filter: value[0],
-        filterTo: value[1],
-      };
-    }
-    case "in":
-      return { filterType: "set", values: Array.isArray(value) ? value : [] };
-    default:
-      return;
-  }
-}
-
-/**
- * Project a {@link QuerySpec} into AG Grid's `{ filterModel, sortModel }` state.
- * `filterModel` is keyed by `filter.field`; AG Grid's per-column model can hold
- * only ONE clause per field, so if two filters target the same field the LAST
- * one wins (rare — noted here as an accepted limitation). `sortModel` maps each
- * sort directive to `{ colId, sort }`.
- */
-export function toAgGridFilterModel(spec: QuerySpec): AgGridState {
-  const filterModel: Record<string, AgGridFilter> = {};
-  for (const filter of spec.filters) {
-    const entry = filterToAgGrid(filter);
-    if (entry !== undefined) {
-      // Last clause wins for a repeated field — AG Grid's single-key model
-      // cannot hold two clauses for one column.
-      filterModel[filter.field] = entry;
-    }
-  }
-
-  const sortModel = (spec.sort ?? []).map((s) => ({
-    colId: s.field,
-    sort: s.direction,
-  }));
-
-  return { filterModel, sortModel };
-}
-
 const IDENTIFIER_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function quoteIdentifier(
@@ -287,6 +183,14 @@ function quoteIdentifier(
     throw new Error(`@construe/query: invalid SQL identifier "${id}"`);
   }
   return dialect === "mysql" ? `\`${id}\`` : `"${id}"`;
+}
+
+// "!" instead of backslash: backslash is itself an escape in MySQL string
+// literals, "!" behaves the same in postgres, mysql and sqlite.
+const LIKE_ESCAPE = "!";
+
+function escapeLike(value: string): string {
+  return value.replace(/[!%_]/g, (c) => `${LIKE_ESCAPE}${c}`);
 }
 
 const SQL_OP: Partial<Record<QueryOperator, string>> = {
@@ -308,6 +212,14 @@ export function toSQL(spec: QuerySpec, opts?: ToSQLOptions): ToSQLResult {
   const params: unknown[] = [];
 
   const placeholder = (value: unknown): string => {
+    if (
+      value !== null &&
+      typeof value !== "string" &&
+      typeof value !== "number" &&
+      typeof value !== "boolean"
+    ) {
+      throw new Error("@construe/query: SQL parameters must be scalar values");
+    }
     params.push(value);
     return dialect === "postgres" ? `$${params.length}` : "?";
   };
@@ -323,7 +235,8 @@ export function toSQL(spec: QuerySpec, opts?: ToSQLOptions): ToSQLResult {
         ? filter.value
         : [filter.value];
       const list = values.map((v) => placeholder(v)).join(", ");
-      return `${col} IN (${list})`;
+      // "IN ()" is a syntax error; an empty set matches nothing.
+      return values.length === 0 ? "1 = 0" : `${col} IN (${list})`;
     }
     if (filter.operator === "between") {
       const [lo, hi] = Array.isArray(filter.value)
@@ -332,10 +245,10 @@ export function toSQL(spec: QuerySpec, opts?: ToSQLOptions): ToSQLResult {
       return `${col} BETWEEN ${placeholder(lo)} AND ${placeholder(hi)}`;
     }
     if (filter.operator === "contains") {
-      return `${col} LIKE ${placeholder(`%${String(filter.value)}%`)}`;
+      return `${col} LIKE ${placeholder(`%${escapeLike(String(filter.value))}%`)} ESCAPE '${LIKE_ESCAPE}'`;
     }
     if (filter.operator === "startsWith") {
-      return `${col} LIKE ${placeholder(`${String(filter.value)}%`)}`;
+      return `${col} LIKE ${placeholder(`${escapeLike(String(filter.value))}%`)} ESCAPE '${LIKE_ESCAPE}'`;
     }
     // Unreachable for known operators; keep exhaustive + safe.
     return `${col} = ${placeholder(filter.value)}`;

@@ -8,7 +8,7 @@ Pass a `components` map to `<ConstrueForm />` to render every field with native 
 ## Install
 
 ```bash
-pnpm add @construe/engine @construe/form zod
+pnpm add @construe/engine @construe/form @construe/client zod
 ```
 
 ## Field components map
@@ -18,36 +18,36 @@ pnpm add @construe/engine @construe/form zod
 import type { FieldComponents } from '@construe/form'
 
 export const nativeComponents: FieldComponents = {
-  text: ({ field, value, onChange }) => (
+  text: ({ field, id, value, onChange }) => (
     <div>
-      <label htmlFor={field.id}>{field.label}</label>
+      <label htmlFor={id}>{field.label}</label>
       <input
-        id={field.id}
+        id={id}
         type="text"
-        value={value ?? ''}
+        value={typeof value === 'string' ? value : ''}
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
   ),
 
-  number: ({ field, value, onChange }) => (
+  number: ({ field, id, value, onChange }) => (
     <div>
-      <label htmlFor={field.id}>{field.label}</label>
+      <label htmlFor={id}>{field.label}</label>
       <input
-        id={field.id}
+        id={id}
         type="number"
-        value={value ?? ''}
-        onChange={(e) => onChange(Number(e.target.value))}
+        value={typeof value === 'number' ? value : ''}
+        onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
       />
     </div>
   ),
 
-  select: ({ field, value, onChange }) => (
+  select: ({ field, id, value, onChange }) => (
     <div>
-      <label htmlFor={field.id}>{field.label}</label>
+      <label htmlFor={id}>{field.label}</label>
       <select
-        id={field.id}
-        value={value ?? ''}
+        id={id}
+        value={typeof value === 'string' ? value : ''}
         onChange={(e) => onChange(e.target.value)}
       >
         <option value="">— select —</option>
@@ -60,12 +60,12 @@ export const nativeComponents: FieldComponents = {
     </div>
   ),
 
-  textarea: ({ field, value, onChange }) => (
+  textarea: ({ field, id, value, onChange }) => (
     <div>
-      <label htmlFor={field.id}>{field.label}</label>
+      <label htmlFor={id}>{field.label}</label>
       <textarea
-        id={field.id}
-        value={value ?? ''}
+        id={id}
+        value={typeof value === 'string' ? value : ''}
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
@@ -75,16 +75,19 @@ export const nativeComponents: FieldComponents = {
 
 ## Wire up
 
+The model comes from the [accident report recipe](/form/accident-report/#model-definition).
+The browser engine only POSTs to your server route (see [Next.js](/deploy/server-next/)),
+so the provider API key never reaches the client bundle.
+
 ```typescript
 // src/App.tsx
-import { createConstrueForm } from '@construe/engine'
+import { createClientConstrueForm } from '@construe/client'
 import { ConstrueForm } from '@construe/form'
-import { openaiProvider } from '@construe/provider-openai'
 import { nativeComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'
 
-const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
   models: [accidentReportModel],
 })
 
@@ -99,5 +102,7 @@ export default function App() {
 ```
 
 :::tip
-If you don't pass `components`, Construe Form renders a minimal built-in fallback. The native HTML map above is useful when you want full styling control without a dependency.
+Without `components`, `<ConstrueForm />` uses its built-in renderers, which
+already follow the accessibility rules in [Overview](/form/overview/#accessibility).
+Write your own components when you need full control over the markup, as above.
 :::

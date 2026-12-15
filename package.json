@@ -28,7 +28,7 @@
   "size-limit": [
     {
       "path": "packages/engine/dist/index.js",
-      "limit": "15 KB"
+      "limit": "7 KB"
     },
     {
       "path": "packages/form/dist/index.js",
@@ -36,15 +36,25 @@
     },
     {
       "path": "packages/shared/dist/index.js",
-      "limit": "4 KB"
+      "limit": "1 KB"
     },
     {
       "path": "packages/adapter-tanstack-form/dist/index.js",
-      "limit": "12 KB"
+      "limit": "6 KB",
+      "ignore": [
+        "@tanstack/react-form",
+        "react",
+        "react-dom"
+      ]
     },
     {
       "path": "packages/adapter-react-hook-form/dist/index.js",
-      "limit": "15 KB"
+      "limit": "6 KB",
+      "ignore": [
+        "react-hook-form",
+        "react",
+        "react-dom"
+      ]
     }
   ],
   "lint-staged": {

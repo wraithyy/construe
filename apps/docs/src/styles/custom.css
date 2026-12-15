@@ -1,43 +1,136 @@
-/* Fonts */
+/* Palette: slate neutrals, one rose accent. Dark is the default, light mirrors it. */
 :root {
-  --sl-font: "Outfit", sans-serif;
-  --sl-font-mono: "JetBrains Mono", monospace;
+  --sl-font: "IBM Plex Sans", system-ui, sans-serif;
+  --sl-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --sl-color-white: #f4f5f7;
+  --sl-color-gray-1: #e8eaee;
+  --sl-color-gray-2: #b9c0cb;
+  --sl-color-gray-3: #9ba3b0;
+  --sl-color-gray-4: #5a6373;
+  --sl-color-gray-5: #2a303b;
+  --sl-color-gray-6: #161a22;
+  --sl-color-black: #0f1218;
+
+  --sl-color-accent-low: #3a1820;
+  --sl-color-accent: #ff8fa0;
+  --sl-color-accent-high: #ffc2cc;
+
+  /* Links and current-page markers stay in the text colour; the accent is
+     reserved for the primary action, the active sidebar bar and hover. */
+  --sl-color-text-accent: var(--sl-color-white);
+  --sl-color-bg-nav: var(--sl-color-black);
+  --sl-color-bg-sidebar: var(--sl-color-black);
+  --sl-color-bg-inline-code: var(--sl-color-gray-6);
+  --sl-color-hairline: #262b36;
+  --sl-color-hairline-light: #262b36;
+
+  --c-surface: #161a22;
+  --c-line: #262b36;
+  --c-line-strong: #3a4150;
+  --c-muted: #9ba3b0;
+  --c-on-accent: #1a0b0e;
+  --c-field: #0f1218;
+}
+
+:root[data-theme="light"] {
+  --sl-color-white: #141821;
+  --sl-color-gray-1: #1e2430;
+  --sl-color-gray-2: #3e4654;
+  --sl-color-gray-3: #5b6472;
+  --sl-color-gray-4: #8d95a3;
+  --sl-color-gray-5: #c3c9d4;
+  --sl-color-gray-6: #e9ecf1;
+  --sl-color-gray-7: #f2f4f7;
+  --sl-color-black: #fbfcfd;
+
+  --sl-color-accent-low: #f9dde3;
+  --sl-color-accent: #b4234a;
+  --sl-color-accent-high: #7a1430;
+
+  --sl-color-text-accent: var(--sl-color-white);
+  --sl-color-bg-nav: var(--sl-color-black);
+  --sl-color-bg-sidebar: var(--sl-color-black);
+  --sl-color-bg-inline-code: var(--sl-color-gray-7);
+  --sl-color-hairline: #dfe3ea;
+  --sl-color-hairline-light: #dfe3ea;
+
+  --c-surface: #f2f4f7;
+  --c-line: #dfe3ea;
+  --c-line-strong: #c3c9d4;
+  --c-muted: #5b6472;
+  --c-on-accent: #ffffff;
+  --c-field: #ffffff;
 }
 
 /* Typography */
-.sl-markdown-content h1,
-.sl-markdown-content h2,
-.sl-markdown-content h3,
-.sl-markdown-content h4 {
-  font-family: "Bricolage Grotesque", sans-serif;
-  letter-spacing: -0.01em;
+h1,
+.sl-markdown-content :is(h2, h3, h4) {
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
-/* Cards: hover glow + lift */
-.sl-markdown-content .sl-card,
-starlight-card,
-article.card {
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
-}
-.sl-markdown-content .sl-card:hover,
-starlight-card:hover,
-article.card:hover {
-  border-color: color-mix(in srgb, var(--sl-color-accent) 50%, transparent);
-  box-shadow: 0 8px 32px
-    color-mix(in srgb, var(--sl-color-accent) 20%, transparent);
-  transform: translateY(-3px);
+.sl-markdown-content {
+  line-height: 1.7;
 }
 
-/* Code blocks: subtle border */
-.sl-markdown-content pre {
-  border: 1px solid color-mix(in srgb, var(--sl-color-accent) 20%, transparent);
-  border-radius: 10px;
+.sl-markdown-content a:not(.sl-link-button, .sl-link-card a) {
+  color: var(--sl-color-white);
+  text-decoration-color: var(--sl-color-gray-4);
+  text-underline-offset: 3px;
+}
+.sl-markdown-content a:not(.sl-link-button, .sl-link-card a):hover {
+  color: var(--sl-color-accent);
+  text-decoration-color: currentColor;
 }
 
-/* Mermaid diagram: centre + cap width */
+/* Sidebar: the current page gets a thin accent bar instead of a filled pill */
+nav.sidebar a[aria-current="page"],
+nav.sidebar a[aria-current="page"]:hover,
+nav.sidebar a[aria-current="page"]:focus {
+  font-weight: 500;
+  color: var(--sl-color-white);
+  background-color: var(--c-surface);
+  border-radius: 0;
+  box-shadow: inset 2px 0 0 var(--sl-color-accent);
+}
+
+/* Tables: hairlines only, no zebra */
+/* Full-width tables on wide screens; below that keep Starlight's scrollable block */
+@media (min-width: 50rem) {
+  .sl-markdown-content table {
+    display: table;
+    width: 100%;
+  }
+}
+.sl-markdown-content :is(th, td) {
+  padding: 0.85rem 1rem 0.85rem 0;
+  vertical-align: top;
+  border-bottom: 1px solid var(--c-line);
+}
+.sl-markdown-content thead th {
+  border-bottom-color: var(--c-line-strong);
+}
+.sl-markdown-content tr:nth-child(2n):not(:where(.not-content *)) {
+  background-color: transparent;
+}
+.sl-markdown-content tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+/* Asides: a quiet surface instead of a thick coloured edge */
+.starlight-aside {
+  color: var(--sl-color-gray-2);
+  background-color: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: 6px;
+}
+.starlight-aside__title {
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+
+/* Mermaid diagram: centre and cap width */
 .mermaid,
 .mermaid-diagram {
   display: flex;
@@ -51,42 +144,10 @@ article.card:hover {
   background: transparent !important;
 }
 
-/* Splash page: remove default hero slot padding/bg so hero.astro shows edge-to-edge */
-.hero {
-  padding: 0 !important;
-  background: transparent !important;
+/* Landing page: generous space between sections */
+[data-has-hero] .sl-markdown-content > :is(h2, .sl-heading-wrapper.level-h2) {
+  margin-top: 9rem;
 }
-
-/* Splash page body content: give breathing room below hero */
-[data-page-type="splash"] .sl-markdown-content {
-  padding-top: 2.5rem;
-}
-
-/* Hero grid responsive utility */
-@media (max-width: 960px) {
-  .hero-grid {
-    grid-template-columns: 1fr !important;
-  }
-}
-
-/* Section separators in splash content */
-.sl-markdown-content > h2 {
-  padding-top: 2rem;
-  margin-top: 3rem;
-  border-top: 1px solid
-    color-mix(in srgb, var(--sl-color-accent) 15%, transparent);
-}
-
-/* LinkCard hover */
-.link-card {
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s,
-    border-color 0.2s;
-}
-.link-card:hover {
-  border-color: var(--sl-color-accent) !important;
-  box-shadow: 0 6px 20px
-    color-mix(in srgb, var(--sl-color-accent) 18%, transparent);
-  transform: translateY(-2px);
+[data-has-hero] .sl-markdown-content {
+  padding-bottom: 6rem;
 }

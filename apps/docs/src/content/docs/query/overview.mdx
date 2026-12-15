@@ -24,20 +24,50 @@ is validated against the field metadata declared on the `QueryModel`:
   the `operator` is in that field's allowed operators, and the `value` passes a
   type check for the field's type.
 - **sort** is kept only when the field is sortable and the direction is `asc`/`desc`.
-- Invalid clauses are dropped silently — never executed.
+- Invalid clauses are never executed. They are listed in `spec.dropped`, and `confidence` is capped at 0.5 when any clause was dropped.
+- At most 20 filters and 5 sort clauses are kept; the rest are dropped.
+- Date values must be ISO 8601 strings (`YYYY-MM-DD`, optionally with a time).
+  Other date formats are rejected, because `Date.parse` accepts ambiguous inputs.
 
 `toSQL` adds defense-in-depth: values always go into `params` (never interpolated),
 and identifiers are validated and quoted, throwing on anything unexpected.
+
+## Several tables, one engine
+
+Pass `models` instead of `model` and the provider picks the table the input is
+about. `resolve` returns the matched model's id together with the spec, which is
+validated against that model only:
+
+```ts
+const search = createConstrueQuery({
+  provider,
+  models: [productsModel, ordersModel, customersModel],
+})
+
+const { modelId, spec } = await search.resolve('orders over $100, shipped')
+// modelId: 'orders'
+const rows = applyToArray(tables[modelId], spec)
+```
+
+If the provider names a model that is not registered, `resolve` rejects with
+`UNKNOWN_MODEL`. With [confidence tiers](/engine/confidence-tiers/) it escalates
+to the next tier first. `parse` still returns only the spec.
 
 ## Appliers
 
 A validated `QuerySpec` is data — apply it however you like:
 
 - **`applyToArray(rows, spec)`** — immutable filter + multi-key sort over an in-memory array.
-- **`toTanStackTableState(spec)`** — `{ columnFilters, sorting }` for TanStack Table (and Material React Table).
-- **`toAgGridFilterModel(spec)`** — `{ filterModel, sortModel }` for AG Grid.
 - **`toSQL(spec, opts)`** — parameterized, injection-safe SQL (`{ text, params }`).
-- **`toURLSearchParams(spec)`** / **`fromURLSearchParams(input, model)`** — shareable filter URLs that round-trip with whitelist validation.
+
+Integrations for [TanStack Table](/query/appliers/to-tanstack-table/),
+[AG Grid](/query/appliers/to-ag-grid/) and
+[shareable filter URLs](/query/appliers/to-url-params/) are recipes you copy
+into your app, not library exports.
+
+A spec that comes from outside the engine (a URL, a browser request, storage)
+goes through **`validateQuerySpec(raw, model)`**, which applies the same
+whitelist. Clauses the resolver rejected are listed in `spec.dropped`.
 
 `applyToArray(rows, spec)` is a convenience wrapper equal to
 `rows.filter(toPredicate(spec)).sort(toSorter(spec))` — the
@@ -49,11 +79,15 @@ when you need just filtering or just sorting. See all
 ## Example
 
 ```ts
+// Server only: the provider holds the API key.
 import { createConstrueQuery, applyToArray, toSQL } from '@construe/query'
 import { openaiProvider } from '@construe/provider-openai'
 
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) throw new Error('OPENAI_API_KEY is not set')
+
 const ordersQuery = createConstrueQuery({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  provider: openaiProvider({ apiKey }),
   model: {
     id: 'orders',
     label: 'Orders',
@@ -77,5 +111,11 @@ const visibleRows = applyToArray(orders, spec)            // client-side
 const { text, params } = toSQL(spec, { table: 'orders' }) // server-side
 ```
 
-Try it live in the [Query Playground](/query-playground/) — Mock mode runs
+`parse(input, options?)` accepts the same options as the form engine: `signal`
+cancels the call with an `ABORTED` error, and `context` adds untrusted reference
+data to the prompt. Errors use the codes in [Errors](/engine/errors/). Use
+`provider` for one provider, or `tiers` for escalation, exactly as in the form
+engine.
+
+Try it live in the [Query Playground](/query/playground/) — Mock mode runs
 fully offline, no API key required.

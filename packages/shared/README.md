@@ -1,8 +1,6 @@
 # @construe/shared
 
-> Shared TypeScript types and utilities for Construe packages.
-
-Provides common types (`ModelDefinition`, `BaseField`, etc.) and helpers used across the Construe ecosystem.
+> Shared types and utilities for Construe packages.
 
 ## Install
 
@@ -10,38 +8,32 @@ Provides common types (`ModelDefinition`, `BaseField`, etc.) and helpers used ac
 pnpm add @construe/shared
 ```
 
-## Usage
-
-```ts
-import type { ModelDefinition, BaseField } from "@construe/shared";
-import { defineModel } from "@construe/shared";
-
-interface MyField extends BaseField {
-  customProp?: string;
-}
-
-const model: ModelDefinition<{ id: string }, MyField> = defineModel({
-  id: "custom",
-  label: "Custom Model",
-  description: "My custom model",
-  useCases: ["example"],
-  fields: [],
-  rules: [],
-});
-```
-
-## API
+## Exports
 
 | Export | Purpose |
 | --- | --- |
-| `ModelDefinition` | Type for model definitions |
-| `BaseField` | Base field type; extend for domain-specific fields |
-| `defineModel` | Helper to define a model with type safety |
+| `ConstrueFormError` | Error class thrown by the engine and the clients. Has a stable `code` |
+| `ConstrueFormErrorCode` | Union of codes: `ABORTED`, `CONFIG`, `PARSE`, `PROMPT_TOO_LONG`, `PROVIDER`, `TIMEOUT`, `UNKNOWN_MODEL`, `VALIDATION` |
+| `ConstrueFormErrorOptions` | Options type: standard `ErrorOptions` plus optional `attempts` and `usage` |
+| `IntentResolution`, `TierAttempt`, `TierEscalationReason`, `InferSchemaOutput` | Resolution types |
+| `serializeResolution`, `deserializeResolution`, `SerializableResolution` | JSON-safe form of a resolution, used over HTTP |
+| `StandardSchemaV1`, `isStandardSchema`, `validateStandard` | Standard Schema types and helpers |
 
-## See also
+## Usage
 
-- [Engine](../engine) — core Model contract
-- [Shared Docs](https://wraithyy.github.io/construe/engine/models/) — type documentation
+```ts
+import { ConstrueFormError, type IntentResolution } from "@construe/shared";
+
+try {
+  const resolution: IntentResolution = await engine.resolveIntent(prompt);
+} catch (err) {
+  if (err instanceof ConstrueFormError && err.code === "TIMEOUT") {
+    // show a retry message
+  }
+}
+```
+
+See the [errors guide](https://wraithyy.github.io/construe/engine/errors/) for what each code means.
 
 ## License
 

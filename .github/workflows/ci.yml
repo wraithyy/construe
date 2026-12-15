@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main, master]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -38,8 +41,11 @@ jobs:
       - name: Check bundle sizes
         run: pnpm size
 
+      - name: Typecheck
+        run: pnpm -r typecheck
+
       - name: Test
-        run: pnpm --filter '!@construe/debug-ui' test
+        run: pnpm test
 
       - name: Lint
         run: pnpm check

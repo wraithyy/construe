@@ -62,19 +62,22 @@ vercelProvider({
 
 The AI SDK does not return a calibrated confidence. This provider derives one:
 
-1. If the model emits a numeric `confidence` in its output, use it (clamped to
-   `[0, 1]`).
-2. Otherwise start from `defaultConfidence` (default `0.8`) and penalise:
+1. Start from the numeric `confidence` the model emitted. If it is missing, use
+   `defaultConfidence` (default `0.8`).
+2. Penalise problems the SDK reports:
    - a non-`"stop"` `finishReason` → ×0.5,
    - any `warnings` present → ×0.9.
+3. Clamp the result to `[0, 1]`.
 
-Override the base with the `defaultConfidence` option.
+The retry policy is the AI SDK's own; `retries` is not an option of this provider.
 
 ## Options
 
 | Option              | Type                            | Default | Description                                              |
 | ------------------- | ------------------------------- | ------- | -------------------------------------------------------- |
 | `model`             | `LanguageModel`                 | —       | AI SDK model instance (e.g. `openai("gpt-4o-mini")`).    |
-| `maxPromptLength`   | `number`                        | `2000`  | Reject prompts longer than this.                         |
+| `maxPromptLength`   | `number`                        | `2000`  | Reject prompts longer than this (`PROMPT_TOO_LONG`).     |
+| `maxOutputTokens`   | `number`                        | `2048`  | Cap on the reply length, sent as the AI SDK's `maxTokens`. |
+| `timeoutMs`         | `number`                        | none    | Total time budget; the in-flight request is aborted (`TIMEOUT`). |
 | `defaultConfidence` | `number`                        | `0.8`   | Base confidence when the model emits none.               |
 | `toJSONSchema`      | `(model: Model) => JSONSchema`  | —       | Override the schema passed to `generateObject`.          |

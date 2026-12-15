@@ -1,5 +1,6 @@
+import type { StandardSchemaV1 } from "@construe/shared";
 import { describe, expect, it } from "vitest";
-import type { BaseField, Model, StandardSchemaV1 } from "./model.js";
+import type { BaseField, Model } from "./model.js";
 import { ModelRegistry } from "./model-registry.js";
 
 // Test field type: BaseField plus form-specific optional properties

@@ -3,14 +3,19 @@ title: Form Playground
 description: Try Construe Form live in the browser.
 ---
 
-Try Construe Form live. Enter an intent below — the form will pre-fill based on what you typed.
+Try Construe Form live. Describe your situation the way you would say it. The
+engine is given seven forms, picks the one that fits, and pre-fills it.
 
 import Playground from '../../../components/playground'
 
 <Playground client:load />
 
-:::note[API key]
-The playground runs client-side. Enter your OpenAI API key in the field above — it stays in your browser session only and is never sent anywhere except directly to the OpenAI API.
+:::note[Mock vs OpenAI]
+**Mock** mode (the default) runs entirely offline with simple keyword matching,
+so it works on the static docs site with no API key. It picks the form and fills
+the fields it can spot. Switch the provider to **OpenAI** and paste a key to see
+a real model fill the rest. The key stays in your browser tab and is sent only
+to the OpenAI API.
 
 For production use, keep keys server-side. See [Keep API Key Server-Side](/deploy/server-side-key/).
 :::

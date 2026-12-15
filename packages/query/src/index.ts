@@ -3,7 +3,7 @@
  * forms. The same domain-agnostic `Model` / `AiProvider` / tier-routing
  * primitives that power form generation are reused here to turn natural
  * language into a *safe, structured query specification* (`QuerySpec`) that can
- * then be applied to in-memory arrays, TanStack Table state, or SQL.
+ * then be applied to in-memory arrays or SQL.
  *
  * Golden rule (shared with the form domain): the AI emits only structured JSON
  * (`QuerySpec`). The appliers — not the model — produce the executable
@@ -12,33 +12,24 @@
 
 export {
   applyToArray,
-  toAgGridFilterModel,
   toPredicate,
   toSorter,
   toSQL,
-  toTanStackTableState,
 } from "./appliers.js";
-export { createConstrueQuery } from "./resolver.js";
+export { createConstrueQuery, validateQuerySpec } from "./resolver.js";
 export type {
-  AgGridFilter,
-  AgGridNumberFilter,
-  AgGridSetFilter,
-  AgGridSort,
-  AgGridState,
-  AgGridTextFilter,
   ConstrueQueryConfig,
   ConstrueQueryEngine,
+  DroppedClause,
+  DroppedReason,
   QueryField,
   QueryFieldType,
   QueryFilter,
   QueryModel,
   QueryOperator,
+  QueryResolution,
   QuerySort,
   QuerySpec,
-  TanStackColumnFilter,
-  TanStackSort,
-  TanStackTableState,
   ToSQLOptions,
   ToSQLResult,
 } from "./types.js";
-export { fromURLSearchParams, toURLSearchParams } from "./url.js";

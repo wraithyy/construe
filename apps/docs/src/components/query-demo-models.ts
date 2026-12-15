@@ -496,6 +496,8 @@ export const QUERY_DOMAINS: QueryDomain[] = [
     model: productsModel,
     dataset: productsData,
     examples: [
+      "I want some red shoes, nike or puma probably, and they gotta be in stock",
+      "what's the best electronics you have, like over 4 stars",
       "nike shoes under $100 in stock",
       "top rated electronics over 4 stars",
       "cheapest adidas shoes",
@@ -506,6 +508,8 @@ export const QUERY_DOMAINS: QueryDomain[] = [
     model: realEstateModel,
     dataset: realEstateData,
     examples: [
+      "looking for a flat in prague, 3 rooms, with a balcony, under 18000 if possible",
+      "any houses in brno? cheapest first please",
       "3 room flats in prague under 18000 with balcony",
       "houses in brno",
       "cheapest flats in ostrava",
@@ -516,6 +520,8 @@ export const QUERY_DOMAINS: QueryDomain[] = [
     model: leadsModel,
     dataset: leadsData,
     examples: [
+      "show me the enterprise leads paying more than 5000 a month, highest mrr on top",
+      "who are the new leads we got in the us lately",
       "enterprise leads from germany with mrr over 5000",
       "new leads from the us",
       "qualified leads with mrr over 3000",
@@ -526,6 +532,8 @@ export const QUERY_DOMAINS: QueryDomain[] = [
     model: logsModel,
     dataset: logsData,
     examples: [
+      "why is payments so slow, give me the 5xx stuff slower than 2000ms",
+      "is something going wrong on search? just the errors",
       "5xx errors on payments slower than 2000ms",
       "errors on search",
       "warn level over 1000ms",

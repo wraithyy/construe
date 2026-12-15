@@ -1,6 +1,6 @@
 ---
 title: Confidence Tier Routing
-description: Automatically escalate to smarter models when AI confidence is low.
+description: Try a cheap provider first and escalate to a stronger one when its result is not usable.
 ---
 
 ```typescript
@@ -12,64 +12,103 @@ const engine = createConstrueForm({
   tiers: [
     {
       id: 'fast',
-      provider: openaiProvider({ model: 'gpt-4o-mini' }),
+      provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY!, model: 'gpt-4o-mini' }),
       threshold: 0.72,
     },
     {
       id: 'smart',
-      provider: openaiProvider({ model: 'gpt-4o' }),
+      provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY!, model: 'gpt-4o' }),
       threshold: 0.88,
     },
     {
       id: 'premium',
-      provider: anthropicProvider({ model: 'claude-opus-4-7' }),
-      // no threshold = final fallback
+      provider: anthropicProvider({ apiKey: process.env.ANTHROPIC_API_KEY! }),
+      // no threshold: the final tier's result is always accepted
     },
   ],
   models: [myModel],
 })
 ```
 
-## How it works
+`tiers` and `provider` are mutually exclusive. Passing both, or neither, throws a
+`CONFIG` error from `createConstrueForm`. `tiers` must not be empty.
 
-Each tier has a `threshold`. When the AI returns a confidence score below the threshold, the engine discards the result and retries with the next tier's provider.
+## When a tier is rejected
 
+A tier is rejected, and the next tier is tried, when any of these happens. The
+reason is recorded in `attempts`:
+
+| Reason | Happens when |
+| --- | --- |
+| `error` | The provider threw: network failure, HTTP error, or `TIMEOUT` after its retries |
+| `parse` | The output is not a valid envelope (`PARSE`) |
+| `unknown_model` | The envelope names a model that is not registered (`UNKNOWN_MODEL`) |
+| `validation` | a value the AI produced does not match the model's schema (a missing required field does not count) |
+| `low_confidence` | `confidence` is below the tier's `threshold` |
+
+A caller abort is never escalated: when the `signal` passed to `resolveIntent`
+fires, the call rejects with `ABORTED` at once.
+
+The **final** tier has no next tier to fall back to, so its outcome is final:
+
+- a provider error or parse failure is thrown to the caller;
+- a result is accepted even when its confidence is below the final tier's
+  `threshold`. A `threshold` on the final tier is allowed and ignored;
+- a schema mismatch is returned with `validationIssues` set.
+
+Escalation does not depend on the wording of the model's reply. The confidence
+check uses the lower of the envelope's `confidence` and the confidence the provider
+reports itself. The Vercel provider lowers its reported confidence after a
+non-`stop` finish reason or any warning. Escalation also uses the schema check and
+the provider's own success or failure.
+
+## Reading the trace
+
+When tiers are configured, the resolution carries one entry per tier tried:
+
+```typescript
+const resolution = await engine.resolveIntent('ticket: login broken')
+
+resolution.tierId   // 'smart'
+resolution.attempts
+// [
+//   { tierId: 'fast', outcome: 'escalated', reason: 'low_confidence', confidence: 0.65, latencyMs: 412 },
+//   { tierId: 'smart', outcome: 'accepted', confidence: 0.91, latencyMs: 980 },
+// ]
+resolution.usage    // tokens summed over every tier that reported usage
 ```
-intent → fast tier (gpt-4o-mini)
-  confidence = 0.65 → below 0.72 → escalate
 
-intent → smart tier (gpt-4o)
-  confidence = 0.91 → above 0.88 → accept
-```
-
-Escalation also triggers on:
-- Parse failure (Zod validation error on AI output)
-- Missing required fields in the AI response
-- Rule conflicts that cannot be resolved
+`attempts` has no message text. A failed attempt can carry an `errorCode` such as
+`TIMEOUT` or `PROVIDER`.
 
 ## Single provider (no tiers)
 
-If you pass `provider` instead of `tiers`, all requests use that single provider:
+If you pass `provider` instead of `tiers`, every request uses that provider and
+there is no escalation. `resolution.tierId` and `resolution.attempts` are absent.
 
 ```typescript
 const engine = createConstrueForm({
-  provider: openaiProvider({ model: 'gpt-4o' }),
+  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY!, model: 'gpt-4o' }),
   models: [myModel],
 })
 ```
 
 ## Cost optimization
 
-Start cheap. The fast tier handles most well-formed intents. Only ambiguous or complex inputs escalate. Typical distribution: ~80% resolved at fast tier.
+Start cheap. The fast tier handles most well-formed intents; only ambiguous or
+complex inputs escalate. Measure the `attempts` distribution in production before
+you pick thresholds. The thresholds above are examples, not recommended values.
 
 ```typescript
 tiers: [
-  { id: 'fast', provider: ollamaProvider({ model: 'llama3.2' }), threshold: 0.70 },
-  { id: 'smart', provider: openaiProvider({ model: 'gpt-4o-mini' }), threshold: 0.88 },
-  { id: 'premium', provider: openaiProvider({ model: 'gpt-4o' }) },
+  { id: 'fast', provider: ollamaProvider({ model: 'llama3.2' }), threshold: 0.7 },
+  { id: 'smart', provider: openaiProvider({ apiKey, model: 'gpt-4o-mini' }), threshold: 0.88 },
+  { id: 'premium', provider: openaiProvider({ apiKey, model: 'gpt-4o' }) },
 ]
 ```
 
 :::tip
-Use `routeThroughTiers` from `@construe/engine` directly if you need custom escalation logic outside the standard engine flow.
+`routeThroughTiers` is exported from `@construe/engine` for custom routing, but
+the engine already runs it for you. Use it only when you need routing rules the
+engine does not provide.
 :::

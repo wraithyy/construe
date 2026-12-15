@@ -1,4 +1,7 @@
-export type { ConstrueFormErrorCode } from "./errors.js";
+export type {
+  ConstrueFormErrorCode,
+  ConstrueFormErrorOptions,
+} from "./errors.js";
 export { ConstrueFormError } from "./errors.js";
 export type { SerializableResolution } from "./serialization.js";
 export {
@@ -10,4 +13,9 @@ export type {
   StandardValidateResult,
 } from "./standard-schema.js";
 export { isStandardSchema, validateStandard } from "./standard-schema.js";
-export type { InferSchemaOutput, IntentResolution } from "./types.js";
+export type {
+  InferSchemaOutput,
+  IntentResolution,
+  TierAttempt,
+  TierEscalationReason,
+} from "./types.js";

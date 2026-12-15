@@ -1,15 +1,48 @@
 ---
 title: Spring Boot proxy
-description: Keep your AI provider API key server-side using a Spring Boot REST endpoint.
+description: Keep your AI provider key server-side by proxying intent requests from a Spring Boot endpoint to the Construe sidecar.
 ---
 
-Use a Spring Boot controller as the AI proxy. The browser calls your `/api/intent` endpoint; Spring calls the provider and returns the serialized resolution.
+Spring Boot does not run the Construe engine, because the engine is a TypeScript
+package. Run [`@construe/server-http`](/deploy/server-http-sidecar/) as a sidecar
+next to the application instead. Spring exposes one endpoint to the browser and
+forwards the prompt to the sidecar with the sidecar's token. The browser's
+`@construe/client` calls the Spring endpoint and gets the resolution back.
 
-## Install (client)
+```
+[Browser: @construe/client] → POST /api/intent → [Spring Boot] → POST /api/intent → [server-http] → [AI provider]
+```
+
+## Browser client
 
 ```bash
-pnpm add @construe/engine @construe/form @construe/shared zod
+pnpm add @construe/engine @construe/form @construe/client
 ```
+
+```tsx
+// src/engine.ts
+import { createClientConstrueForm } from '@construe/client'
+import { myModels } from './models'
+
+export const engine = createClientConstrueForm({
+  endpoint: '/api/intent', // the Spring endpoint below
+  models: myModels,        // used to render the fields
+})
+```
+
+```tsx
+// src/App.tsx
+import { ConstrueForm } from '@construe/form'
+import { engine } from './engine'
+
+export default function App() {
+  return <ConstrueForm engine={engine} onSubmit={(values) => console.log(values)} />
+}
+```
+
+The client sends `{ "prompt": "..." }` and expects an `IntentResolution` JSON body.
+It checks the shape of the response, and any other body is reported as a `PARSE`
+error.
 
 ## Spring controller
 
@@ -19,65 +52,56 @@ pnpm add @construe/engine @construe/form @construe/shared zod
 @RequestMapping("/api")
 public class IntentController {
 
-    @Value("${openai.api-key}")
-    private String apiKey;
+    private final RestTemplate restTemplate;
+
+    @Value("${construe.url}")          // for example http://construe:3001
+    private String construeUrl;
+
+    @Value("${construe.token}")        // the same value as CONSTRUE_AUTH_TOKEN
+    private String construeToken;
+
+    public IntentController(RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
+    }
 
     @PostMapping("/intent")
-    public ResponseEntity<Map<String, Object>> resolve(@RequestBody Map<String, String> body) {
-        String intent = body.get("intent");
+    public ResponseEntity<IntentResolution> resolve(
+            @RequestBody IntentRequest request,
+            Principal user) {
+        // Authenticate and rate limit before the call: every call costs tokens.
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
 
-        // Call OpenAI directly or via Spring AI
-        // Return the same shape ConstrueForm expects:
-        // { model, values, fieldRelevance, confidence }
-        Map<String, Object> result = callOpenAi(intent, apiKey);
-        return ResponseEntity.ok(result);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(construeToken);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        IntentResolution resolution = restTemplate.postForObject(
+            construeUrl + "/api/intent",
+            new HttpEntity<>(Map.of("prompt", request.prompt()), headers),
+            IntentResolution.class
+        );
+        return ResponseEntity.ok(resolution);
     }
 }
 ```
 
-:::tip[Spring AI]
-If you use [Spring AI](https://spring.io/projects/spring-ai) you can inject `ChatClient` and use structured output instead of calling the OpenAI REST API manually.
-:::
+`IntentRequest` is a record with one `prompt` string. `IntentResolution` is your
+own class that mirrors the JSON in [`IntentResolution`](/engine/intent-flow/). Keep
+the field names in camelCase, because the browser reads the JSON as is.
 
-## Custom provider (client)
+Forward only the `prompt`. Do not pass a `context` or model definitions from the
+browser through Spring: the sidecar's models come from its own file.
 
-```typescript
-// src/providers/spring-provider.ts
-import { serializeResolution, deserializeResolution } from '@construe/shared'
-import type { AiProvider } from '@construe/shared'
+## Error handling
 
-export function springProvider(baseUrl: string): AiProvider {
-  return {
-    async generateStructured(input) {
-      const res = await fetch(`${baseUrl}/api/intent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ intent: input.intent, models: input.models }),
-      })
-      if (!res.ok) throw new Error(`Spring proxy error: ${res.status}`)
-      return deserializeResolution(await res.json())
-    },
-  }
-}
-```
+The sidecar answers failures with `{ "error": { "code", "message" } }`. If Spring
+passes an error status through, the browser client turns the body into a
+`ConstrueFormError` with the same code. If the sidecar cannot be reached, Spring
+should answer with a gateway error, which the client reports as `PROVIDER`.
+Catch `HttpStatusCodeException` and return its status and body, and keep the sidecar's
+message out of logs that users can read.
 
-## Wire up
-
-```typescript
-// src/App.tsx
-import { createConstrueForm } from '@construe/engine'
-import { ConstrueForm } from '@construe/form'
-import { springProvider } from './providers/spring-provider'
-import { accidentReportModel } from './models/accident-report'
-
-const engine = createConstrueForm({
-  provider: springProvider('http://localhost:8080'),
-  models: [accidentReportModel],
-})
-
-export default function App() {
-  return <ConstrueForm engine={engine} />
-}
-```
-
-See [Security](/deploy/security/) for the full security rationale.
+See [Errors](/engine/errors/) for the codes and [Security](/deploy/security/) for
+the production checklist.

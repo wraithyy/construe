@@ -1,4 +1,4 @@
-import type { AiProviderInput } from "@construe/shared";
+import type { AiProviderInput } from "@construe/engine";
 import { describe, expect, it } from "vitest";
 import { mockErrorProvider, mockProvider } from "./mock-provider.js";
 

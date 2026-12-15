@@ -1,4 +1,5 @@
-import type { AiProviderInput } from "@construe/shared";
+import type { AiProviderInput } from "@construe/engine";
+import type { ConstrueFormError } from "@construe/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { openaiProvider } from "./openai-provider.js";
 
@@ -10,6 +11,13 @@ vi.mock("openai", () => ({
   })),
 }));
 
+// Extra form-specific keys on a field are legal at runtime; a variable avoids the literal excess-property check.
+const descriptionField = {
+  id: "description",
+  label: "Description",
+  type: "textarea",
+};
+
 const input: AiProviderInput = {
   prompt: "I need to file a claim",
   models: [
@@ -18,7 +26,7 @@ const input: AiProviderInput = {
       label: "Claim",
       description: "Insurance claim",
       useCases: ["claim"],
-      fields: [{ id: "description", label: "Description", type: "textarea" }],
+      fields: [descriptionField],
       rules: [],
     },
   ],
@@ -40,6 +48,10 @@ function makeCompletion(
     usage,
   };
 }
+
+// Retries only apply to transient failures; zero jitter keeps the backoff instant.
+const transient = () => Object.assign(new Error("busy"), { status: 429 });
+vi.spyOn(Math, "random").mockReturnValue(0);
 
 describe("openaiProvider", () => {
   beforeEach(() => {
@@ -110,8 +122,8 @@ describe("openaiProvider", () => {
   describe("retries and timeout", () => {
     it("retries: succeeds on third attempt when create fails twice", async () => {
       mockCreate
-        .mockRejectedValueOnce(new Error("rate limit"))
-        .mockRejectedValueOnce(new Error("rate limit"))
+        .mockRejectedValueOnce(transient())
+        .mockRejectedValueOnce(transient())
         .mockResolvedValueOnce(makeCompletion(validContent));
       const provider = openaiProvider({
         apiKey: "test-key",
@@ -137,6 +149,200 @@ describe("openaiProvider", () => {
       await expect(provider.generateStructured(input)).rejects.toThrow(
         "Request timed out"
       );
+    });
+  });
+
+  describe("hardening", () => {
+    it("sends the envelope json_schema and passes the abort signal to the SDK", async () => {
+      mockCreate.mockResolvedValue(makeCompletion(validContent));
+      const provider = openaiProvider({ apiKey: "k" });
+      await provider.generateStructured(input);
+      const [body, opts] = mockCreate.mock.calls[0] as [
+        { response_format: { type: string } },
+        { signal: AbortSignal },
+      ];
+      expect(body.response_format.type).toBe("json_schema");
+      expect(opts.signal).toBeInstanceOf(AbortSignal);
+    });
+
+    it("accepts fenced JSON replies", async () => {
+      mockCreate.mockResolvedValue(
+        makeCompletion(`\`\`\`json\n${validContent}\n\`\`\``)
+      );
+      const result = await openaiProvider({ apiKey: "k" }).generateStructured(
+        input
+      );
+      expect(result.confidence).toBe(0.9);
+    });
+
+    it("does not retry auth errors and keeps the SDK error as cause", async () => {
+      const sdkError = Object.assign(
+        new Error("401 bad key sk-abcdefghijkl1"),
+        {
+          status: 401,
+        }
+      );
+      mockCreate.mockRejectedValue(sdkError);
+      const err = await openaiProvider({ apiKey: "k", retries: 3 })
+        .generateStructured(input)
+        .catch((e: unknown) => e as ConstrueFormError);
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+      expect(err).toMatchObject({ code: "PROVIDER", cause: sdkError });
+      expect((err as Error).message).not.toContain("abcdefghijkl1");
+    });
+
+    it("aborts the SDK request on timeout", async () => {
+      let signal: AbortSignal | undefined;
+      mockCreate.mockImplementation(
+        (_b: unknown, o: { signal: AbortSignal }) => {
+          signal = o.signal;
+          return new Promise(() => undefined);
+        }
+      );
+      const provider = openaiProvider({ apiKey: "k", timeoutMs: 10 });
+      await expect(provider.generateStructured(input)).rejects.toMatchObject({
+        code: "TIMEOUT",
+      });
+      expect(signal?.aborted).toBe(true);
+    });
+
+    it("aborts mid-flight when the caller aborts", async () => {
+      mockCreate.mockReturnValue(new Promise(() => undefined));
+      const ctl = new AbortController();
+      const p = openaiProvider({ apiKey: "k" }).generateStructured({
+        ...input,
+        signal: ctl.signal,
+      });
+      ctl.abort();
+      await expect(p).rejects.toMatchObject({ code: "ABORTED" });
+    });
+
+    it("rejects over-long prompts with PROMPT_TOO_LONG", async () => {
+      await expect(
+        openaiProvider({ apiKey: "k", maxPromptLength: 3 }).generateStructured(
+          input
+        )
+      ).rejects.toMatchObject({ code: "PROMPT_TOO_LONG" });
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe("openaiProvider output limits and defaults (review fixes)", () => {
+  beforeEach(() => {
+    mockCreate.mockReset();
+  });
+
+  it("sends max_completion_tokens, default 2048 and overridable", async () => {
+    mockCreate.mockResolvedValue(makeCompletion(validContent));
+    await openaiProvider({ apiKey: "k" }).generateStructured(input);
+    expect(mockCreate.mock.calls[0]?.[0]).toMatchObject({
+      max_completion_tokens: 2048,
+    });
+    await openaiProvider({
+      apiKey: "k",
+      maxOutputTokens: 7,
+    }).generateStructured(input);
+    expect(mockCreate.mock.calls[1]?.[0]).toMatchObject({
+      max_completion_tokens: 7,
+    });
+  });
+
+  it("maps a refusal to PROVIDER and finish_reason length to PARSE, without retry", async () => {
+    mockCreate.mockResolvedValue({
+      choices: [
+        { message: { content: null, refusal: "no" }, finish_reason: "stop" },
+      ],
+    });
+    await expect(
+      openaiProvider({ apiKey: "k" }).generateStructured(input)
+    ).rejects.toMatchObject({
+      code: "PROVIDER",
+      message: expect.stringContaining("refused"),
+    });
+    mockCreate.mockResolvedValue({
+      choices: [{ message: { content: "{" }, finish_reason: "length" }],
+    });
+    await expect(
+      openaiProvider({ apiKey: "k" }).generateStructured(input)
+    ).rejects.toMatchObject({
+      code: "PARSE",
+      message: expect.stringContaining("truncated"),
+    });
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it("explicit retries: undefined still retries by default", async () => {
+    mockCreate
+      .mockRejectedValueOnce(transient())
+      .mockResolvedValue(makeCompletion(validContent));
+    const result = await openaiProvider({
+      apiKey: "k",
+      retries: undefined as unknown as number, // simulates a caller passing undefined at runtime
+    }).generateStructured(input);
+    expect(result.confidence).toBe(0.9);
+  });
+
+  describe("OpenAI-compatible endpoints", () => {
+    const run = async (opts: Partial<Parameters<typeof openaiProvider>[0]>) => {
+      mockCreate.mockResolvedValue(makeCompletion(validContent));
+      await openaiProvider({ apiKey: "k", ...opts }).generateStructured(input);
+      return mockCreate.mock.calls[0]?.[0] as Record<string, unknown>;
+    };
+
+    it("passes baseURL, fetch and defaultHeaders to the client", async () => {
+      const { default: OpenAI } = await import("openai");
+      const ctor = vi.mocked(OpenAI);
+      ctor.mockClear();
+      const fetchFn = vi.fn() as unknown as typeof globalThis.fetch;
+      openaiProvider({
+        apiKey: "k",
+        baseURL: "http://localhost:1234/v1",
+        fetch: fetchFn,
+        defaultHeaders: { "x-gw": "v" },
+      });
+      expect(ctor.mock.calls[0]?.[0]).toMatchObject({
+        baseURL: "http://localhost:1234/v1",
+        fetch: fetchFn,
+        defaultHeaders: { "x-gw": "v" },
+      });
+    });
+
+    it("sends json_schema and max_completion_tokens by default", async () => {
+      const body = await run({});
+      expect(body.response_format).toMatchObject({ type: "json_schema" });
+      expect(body.max_completion_tokens).toBe(2048);
+      expect(body).not.toHaveProperty("max_tokens");
+    });
+
+    it("sends json_object", async () => {
+      const body = await run({ structuredOutput: "json_object" });
+      expect(body.response_format).toEqual({ type: "json_object" });
+    });
+
+    it("sends no response_format for none", async () => {
+      const body = await run({ structuredOutput: "none" });
+      expect(body).not.toHaveProperty("response_format");
+    });
+
+    it("uses max_tokens when configured", async () => {
+      const body = await run({
+        tokenLimitParam: "max_tokens",
+        maxOutputTokens: 99,
+      });
+      expect(body.max_tokens).toBe(99);
+      expect(body).not.toHaveProperty("max_completion_tokens");
+    });
+
+    it("redacts the key and defaultHeaders values from errors", async () => {
+      mockCreate.mockRejectedValue(new Error("bad sk-live-1 and gw-secret-7"));
+      const p = openaiProvider({
+        apiKey: "sk-live-1",
+        defaultHeaders: { "x-gw": "gw-secret-7" },
+      });
+      const err = await p.generateStructured(input).catch((e: Error) => e);
+      expect((err as Error).message).not.toContain("sk-live-1");
+      expect((err as Error).message).not.toContain("gw-secret-7");
     });
   });
 });

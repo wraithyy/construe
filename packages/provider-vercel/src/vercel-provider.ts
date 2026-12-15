@@ -1,13 +1,8 @@
-import type {
-  AiProvider,
-  AiProviderInput,
-  AiProviderOutput,
-  BaseField,
-  Model,
-} from "@construe/engine";
+import type { AiProvider, AiProviderInput, Model } from "@construe/engine";
 import {
-  parseStructuredOutput,
-  StructuredOutputParseError,
+  DEFAULT_MAX_OUTPUT_TOKENS,
+  ENVELOPE_JSON_SCHEMA,
+  runProviderCall,
 } from "@construe/engine";
 import type { StandardSchemaV1 } from "@construe/shared";
 import { isStandardSchema } from "@construe/shared";
@@ -31,6 +26,8 @@ export interface VercelProviderOptions {
    * clean parse. See the confidence heuristic note below.
    */
   defaultConfidence?: number;
+  /** Output-token cap sent as the AI SDK's `maxTokens`. Default 2048. */
+  maxOutputTokens?: number;
   maxPromptLength?: number;
   /**
    * A Vercel AI SDK language model instance, e.g. `openai("gpt-4o-mini")` from
@@ -38,6 +35,8 @@ export interface VercelProviderOptions {
    * model-provider agnostic.
    */
   model: LanguageModel;
+  /** Total time budget; the in-flight request is aborted. The AI SDK keeps its own retry policy. */
+  timeoutMs?: number;
   /**
    * Standard-Schema → AI-SDK bridge override.
    *
@@ -57,124 +56,6 @@ interface StructuredOutput {
   fieldRelevance: Record<string, number>;
   model: string;
   values: Record<string, unknown>;
-}
-
-function sanitizePromptString(value: string): string {
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control-char strip
-  return value.replace(/[\r\n\t]/g, " ").replace(/[\u0000-\u001F\u007F]/g, "");
-}
-
-function buildFieldDescription(field: BaseField): string {
-  const parts: string[] = [`  - id: ${sanitizePromptString(field.id)}`];
-
-  if ("label" in field && typeof field.label === "string") {
-    parts.push(`    label: ${sanitizePromptString(field.label)}`);
-  }
-
-  if ("type" in field && typeof field.type === "string") {
-    parts.push(`    type: ${field.type}`);
-  }
-
-  if ("required" in field) {
-    parts.push(`    required: ${field.required === true ? "true" : "false"}`);
-  }
-
-  if (field.description) {
-    parts.push(`    description: ${sanitizePromptString(field.description)}`);
-  }
-
-  if ("type" in field && "options" in field) {
-    const fieldType = field.type as string;
-    if (
-      (fieldType === "select" || fieldType === "multiselect") &&
-      "options" in field &&
-      Array.isArray(field.options)
-    ) {
-      const opts = field.options as Array<{ value: string }>;
-      const optionValues = opts
-        .map((o) => sanitizePromptString(o.value))
-        .join(", ");
-      parts.push(`    options: [${optionValues}]`);
-    }
-  }
-
-  return parts.join("\n");
-}
-
-function buildModelDescription(model: Model): string {
-  const fieldLines = model.fields.map(buildFieldDescription).join("\n");
-  return [
-    `Model id: ${sanitizePromptString(model.id)}`,
-    `  label: ${sanitizePromptString(model.label)}`,
-    `  description: ${sanitizePromptString(model.description)}`,
-    `  useCases: ${model.useCases.map(sanitizePromptString).join(", ")}`,
-    "  fields:",
-    fieldLines,
-  ].join("\n");
-}
-
-const DEFAULT_ROLE_LINE =
-  "You are a form-selection and data-extraction assistant. Your job is to analyse the user's natural language input and return a JSON object that tells a form system which form to show and what to pre-fill.";
-
-const DEFAULT_VALUES_INSTRUCTION = `extract values from the user's message for every field you can. Keys are field ids. Rules:
-    - dates → ISO 8601 string (YYYY-MM-DD)
-    - booleans → true or false (not strings)
-    - select/multiselect → use exact option values listed above
-    - numbers → numeric type, not strings
-    - omit a field entirely if you cannot determine its value`;
-
-function buildSystemPrompt(models: Model[]): string {
-  const modelDescriptions = models.map(buildModelDescription).join("\n\n");
-
-  const taskModel = models.find((m) => m.task);
-  const roleLine = taskModel?.task?.role ?? DEFAULT_ROLE_LINE;
-  const valuesInstruction =
-    taskModel?.task?.valuesInstruction ?? DEFAULT_VALUES_INSTRUCTION;
-
-  return `${roleLine}
-
-## Available models
-
-${modelDescriptions}
-
-## Output format
-
-Return ONLY valid JSON (no markdown, no explanations) with exactly this shape:
-{
-  "model": "<model_id>",
-  "values": {},
-  "fieldRelevance": {},
-  "confidence": 0.0
-}
-
-## Instructions
-
-- "model": choose the model id whose description and useCases best match the user's intent.
-- "values": ${valuesInstruction}
-- "fieldRelevance": for every field in the chosen model, assign a relevance score between 0 and 1 indicating how relevant/applicable that field is given the user's input.
-- "confidence": a number between 0 and 1 representing your overall confidence in the model selection and extracted values.`;
-}
-
-/**
- * The structured-output envelope schema, expressed as a JSON Schema and wrapped
- * with the AI SDK's `jsonSchema()` helper. This is the default schema passed to
- * `generateObject` and matches the shape every Construe provider returns.
- */
-function envelopeSchema(): Schema<StructuredOutput> {
-  return jsonSchema<StructuredOutput>({
-    type: "object",
-    properties: {
-      model: { type: "string" },
-      values: { type: "object", additionalProperties: true },
-      fieldRelevance: {
-        type: "object",
-        additionalProperties: { type: "number" },
-      },
-      confidence: { type: "number" },
-    },
-    required: ["model", "values", "fieldRelevance", "confidence"],
-    additionalProperties: false,
-  });
 }
 
 /**
@@ -199,7 +80,7 @@ function resolveSchema(
     }
     return jsonSchema<StructuredOutput>(schema);
   }
-  return envelopeSchema();
+  return jsonSchema<StructuredOutput>(ENVELOPE_JSON_SCHEMA);
 }
 
 /**
@@ -233,79 +114,48 @@ function deriveConfidence(
 }
 
 export function vercelProvider(options: VercelProviderOptions): AiProvider {
-  const maxPromptLength = options.maxPromptLength ?? 2000;
   const defaultConfidence = options.defaultConfidence ?? 0.8;
 
   return {
-    async generateStructured(
-      input: AiProviderInput
-    ): Promise<AiProviderOutput> {
-      if (input.prompt.length > maxPromptLength) {
-        throw new Error(
-          `Vercel provider: prompt exceeds maxPromptLength (${input.prompt.length} > ${maxPromptLength})`
-        );
-      }
-
-      const systemPrompt = buildSystemPrompt(input.models);
-      const schema = resolveSchema(input.models[0], options.toJSONSchema);
-
-      let result: {
-        object: StructuredOutput;
-        usage?:
-          | { promptTokens?: number; completionTokens?: number }
-          | undefined;
-        finishReason?: string | undefined;
-        warnings?: unknown[] | undefined;
-      };
-      try {
-        result = await generateObject({
-          model: options.model,
-          schema,
-          system: systemPrompt,
-          prompt: input.prompt,
-        });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        throw new Error(`Vercel provider error: ${message}`);
-      }
-
-      try {
-        parseStructuredOutput(result.object);
-      } catch (err) {
-        if (err instanceof StructuredOutputParseError) {
-          throw new Error(
-            `Vercel provider returned malformed structured output: ${err.message}`
-          );
+    generateStructured: (input: AiProviderInput) =>
+      runProviderCall(
+        { ...options, name: "Vercel" },
+        input,
+        async ({ signal, systemPrompt }) => {
+          const result = await generateObject({
+            model: options.model,
+            schema: resolveSchema(
+              // A per-model schema would wrongly constrain `values` when the
+              // model may pick any of several.
+              input.models.length === 1 ? input.models[0] : undefined,
+              options.toJSONSchema
+            ),
+            system: systemPrompt,
+            prompt: input.prompt,
+            abortSignal: signal,
+            maxTokens: options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+          });
+          const parsed = result.object as StructuredOutput;
+          // AI SDK v4 exposes usage as { promptTokens, completionTokens }.
+          const tokensIn = result.usage?.promptTokens;
+          const tokensOut = result.usage?.completionTokens;
+          return {
+            refused: result.finishReason === "content-filter",
+            truncated: result.finishReason === "length",
+            data: parsed,
+            confidence: deriveConfidence(
+              parsed,
+              result.finishReason,
+              result.warnings,
+              defaultConfidence
+            ),
+            ...(typeof tokensIn === "number" &&
+              typeof tokensOut === "number" &&
+              (tokensIn > 0 || tokensOut > 0) && {
+                usage: { tokensIn, tokensOut },
+              }),
+          };
         }
-        throw err;
-      }
-
-      const parsed = result.object;
-
-      const confidence = deriveConfidence(
-        parsed,
-        result.finishReason,
-        result.warnings,
-        defaultConfidence
-      );
-
-      const baseOutput: AiProviderOutput = {
-        confidence,
-        data: parsed,
-      };
-
-      // AI SDK v4 exposes usage as { promptTokens, completionTokens }.
-      const tokensIn = result.usage?.promptTokens;
-      const tokensOut = result.usage?.completionTokens;
-      if (
-        typeof tokensIn === "number" &&
-        typeof tokensOut === "number" &&
-        (tokensIn > 0 || tokensOut > 0)
-      ) {
-        return { ...baseOutput, usage: { tokensIn, tokensOut } };
-      }
-
-      return baseOutput;
-    },
+      ),
   };
 }

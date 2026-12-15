@@ -1,6 +1,7 @@
 import type { ConstrueFormEngine } from "@construe/engine";
 import type { IntentResolution } from "@construe/shared";
 import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ConstrueForm } from "../construe-form.js";
 import type { FormModel } from "../types.js";
@@ -62,12 +63,20 @@ describe("ConstrueForm", () => {
     expect(screen.getByLabelText("Age")).toBeTruthy();
   });
 
-  it("hides fields in hiddenFields", async () => {
+  it("hides fields hidden by a rule", async () => {
+    // Visibility is now derived live from model.rules, not from the frozen resolution snapshot.
     const engine = makeEngine({
-      resolveIntent: vi.fn().mockResolvedValue({
-        ...mockResolution,
-        hiddenFields: new Set<string>(["age"]),
-      }),
+      getModels: vi.fn().mockReturnValue([
+        {
+          ...mockModel,
+          rules: [
+            {
+              when: { field: "name", value: "Alice" },
+              then: { effect: "hide", target: "age" },
+            },
+          ],
+        },
+      ]),
     });
     render(<ConstrueForm engine={engine} prompt="prompt" />);
 
@@ -110,5 +119,54 @@ describe("ConstrueForm", () => {
     });
 
     expect(onSubmit).toHaveBeenCalledWith({ age: 30, name: "Alice" });
+  });
+
+  describe("intent input", () => {
+    it("resolves typed text on Enter and keeps the input above the form", async () => {
+      const engine = makeEngine();
+      render(<ConstrueForm engine={engine} />);
+      const input = screen.getByLabelText("Describe what you need");
+      await userEvent.type(input, "need help{Enter}");
+      await waitFor(() => {
+        expect(screen.getByTestId("construe-form")).toBeTruthy();
+      });
+      expect(vi.mocked(engine.resolveIntent).mock.calls[0]?.[0]).toBe(
+        "need help"
+      );
+      expect(screen.getByLabelText("Describe what you need")).toBeTruthy();
+    });
+
+    it("re-prompts with refine once a form is showing", async () => {
+      const engine = makeEngine();
+      render(<ConstrueForm engine={engine} />);
+      await userEvent.type(screen.getByRole("textbox"), "one");
+      await userEvent.click(screen.getByRole("button", { name: "Generate" }));
+      await screen.findByTestId("construe-form");
+      await userEvent.clear(screen.getByLabelText("Describe what you need"));
+      await userEvent.type(
+        screen.getByLabelText("Describe what you need"),
+        "two"
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Generate" }));
+      await waitFor(() => {
+        expect(engine.resolveIntent).toHaveBeenCalledTimes(2);
+      });
+      expect(vi.mocked(engine.resolveIntent).mock.calls[1]?.[1]).toMatchObject({
+        context: { currentModelId: "test" },
+      });
+    });
+
+    it("uses custom labels and does not submit empty text", async () => {
+      const engine = makeEngine();
+      render(<ConstrueForm engine={engine} labels={{ promptSubmit: "Go" }} />);
+      const go = screen.getByRole("button", { name: "Go" });
+      expect((go as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it("renders no input in controlled mode, even for an empty prompt", () => {
+      render(<ConstrueForm engine={makeEngine()} prompt="" />);
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(screen.getByTestId("construe-form-idle")).toBeTruthy();
+    });
   });
 });

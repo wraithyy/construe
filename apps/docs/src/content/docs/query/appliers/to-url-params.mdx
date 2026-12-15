@@ -1,17 +1,59 @@
 ---
-title: toURLSearchParams
-description: Encode a validated QuerySpec into shareable URL query parameters — and parse them back with whitelist validation — so a natural-language query becomes a bookmarkable, linkable filter state.
+title: URL params recipe
+description: Copy-paste recipe that encodes a QuerySpec into URL query parameters and parses them back through validateQuerySpec. It is a recipe for your project, not an export of @construe/query.
 ---
 
-`toURLSearchParams` encodes a [`QuerySpec`](/query/appliers/)'s filter/sort
-intent into URL query parameters, and `fromURLSearchParams` parses them back.
-Together they make a query **shareable**: a filtered view becomes a bookmarkable,
-linkable URL. Both are framework-agnostic — they use the standard
-`URLSearchParams`, so they work with any router or none at all.
+This page is a **recipe to copy into your project**, not an export of
+`@construe/query`. Copy the code below into a file of your own (this page uses
+`query-recipes.ts`). `toURLSearchParams` encodes a [`QuerySpec`](/query/appliers/)'s
+filter and sort intent into URL query parameters, and `fromURLSearchParams` parses
+them back. Together they make a query **shareable**: a filtered view becomes a
+bookmarkable, linkable URL. Both use the standard `URLSearchParams`, so they work
+with any router or none at all.
 
 ```ts
-toURLSearchParams(spec: QuerySpec): URLSearchParams
-fromURLSearchParams(input: URLSearchParams | string, model?: QueryModel): QuerySpec
+import {
+  type QueryModel,
+  type QuerySpec,
+  validateQuerySpec,
+} from "@construe/query";
+
+// Filters become repeated `f=field:operator:<json>` params, sorts `s=field:direction`.
+export function toURLSearchParams(spec: QuerySpec): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const f of spec.filters) {
+    params.append("f", `${f.field}:${f.operator}:${JSON.stringify(f.value)}`);
+  }
+  for (const s of spec.sort ?? []) {
+    params.append("s", `${s.field}:${s.direction}`);
+  }
+  return params;
+}
+
+// The URL is attacker-controlled: decode loosely, then let validateQuerySpec
+// apply the field / operator / value whitelist and the caps.
+export function fromURLSearchParams(
+  input: URLSearchParams | string,
+  model: QueryModel
+): QuerySpec {
+  const params = new URLSearchParams(input);
+  const filters = params.getAll("f").map((raw) => {
+    const [field, operator, ...rest] = raw.split(":");
+    const json = rest.join(":");
+    let value: unknown = json;
+    try {
+      value = JSON.parse(json);
+    } catch {
+      // Keep the raw string; validation rejects it unless the field is a string.
+    }
+    return { field, operator, value };
+  });
+  const sort = params.getAll("s").map((raw) => {
+    const [field, direction] = raw.split(":");
+    return { field, direction };
+  });
+  return validateQuerySpec({ filters, sort }, model);
+}
 ```
 
 ## Encoding
@@ -19,29 +61,29 @@ fromURLSearchParams(input: URLSearchParams | string, model?: QueryModel): QueryS
 - Each filter is a repeated **`f`** param: `field:operator:<json-value>`.
 - Each sort is a repeated **`s`** param: `field:direction`.
 
-The value part is `JSON.stringify`-d, so strings, numbers, booleans, arrays, and
-`between` tuples round-trip losslessly. Because the JSON value may itself contain
-`:`, decoding splits on the **first two** colons only.
+The value part is `JSON.stringify`-d, so strings, numbers, booleans, arrays and
+`between` tuples round-trip. Because the JSON value may itself contain `:`, decoding
+splits on the **first two** colons only.
 
-`confidence` and `facets` are intentionally **not** encoded — a shared URL only
-carries filter/sort intent. A round-trip sets `confidence` to `1` (deterministic;
-no AI involved).
+`confidence` is intentionally **not** encoded: a shared URL carries only filter and
+sort intent. A round-trip sets `confidence` to `1` (no model was involved).
 
-## Round-trip + whitelist validation
+## Why parsing ends in validateQuerySpec
 
-Passing a `model` to `fromURLSearchParams` runs **exactly the same whitelist
-validation as the resolver** (known + filterable field, allowed operator, type
-check), dropping any invalid clause. That makes it **safe to parse untrusted
-URLs** — a hand-crafted `?f=...` cannot inject an unknown field or operator.
-
-Without a `model`, clauses are decoded structurally (the operator is still
-narrowed to a known `QueryOperator`) but field/type are not whitelisted.
+The query string comes from the URL, and anyone can edit a link, so its content is
+untrusted. `fromURLSearchParams` only reshapes the input; `validateQuerySpec` then
+applies the resolver's field, operator and value whitelist and its caps, so an
+unknown field or operator never reaches `toSQL` or an array predicate. A rejected
+clause is listed in `dropped`, and the result's `confidence` is capped at 0.5, as
+with model output.
 
 ## Worked example
 
 Given a spec for _"orders over $100, shipped, newest first"_:
 
 ```ts
+import type { QuerySpec } from '@construe/query'
+
 const spec = {
   filters: [
     { field: 'total', operator: 'gt', value: 100 },
@@ -49,13 +91,13 @@ const spec = {
   ],
   sort: [{ field: 'createdAt', direction: 'desc' }],
   confidence: 0.91,
-}
+} satisfies QuerySpec
 ```
 
 Encode it for a shareable link:
 
 ```ts
-import { toURLSearchParams } from '@construe/query'
+import { toURLSearchParams } from './query-recipes'
 
 const params = toURLSearchParams(spec)
 params.toString()
@@ -66,7 +108,7 @@ params.toString()
 Parse it back, validating against the model:
 
 ```ts
-import { fromURLSearchParams } from '@construe/query'
+import { fromURLSearchParams } from './query-recipes'
 
 const spec = fromURLSearchParams(location.search, orderModel)
 // {
@@ -79,16 +121,15 @@ const spec = fromURLSearchParams(location.search, orderModel)
 // }
 ```
 
-The parsed spec feeds straight into any other applier —
-[`applyToArray`](/query/appliers/apply-to-array/),
-[`toSQL`](/query/appliers/to-sql/),
-[`toTanStackTableState`](/query/appliers/to-tanstack-table/) — closing the loop
-from a shared link back to live results.
+`orderModel` is the `QueryModel` for the table. The parsed spec feeds straight into
+any other applier, such as [`applyToArray`](/query/appliers/apply-to-array/) or
+[`toSQL`](/query/appliers/to-sql/), which closes the loop from a shared link back to
+live results.
 
 ## See also
 
-- [`toTanStackTableState`](/query/appliers/to-tanstack-table/) — drive a TanStack Table.
-- [`toAgGridFilterModel`](/query/appliers/to-ag-grid/) — drive an AG Grid table.
+- [TanStack Table recipe](/query/appliers/to-tanstack-table/) — drive a TanStack Table.
+- [AG Grid recipe](/query/appliers/to-ag-grid/) — drive an AG Grid table.
 - [`applyToArray`](/query/appliers/apply-to-array/) — apply the spec to an array.
 - [`toSQL`](/query/appliers/to-sql/) — push the spec to a database.
-- [Query Playground](/query-playground/) — try it live, offline.
+- [Query Playground](/query/playground/) — try it live, offline.

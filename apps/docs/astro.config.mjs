@@ -1,6 +1,5 @@
 import react from "@astrojs/react";
 import starlight from "@astrojs/starlight";
-import catppuccin from "@catppuccin/starlight";
 import { defineConfig } from "astro/config";
 import mermaid from "astro-mermaid";
 import starlightTypeDoc, { typeDocSidebarGroup } from "starlight-typedoc";
@@ -79,10 +78,15 @@ export default defineConfig({
     starlight({
       title: "Construe",
       logo: {
-        src: "./src/assets/logo.png",
+        light: "./src/assets/logo-light.svg",
+        dark: "./src/assets/logo-dark.svg",
         replacesTitle: false,
       },
-      favicon: "/favicon.png",
+      favicon: "/favicon.svg",
+      expressiveCode: {
+        themes: ["github-dark-default", "github-light-default"],
+        styleOverrides: { borderRadius: "6px" },
+      },
       description:
         "Natural language → validated structured output. One engine, two products: Construe Form and Construe Query.",
       social: [
@@ -108,6 +112,7 @@ export default defineConfig({
             { label: "Models & registry", link: "/engine/models/" },
             { label: "Providers", link: "/engine/providers/" },
             { label: "Confidence tiers", link: "/engine/confidence-tiers/" },
+            { label: "Errors & timeouts", link: "/engine/errors/" },
             { label: "Packages", link: "/engine/packages/" },
           ],
         },
@@ -221,10 +226,6 @@ export default defineConfig({
         },
       ],
       plugins: [
-        catppuccin({
-          dark: { flavor: "mocha", accent: "mauve" },
-          light: { flavor: "latte", accent: "mauve" },
-        }),
         starlightTypeDoc({
           entryPoints: [
             "../../packages/engine/src/index.ts",
@@ -238,8 +239,13 @@ export default defineConfig({
             label: "API Reference",
             collapsed: true,
           },
-          typeDocOptions: {
+          typeDoc: {
             name: "Construe API",
+            // starlight-typedoc drops every per-module README.md when there are
+            // several entry points, but the root page still links to them.
+            // A name other than README keeps the module pages; "index" would
+            // not do, because the links would then point at ".../index/".
+            entryFileName: "overview",
             skipErrorChecking: true,
             entryPointStrategy: "resolve",
           },
@@ -266,7 +272,7 @@ export default defineConfig({
           tag: "link",
           attrs: {
             rel: "stylesheet",
-            href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Outfit:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap",
+            href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap",
           },
         },
       ],

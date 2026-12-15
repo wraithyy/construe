@@ -1,391 +1,502 @@
 ---
-// biome-ignore lint/correctness/noUnusedImports: used in Astro template
-import { Image } from "astro:assets";
-// biome-ignore lint/correctness/noUnusedImports: used in Astro template
-import logo from "../assets/logo.png";
-// biome-ignore lint/correctness/noUnusedImports: used in Astro template
-import HeroDemoCard from "./hero-demo-card.astro";
-
+/**
+ * Landing hero: headline, one primary action and a four-way example switcher.
+ * The switcher is CSS only (radio inputs + :has), so it works without JS.
+ */
 const { data } = Astro.locals.starlightRoute.entry;
-const hero = data.hero;
-if (!hero) {
-  return;
+// biome-ignore lint/correctness/noUnusedVariables: used in the Astro template
+const { title = data.title, tagline, actions = [] } = data.hero ?? {};
+
+// Frontmatter links are root-absolute; Astro does not apply `base` to them,
+// and a relative "./x/" breaks when the page is opened without a trailing slash.
+const TRAILING_SLASH_RE = /\/$/;
+const base = import.meta.env.BASE_URL.replace(TRAILING_SLASH_RE, "");
+// biome-ignore lint/correctness/noUnusedVariables: used in the Astro template
+const withBase = (href: string) =>
+  href.startsWith("/") && !href.startsWith(`${base}/`) ? base + href : href;
+
+interface Segment {
+  kind?: "pick" | "drop";
+  text: string;
+}
+interface Example {
+  fields: { label: string; value: string }[];
+  id: string;
+  meta: { label: string; value: string }[];
+  note: string;
+  segments: Segment[];
+  spec: string[];
+  sql: string[];
+  tab: string;
+  title: string;
 }
 
-// biome-ignore lint/correctness/noUnusedVariables: used in Astro template
-const wordmark = "Construe".split("");
+const pick = (text: string): Segment => ({ text, kind: "pick" });
+const drop = (text: string): Segment => ({ text, kind: "drop" });
+const plain = (text: string): Segment => ({ text });
+
+// biome-ignore lint/correctness/noUnusedVariables: used in the Astro template
+const examples: Example[] = [
+  {
+    id: "trip",
+    tab: "Book a trip",
+    title: "Travel booking",
+    segments: [
+      plain("So "),
+      pick("me and my wife"),
+      plain(" need to get to "),
+      pick("Tokyo"),
+      plain(", flying out "),
+      pick("March 15"),
+      plain(" and back on "),
+      pick("the 22nd"),
+      plain(". "),
+      pick("Business class"),
+      plain(" if we can swing it."),
+    ],
+    meta: [
+      { label: "Model", value: "travelBooking" },
+      {
+        label: "Rule",
+        value: "when('travelClass', 'economy').hide('loyaltyNumber')",
+      },
+    ],
+    fields: [
+      { label: "Destination", value: "Tokyo" },
+      { label: "Passengers", value: "2" },
+      { label: "Departure date", value: "March 15" },
+      { label: "Return date", value: "March 22" },
+      { label: "Travel class", value: "Business" },
+      { label: "Loyalty number", value: "" },
+    ],
+    spec: [],
+    sql: [],
+    note: "“Me and my wife” became 2 passengers. The loyalty number field is shown because the class is not economy.",
+  },
+  {
+    id: "accident",
+    tab: "Report an accident",
+    title: "Accident report",
+    segments: [
+      plain("Ugh, slipped on a wet floor in the "),
+      pick("warehouse"),
+      plain(" "),
+      pick("yesterday around 3"),
+      plain(". "),
+      pick("Nothing serious"),
+      plain(", just a bruised "),
+      pick("arm"),
+      plain("."),
+    ],
+    meta: [
+      { label: "Model", value: "accidentReport" },
+      {
+        label: "Rule",
+        value: "when('injuryType', 'minor').hide('hospitalName')",
+      },
+    ],
+    fields: [
+      { label: "Location", value: "warehouse" },
+      { label: "Date and time", value: "yesterday, 3:00 PM" },
+      { label: "Injury type", value: "minor" },
+      { label: "Body part", value: "arm" },
+    ],
+    spec: [],
+    sql: [],
+    note: "A different sentence, a different form. “Nothing serious” became a minor injury, so the hospital field stays hidden.",
+  },
+  {
+    id: "product",
+    tab: "Find a product",
+    title: "QuerySpec",
+    segments: [
+      plain("I want some "),
+      drop("red"),
+      plain(" "),
+      pick("shoes"),
+      plain(", "),
+      pick("Nike or maybe Puma"),
+      plain(". "),
+      drop("Blue is fine too"),
+      plain(", I guess. Oh, and they "),
+      pick("have to be in stock"),
+      plain("."),
+    ],
+    meta: [
+      { label: "Model", value: "products" },
+      { label: "Dropped", value: "colour: the model has no such field" },
+    ],
+    fields: [],
+    spec: ["category = shoes", "brand in (nike, puma)", "inStock = true"],
+    sql: [
+      'SELECT * FROM "products"',
+      'WHERE "category" = $1 AND "brand" IN ($2, $3)',
+      'AND "inStock" = $4',
+    ],
+    note: "Nothing is invented: words with no matching field are dropped. Values go into SQL params, never into the query text.",
+  },
+  {
+    id: "orders",
+    tab: "Filter orders",
+    title: "QuerySpec",
+    segments: [
+      plain("Show me what we actually "),
+      pick("shipped"),
+      plain(", only the bigger ones, say "),
+      pick("over a hundred bucks"),
+      plain(". "),
+      pick("Newest on top"),
+      plain("."),
+    ],
+    meta: [
+      { label: "Model", value: "orders" },
+      {
+        label: "Safety",
+        value: "only whitelisted fields and operators survive",
+      },
+    ],
+    fields: [],
+    spec: ["total > 100", "status = shipped", "sort createdAt desc"],
+    sql: [
+      'SELECT * FROM "orders"',
+      'WHERE "total" > $1 AND "status" = $2',
+      'ORDER BY "createdAt" DESC',
+    ],
+    note: "“A hundred bucks” became the number 100. Apply the spec to an in-memory array or compile it to parameterized SQL.",
+  },
+];
 ---
 
-<div class="hero-wrapper">
-  <!-- Single static radial — no animated orbs -->
-  <div class="hero-bg" aria-hidden="true"></div>
-
-  <div class="hero-grid">
-    <!-- Left column: brand + copy + CTA -->
-    <div class="hero-left">
-      <div class="hero-brand" aria-label="Construe">
-        <div class="hero-logo-wrap">
-          <Image src={logo} alt="Construe logo" width={48} height={48} />
-          <div class="hero-logo-ring" aria-hidden="true"></div>
-        </div>
-        <span class="hero-wordmark" aria-hidden="true">
-          {wordmark.map((letter, i) => (
-            <span
-              class="hero-letter"
-              style={`animation-delay: ${i * 40}ms`}
-            >{letter}</span>
-          ))}
-        </span>
-      </div>
-
-      <p class="hero-eyebrow">Open source · One engine · Two products</p>
-
-      {hero?.tagline && (
-        <p class="hero-tagline">{hero.tagline}</p>
-      )}
-
-      {hero?.actions && hero.actions.length > 0 && (
-        <div class="hero-actions">
-          {hero.actions.map((action) => (
+<div class="hero">
+  <div class="intro">
+    <h1 id="_top" data-page-title set:html={title} />
+    {tagline && <p class="tagline" set:html={tagline} />}
+    {
+      actions.length > 0 && (
+        <div class="actions">
+          {actions.map((action) => (
             <a
-              href={action.link}
-              class:list={["hero-btn", action.variant === "primary" ? "hero-btn-primary" : "hero-btn-secondary"]}
+              href={withBase(action.link)}
+              class:list={["btn", action.variant === "primary" ? "primary" : "secondary"]}
             >
               {action.text}
             </a>
           ))}
         </div>
-      )}
-
-      <div class="hero-badges">
-        <a
-          href="https://github.com/wraithyy/construe"
-          class="hero-badge"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
-          </svg>
-          GitHub
-        </a>
-        <span class="hero-badge-sep">·</span>
-        <span class="hero-badge-text">MIT license</span>
-        <span class="hero-badge-sep">·</span>
-        <span class="hero-badge-text">4 AI providers</span>
-        <span class="hero-badge-sep">·</span>
-        <span class="hero-badge-text">2 adapters</span>
-      </div>
-    </div>
-
-    <!-- Right column: animated demo card -->
-    <div class="hero-right">
-      <HeroDemoCard />
-    </div>
+      )
+    }
   </div>
 
-  <!-- Bottom hairline separator -->
-  <div class="hero-separator" aria-hidden="true"></div>
+  <div class="demo">
+    <fieldset class="tabs">
+      <legend class="sr-only">Pick an example</legend>
+      {
+        examples.map((example, index) => (
+          <label class="tab">
+            <input type="radio" name="hero-example" value={example.id} checked={index === 0} />
+            <span>{example.tab}</span>
+          </label>
+        ))
+      }
+    </fieldset>
+
+    {
+      examples.map((example) => (
+        <div class="panel" data-example={example.id}>
+          <div class="intent">
+            <p class="sentence">
+              {example.segments.map((segment) =>
+                segment.kind ? (
+                  <span class={segment.kind}>{segment.text}</span>
+                ) : (
+                  segment.text
+                ),
+              )}
+            </p>
+            <dl class="meta">
+              {example.meta.map((row) => (
+                <div>
+                  <dt>{row.label}</dt>
+                  <dd>{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <div class="result">
+            <p class="result-title">{example.title}</p>
+            {example.fields.length > 0 && (
+              <div class="fields">
+                {example.fields.map((field) => (
+                  <div class="field">
+                    <span class="field-label">{field.label}</span>
+                    <span class="field-value">{field.value}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {example.spec.length > 0 && (
+              <ul class="spec">
+                {example.spec.map((line) => (
+                  <li>{line}</li>
+                ))}
+              </ul>
+            )}
+            {example.sql.length > 0 && (
+              <pre class="sql">{example.sql.join("\n")}</pre>
+            )}
+            <p class="note">{example.note}</p>
+          </div>
+        </div>
+      ))
+    }
+  </div>
 </div>
 
 <style>
-  /* ── Wrapper ── */
-  .hero-wrapper {
-    position: relative;
-    overflow: hidden;
-    margin: 0 calc(-1 * var(--sl-content-pad-x, 1rem));
-    padding: 3.5rem 2rem 4rem;
-    background: var(--sl-color-bg);
+  .hero {
+    padding-block: clamp(3.5rem, 10vw, 8.5rem) 2rem;
   }
 
-  /* Single static radial — no animation */
-  .hero-bg {
-    position: absolute;
-    inset: 0;
-    background:
-      radial-gradient(ellipse 70% 60% at -10% -10%, color-mix(in srgb, var(--sl-color-accent) 9%, transparent) 0%, transparent 60%),
-      radial-gradient(ellipse 40% 50% at 110% 80%, color-mix(in srgb, #b4befe 5%, transparent) 0%, transparent 60%);
-    pointer-events: none;
-  }
-
-  /* ── 2-column grid ── */
-  .hero-grid {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    grid-template-columns: 5fr 7fr;
-    gap: 3rem;
-    align-items: center;
-    max-width: 1200px;
-    margin: 0 auto;
-  }
-
-  @media (max-width: 960px) {
-    .hero-grid {
-      grid-template-columns: 1fr;
-      max-width: 600px;
-    }
-    .hero-right {
-      order: 2;
-    }
-    .hero-left {
-      order: 1;
-    }
-  }
-
-  /* ── Left: brand mark ── */
-  .hero-brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.65rem;
-    margin-bottom: 1.5rem;
-  }
-
-  .hero-logo-wrap {
-    position: relative;
-    width: 48px;
-    height: 48px;
-    flex-shrink: 0;
-    animation: logoEntrance 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  }
-
-  .hero-logo-wrap img {
-    width: 48px;
-    height: 48px;
-    border-radius: 11px;
-    position: relative;
-    z-index: 1;
-    animation: logoBreathe 7s ease-in-out infinite alternate;
-  }
-
-  .hero-logo-ring {
-    position: absolute;
-    inset: -4px;
-    border-radius: 14px;
-    border: 1px solid color-mix(in srgb, var(--sl-color-accent) 30%, transparent);
-    animation: ringPulse 0.7s ease-out 0.4s both;
-  }
-
-  @keyframes logoEntrance {
-    from { opacity: 0; transform: scale(0.8); }
-    to   { opacity: 1; transform: scale(1); }
-  }
-
-  @keyframes logoBreathe {
-    from { transform: scale(1); }
-    to   { transform: scale(1.025); }
-  }
-
-  @keyframes ringPulse {
-    from { opacity: 0; transform: scale(0.85); }
-    to   { opacity: 1; transform: scale(1); }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero-logo-wrap { animation: none; }
-    .hero-logo-wrap img { animation: none; }
-    .hero-logo-ring { animation: none; }
-  }
-
-  /* Wordmark with staggered letter entrance */
-  .hero-wordmark {
-    font-family: 'Bricolage Grotesque', sans-serif;
-    font-size: clamp(1.7rem, 3.5vw, 2.2rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: var(--sl-color-white);
+  .intro {
     display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.75rem;
   }
 
-  .hero-letter {
-    display: inline-block;
-    animation: letterIn 0.5s cubic-bezier(0.34, 1.4, 0.64, 1) both;
-    opacity: 0;
-  }
-
-  @keyframes letterIn {
-    from { opacity: 0; transform: translateY(8px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero-letter { animation: none; opacity: 1; }
-  }
-
-  /* ── Eyebrow ── */
-  .hero-eyebrow {
-    font-family: 'Outfit', sans-serif;
-    font-size: 0.72rem;
+  h1 {
+    margin: 0;
+    font-size: clamp(2.5rem, 6vw, 4rem);
+    line-height: 1.04;
+    letter-spacing: -0.035em;
     font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--sl-color-accent);
-    margin-bottom: 1.25rem;
-    animation: fadeUp 0.5s ease 0.55s both;
+    color: var(--sl-color-white);
   }
 
-  /* ── Tagline ── */
-  .hero-tagline {
-    font-family: 'Outfit', sans-serif;
-    font-size: clamp(0.95rem, 2vw, 1.1rem);
+  .tagline {
+    margin: 0;
+    max-width: 34rem;
+    font-size: 1.125rem;
+    line-height: 1.6;
     color: var(--sl-color-gray-2);
-    line-height: 1.65;
-    margin: 0 0 2rem;
-    max-width: 440px;
-    animation: fadeUp 0.5s ease 0.75s both;
   }
 
-  /* ── CTA buttons ── */
-  .hero-actions {
+  .actions {
     display: flex;
-    gap: 0.65rem;
     flex-wrap: wrap;
-    margin-bottom: 1.75rem;
-    animation: fadeUp 0.5s ease 0.85s both;
+    gap: 0.75rem;
+    padding-top: 0.5rem;
   }
 
-  .hero-btn {
-    font-family: 'Outfit', sans-serif;
-    font-size: 0.9rem;
-    font-weight: 600;
-    padding: 0.6rem 1.35rem;
-    border-radius: 8px;
-    text-decoration: none;
-    transition: transform 0.12s, box-shadow 0.12s, background 0.12s;
-    white-space: nowrap;
-  }
-
-  .hero-btn:hover {
-    transform: translateY(-1px);
-  }
-
-  .hero-btn-primary {
-    background: var(--sl-color-accent);
-    color: #1e1e2e;
-    box-shadow: 0 0 18px color-mix(in srgb, var(--sl-color-accent) 40%, transparent);
-  }
-
-  .hero-btn-primary:hover {
-    box-shadow: 0 0 28px color-mix(in srgb, var(--sl-color-accent) 60%, transparent);
-  }
-
-  .hero-btn-secondary {
-    background: color-mix(in srgb, var(--sl-color-white) 6%, transparent);
-    color: var(--sl-color-gray-1);
-    border: 1px solid color-mix(in srgb, var(--sl-color-white) 14%, transparent);
-    backdrop-filter: blur(8px);
-  }
-
-  .hero-btn-secondary:hover {
-    background: color-mix(in srgb, var(--sl-color-white) 10%, transparent);
-    color: var(--sl-color-white);
-  }
-
-  /* ── Badges row ── */
-  .hero-badges {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    flex-wrap: wrap;
-    animation: fadeUp 0.5s ease 0.95s both;
-  }
-
-  .hero-badge {
+  .btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    font-family: 'Outfit', sans-serif;
-    font-size: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0 1.25rem;
+    border-radius: 4px;
+    font-size: 0.97rem;
     font-weight: 500;
-    color: var(--sl-color-gray-2);
     text-decoration: none;
-    padding: 0.2rem 0.6rem;
-    border: 1px solid color-mix(in srgb, var(--sl-color-white) 12%, transparent);
-    border-radius: 100px;
-    background: color-mix(in srgb, var(--sl-color-white) 4%, transparent);
-    transition: border-color 0.15s, color 0.15s;
+    transition: background-color 120ms ease-out, border-color 120ms ease-out;
+  }
+  .btn.primary {
+    background: var(--sl-color-accent);
+    color: var(--c-on-accent);
+    font-weight: 600;
+  }
+  .btn.primary:hover {
+    background: var(--sl-color-accent-high);
+  }
+  .btn.secondary {
+    color: var(--sl-color-white);
+    border: 1px solid var(--c-line-strong);
+  }
+  .btn.secondary:hover {
+    border-color: var(--sl-color-white);
   }
 
-  .hero-badge:hover {
-    border-color: color-mix(in srgb, var(--sl-color-accent) 40%, transparent);
+  .demo {
+    margin-top: clamp(4rem, 9vw, 7.5rem);
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 2.25rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--c-line);
+  }
+
+  .tab {
+    position: relative;
+    cursor: pointer;
+  }
+  .tab input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+  .tab span {
+    display: block;
+    padding: 0.75rem 0;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--c-muted);
+    border-bottom: 1.5px solid transparent;
+    margin-bottom: -1px;
+  }
+  .tab:hover span {
+    color: var(--sl-color-white);
+  }
+  .tab input:checked + span {
+    color: var(--sl-color-white);
+    border-bottom-color: var(--sl-color-white);
+  }
+  .tab input:focus-visible + span {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+
+  .panel {
+    display: none;
+    flex-wrap: wrap;
+    gap: 3.5rem 5rem;
+    padding-top: 3.5rem;
+  }
+  .demo:has(input[value="trip"]:checked) .panel[data-example="trip"],
+  .demo:has(input[value="accident"]:checked) .panel[data-example="accident"],
+  .demo:has(input[value="product"]:checked) .panel[data-example="product"],
+  .demo:has(input[value="orders"]:checked) .panel[data-example="orders"] {
+    display: flex;
+  }
+
+  .intent {
+    flex: 3 1 26rem;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+  }
+
+  .sentence {
+    margin: 0;
+    font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+    line-height: 1.55;
+    letter-spacing: -0.01em;
+    color: var(--sl-color-white);
+  }
+  .pick {
+    border-bottom: 1.5px solid var(--sl-color-accent);
+  }
+  .drop {
+    color: var(--c-muted);
+    text-decoration: line-through;
+  }
+
+  .meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--c-muted);
+  }
+  .meta div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+  .meta dt {
+    flex: 0 0 4.25rem;
+  }
+  .meta dd {
+    margin: 0;
+    font-family: var(--sl-font-mono);
+    font-size: 0.84rem;
+    color: var(--sl-color-gray-2);
+    overflow-wrap: anywhere;
+  }
+
+  .result {
+    flex: 2 1 21rem;
+    min-width: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 1.4rem;
+    padding: 2rem;
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: 8px;
+  }
+  .result-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 600;
     color: var(--sl-color-white);
   }
 
-  .hero-badge svg {
-    opacity: 0.7;
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.1rem 0.9rem;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .field-label {
+    font-size: 0.8rem;
+    color: var(--c-muted);
+  }
+  .field-value {
+    min-height: 2.6rem;
+    box-sizing: border-box;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.94rem;
+    font-weight: 500;
+    color: var(--sl-color-white);
+    background: var(--c-field);
+    border: 1px solid var(--c-line-strong);
+    border-radius: 4px;
   }
 
-  .hero-badge-sep {
-    font-size: 0.7rem;
-    color: var(--sl-color-gray-4);
+  .spec {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--sl-font-mono);
+    font-size: 0.9rem;
+    color: var(--sl-color-white);
+  }
+  .spec li {
+    padding: 0.8rem 0;
+    border-top: 1px solid var(--c-line);
   }
 
-  .hero-badge-text {
-    font-family: 'Outfit', sans-serif;
-    font-size: 0.75rem;
-    color: var(--sl-color-gray-3);
-  }
-
-  /* ── Right column ── */
-  .hero-right {
-    animation: heroRightEntrance 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
-  }
-
-  @keyframes heroRightEntrance {
-    from { opacity: 0; transform: translateY(20px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero-right { animation: none; }
-  }
-
-  /* ── Shared fade-up entrance ── */
-  @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(10px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero-eyebrow,
-    .hero-title,
-    .hero-tagline,
-    .hero-actions,
-    .hero-badges {
-      animation: none;
-    }
-  }
-
-  /* ── Bottom hairline separator ── */
-  .hero-separator {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      color-mix(in srgb, var(--sl-color-accent) 20%, transparent) 30%,
-      color-mix(in srgb, var(--sl-color-white) 12%, transparent) 50%,
-      color-mix(in srgb, var(--sl-color-accent) 20%, transparent) 70%,
-      transparent 100%
-    );
-  }
-
-  /* ── Light theme ── */
-  [data-theme="light"] .hero-wordmark { color: var(--sl-color-black); }
-  [data-theme="light"] .hero-title { color: var(--sl-color-black); }
-  [data-theme="light"] .hero-done { color: var(--sl-color-gray-2); }
-  [data-theme="light"] .hero-btn-primary { color: #fff; }
-  [data-theme="light"] .hero-badge {
-    border-color: color-mix(in srgb, var(--sl-color-black) 12%, transparent);
-    background: color-mix(in srgb, var(--sl-color-black) 4%, transparent);
+  .sql {
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    font-family: var(--sl-font-mono);
+    font-size: 0.78rem;
+    line-height: 1.7;
     color: var(--sl-color-gray-2);
+    white-space: pre-wrap;
   }
-  [data-theme="light"] .hero-btn-secondary {
-    background: color-mix(in srgb, var(--sl-color-black) 4%, transparent);
-    border-color: color-mix(in srgb, var(--sl-color-black) 12%, transparent);
-    color: var(--sl-color-gray-1);
+
+  .note {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--c-muted);
   }
 </style>

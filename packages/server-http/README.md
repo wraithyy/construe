@@ -25,15 +25,23 @@ npm install @construe/server-http
 ```bash
 CONSTRUE_PROVIDER=openai \
 OPENAI_API_KEY=sk-... \
+CONSTRUE_AUTH_TOKEN=<random-32+-chars> \
 CONSTRUE_MODELS_PATH=/app/models.js \
 npx @construe/server-http
 ```
 
-Or with Docker:
+Or with Docker. The image is built from the monorepo root (pnpm workspace, frozen lockfile):
+
+```bash
+docker build -f packages/server-http/Dockerfile -t construe/server-http .
+```
+
+The image bundles the OpenAI provider only. To use another provider, install its package into the image the way the Dockerfile does for OpenAI (see the comments there). Base images are referenced by tag, so pin them by digest in your own pipeline. Then:
 
 ```bash
 docker run --rm \
   -e OPENAI_API_KEY=sk-... \
+  -e CONSTRUE_AUTH_TOKEN=<random-32+-chars> \
   -e CONSTRUE_MODELS_PATH=/app/models.js \
   -v $(pwd)/models.js:/app/models.js \
   -p 3001:3001 \
@@ -50,18 +58,23 @@ docker run --rm \
 | `GOOGLE_API_KEY` | yes (google) | — | Google AI API key |
 | `CONSTRUE_API_KEY` | no | — | Generic fallback API key for any provider |
 | `CONSTRUE_OLLAMA_BASE_URL` | no | `http://localhost:11434` | Ollama server URL |
-| `CONSTRUE_MODELS_PATH` | yes | — | Absolute path to JS module exporting `models` array |
+| `CONSTRUE_MODELS_PATH` | yes | — | Absolute path to a trusted JS module exporting `models` (it is executed, see Security) |
 | `CONSTRUE_PORT` | no | `3001` | Listen port |
-| `CONSTRUE_HOST` | no | `0.0.0.0` | Listen host |
+| `CONSTRUE_HOST` | no | `127.0.0.1` | Listen host. Use `0.0.0.0` only behind auth/network controls (the Docker image sets it) |
 | `CONSTRUE_PATH` | no | `/api/intent` | Route path for intent resolution |
-| `CONSTRUE_AUTH_TOKEN` | no | — | Bearer token (if unset, server is unauthenticated — warning logged) |
+| `CONSTRUE_AUTH_TOKEN` | yes | — | Bearer token, random, min 32 chars. Server refuses to start without it |
+| `CONSTRUE_ALLOW_NO_AUTH` | no | — | `true` explicitly allows running without a token (loud warning); loopback host only |
+| `CONSTRUE_ALLOW_PUBLIC_NO_AUTH` | no | — | Must be exactly `i-understand-the-risk` to also allow no-auth on a non-loopback `CONSTRUE_HOST`; otherwise the server refuses to start |
+| `CONSTRUE_MAX_CONCURRENT` | no | `16` | Max in-flight resolve requests; excess get `503` + `Retry-After: 1` (`OVERLOADED`). `/health` and `OPTIONS` are not counted |
 | `CONSTRUE_CORS_ORIGIN` | no | — | Comma-separated allowed origins, e.g. `http://localhost:8080,https://app.example.com` |
 | `CONSTRUE_LOG_LEVEL` | no | `info` | `debug` / `info` / `warn` / `error` |
 
 ## Endpoints
 
 - `POST /api/intent` — body `{ "prompt": "..." }`, returns `IntentResolution` JSON
-- `GET /health` — `{ "status": "ok", "uptime": 42.1, "models": ["accidentReport"] }` — suitable for Kubernetes liveness/readiness probes
+- `GET /health` — `{ "status": "ok" }`, unauthenticated, reveals nothing about config; for Kubernetes probes
+
+Errors use `{ "error": { "code", "message" } }` with generic messages (see `@construe/server` for the status table); no stack traces or provider text.
 
 ## Programmatic API
 
@@ -91,9 +104,14 @@ await server.listen()
 
 ## Security
 
-- **Auth:** pass `CONSTRUE_AUTH_TOKEN` — all `/api/intent` requests require `Authorization: Bearer <token>`. `/health` stays public.
-- **CORS:** set `CONSTRUE_CORS_ORIGIN` to your frontend origin(s). CORS is off by default (suitable for server-to-server calls).
-- Without `CONSTRUE_AUTH_TOKEN`, the server starts with a warning and accepts all requests — only suitable for private/internal networks.
+- **Auth:** `CONSTRUE_AUTH_TOKEN` is required; `/api/intent` needs `Authorization: Bearer <token>`, compared in constant time (SHA-256 digests + `timingSafeEqual`). Opt out only with `CONSTRUE_ALLOW_NO_AUTH=true`. Load the token from a secret store or env, never from a committed file; secrets are never logged and are redacted from CLI error output.
+- **Network:** binds to `127.0.0.1` by default. Programmatic `createServer` with `auth: false` on a non-loopback host throws unless `allowUnauthenticatedNonLoopback: true` (it then emits a process warning). Terminate TLS in front of it (the token travels in a header).
+- **CORS:** off by default. `CONSTRUE_CORS_ORIGIN` is an exact-match allowlist (never reflected blindly, `null` origin never allowed, `Vary: Origin` always set, credentials never allowed). `*` allows any origin without credentials.
+- **Limits:** body (16 KiB), prompt (2000 chars) and context caps via `createServer({ route })`, enforced on the stream before buffering; `requestTimeoutMs` (30s) and `headersTimeoutMs` (10s); the upstream call is aborted when the client disconnects.
+- **Models file:** `CONSTRUE_MODELS_PATH` is `import()`ed, i.e. it **executes code with this process's privileges and environment (including API keys)**. It comes only from env/CLI, never from a request, must be an absolute file path, and should be a read-only, trusted file.
+- **Health:** returns only `{ "status": "ok" }`.
+- **Shutdown:** SIGTERM/SIGINT stop accepting connections, close idle ones, and force-close after 10s.
+- **Rate limiting** is not built in; enforce it in the calling backend or a gateway. `maxConcurrent` only bounds simultaneous LLM calls. There is no throttle on failed bearer attempts: brute-force protection belongs to the reverse proxy, and the token must be random with 32+ characters.
 
 ## Spring integration example
 
@@ -121,6 +139,13 @@ public class IntentController {
 
 ## Docker Compose with Spring
 
+The image is not published to a registry. Build it locally from the repository root
+first, then use the compose file below:
+
+```bash
+docker build -f packages/server-http/Dockerfile -t construe/server-http .
+```
+
 ```yaml
 services:
   spring-app:
@@ -130,8 +155,7 @@ services:
     environment:
       CONSTRUE_AUTH_TOKEN: ${CONSTRUE_AUTH_TOKEN}
     depends_on:
-      construe:
-        condition: service_healthy
+      - construe
 
   construe:
     image: construe/server-http:latest
@@ -140,16 +164,15 @@ services:
       CONSTRUE_MODELS_PATH: /app/models.js
       CONSTRUE_AUTH_TOKEN: ${CONSTRUE_AUTH_TOKEN}
       CONSTRUE_CORS_ORIGIN: http://localhost:8080
+      CONSTRUE_HOST: 0.0.0.0
     volumes:
       - ./models.js:/app/models.js:ro
     ports:
       - "3001:3001"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
 ```
+
+The runtime image is distroless: it has no shell and no `curl`, so the compose file
+has no healthcheck. Probe `GET /health` from your orchestrator instead.
 
 ## models.js format
 

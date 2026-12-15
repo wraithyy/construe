@@ -45,6 +45,8 @@ sort is stable, so rows that compare equal keep their original relative order.
 Given a spec for _"orders over $100, shipped, newest first"_:
 
 ```ts
+import type { QuerySpec } from '@construe/query'
+
 const spec = {
   filters: [
     { field: 'total', operator: 'gt', value: 100 },
@@ -52,7 +54,7 @@ const spec = {
   ],
   sort: [{ field: 'createdAt', direction: 'desc' }],
   confidence: 0.91,
-}
+} satisfies QuerySpec
 ```
 
 Apply it to a sample array:
@@ -81,5 +83,5 @@ const visibleRows = applyToArray(orders, spec)
 ## See also
 
 - [`toSQL`](/query/appliers/to-sql/) — push the same spec to a database instead.
-- [`toTanStackTableState`](/query/appliers/to-tanstack-table/) — drive a TanStack Table.
-- [Query Playground](/query-playground/) — try it live, offline.
+- [TanStack Table recipe](/query/appliers/to-tanstack-table/) — drive a TanStack Table (copy-paste recipe).
+- [Query Playground](/query/playground/) — try it live, offline.
