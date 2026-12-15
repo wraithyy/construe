@@ -5,7 +5,7 @@ import type {
   ConfidenceTier,
 } from "@construe/engine";
 import { describe, expect, it } from "vitest";
-import { createConstrueQuery } from "./resolver.js";
+import { createConstrueQuery, validateQuerySpec } from "./resolver.js";
 import type { QueryModel } from "./types.js";
 
 const FILTERS_RE = /filters/;
@@ -13,6 +13,9 @@ const QUERY_ASSISTANT_RE = /query-building assistant/;
 const OPERATORS_RE = /operators: gt, gte, lt, between/;
 const PROVIDER_OR_TIERS_RE = /provider or tiers/;
 const NOT_BOTH_RE = /not both/;
+const MODEL_OR_MODELS_RE = /either model or models/;
+const MODELS_EMPTY_RE = /models must not be empty/;
+const MODEL_IDS_UNIQUE_RE = /model ids must be unique/;
 
 const ordersModel: QueryModel = {
   id: "orders",
@@ -70,7 +73,8 @@ describe("createConstrueQuery whitelist validation", () => {
       { field: "status", operator: "eq", value: "shipped" },
     ]);
     expect(spec.sort).toEqual([{ field: "createdAt", direction: "desc" }]);
-    expect(spec.confidence).toBe(0.9);
+    // Clauses were dropped, so confidence is capped at 0.5.
+    expect(spec.confidence).toBe(0.5);
   });
 
   it("validates in/between value shapes", async () => {
@@ -317,5 +321,299 @@ describe("createConstrueQuery whitelist validation", () => {
       model: ordersModel,
     }).parse("q");
     expect(spec.confidence).toBe(0.2);
+  });
+});
+
+describe("dropped clause reporting", () => {
+  const parse = (values: unknown, confidence = 0.9) =>
+    createConstrueQuery({
+      model: ordersModel,
+      provider: mockProvider(values, confidence),
+    }).parse("x");
+
+  it("reports each rejected clause with a fixed reason and caps confidence", async () => {
+    const spec = await parse({
+      filters: [
+        { field: "total", operator: "gt", value: 100 },
+        { field: "ghost", operator: "eq", value: 1 },
+        { field: "total", operator: "contains", value: "x" },
+        { field: "status", operator: "eq", value: "nope" },
+        "garbage",
+      ],
+      sort: [{ field: "createdAt", direction: "sideways" }],
+    });
+    expect(spec.filters).toHaveLength(1);
+    expect(spec.confidence).toBe(0.5);
+    expect(spec.dropped).toEqual([
+      { kind: "filter", reason: "unknown_field", field: "ghost" },
+      { kind: "filter", reason: "operator_not_allowed", field: "total" },
+      { kind: "filter", reason: "invalid_value", field: "status" },
+      { kind: "filter", reason: "invalid_clause" },
+      { kind: "sort", reason: "invalid_direction", field: "createdAt" },
+    ]);
+  });
+
+  it("sanitises and truncates echoed field ids, and reports limit_exceeded", async () => {
+    const spec = await parse({
+      filters: [
+        { field: `a\nb${"x".repeat(200)}`, operator: "eq", value: 1 },
+        ...Array.from({ length: 21 }, () => ({
+          field: "total",
+          operator: "gt",
+          value: 1,
+        })),
+      ],
+    });
+    expect(spec.dropped?.[0]?.field).toHaveLength(64);
+    expect(spec.dropped?.[0]?.field).not.toContain("\n");
+    expect(spec.dropped?.at(-1)).toEqual({
+      kind: "filter",
+      reason: "limit_exceeded",
+      field: "total",
+    });
+  });
+
+  it("omits dropped and keeps confidence for fully valid specs", async () => {
+    const spec = await parse({
+      filters: [{ field: "total", operator: "gt", value: 1 }],
+    });
+    expect(spec).toEqual({
+      filters: [{ field: "total", operator: "gt", value: 1 }],
+      confidence: 0.9,
+    });
+    expect("dropped" in spec).toBe(false);
+  });
+});
+
+describe("model selection across several models", () => {
+  const customersModel: QueryModel = {
+    id: "customers",
+    label: "Customers",
+    description: "Customer accounts",
+    useCases: ["filter customers by country and plan"],
+    rules: [],
+    fields: [
+      { id: "country", type: "string" },
+      { id: "plan", type: "enum", enumValues: ["free", "pro"] },
+    ],
+  };
+
+  function providerFor(
+    modelId: string,
+    values: unknown,
+    seen?: AiProviderInput[]
+  ): AiProvider {
+    return {
+      generateStructured(input: AiProviderInput): Promise<AiProviderOutput> {
+        seen?.push(input);
+        return Promise.resolve({
+          confidence: 0.9,
+          data: { model: modelId, values, fieldRelevance: {}, confidence: 0.9 },
+        });
+      },
+    };
+  }
+
+  it("validates the spec against the model the provider picked", async () => {
+    const seen: AiProviderInput[] = [];
+    const engine = createConstrueQuery({
+      models: [ordersModel, customersModel],
+      provider: providerFor(
+        "customers",
+        {
+          filters: [
+            { field: "plan", operator: "eq", value: "pro" },
+            // belongs to the other model, so it must not survive
+            { field: "total", operator: "gt", value: 5 },
+          ],
+        },
+        seen
+      ),
+    });
+
+    const result = await engine.resolve("pro customers");
+
+    expect(result.modelId).toBe("customers");
+    expect(result.spec.filters).toEqual([
+      { field: "plan", operator: "eq", value: "pro" },
+    ]);
+    expect(seen[0]?.models.map((m) => m.id)).toEqual(["orders", "customers"]);
+    expect(seen[0]?.models.every((m) => m.task !== undefined)).toBe(true);
+  });
+
+  it("keeps parse returning only the spec", async () => {
+    const engine = createConstrueQuery({
+      models: [ordersModel, customersModel],
+      provider: providerFor("orders", {
+        filters: [{ field: "total", operator: "gt", value: 5 }],
+      }),
+    });
+    const spec = await engine.parse("orders over 5");
+    expect(spec.filters).toEqual([
+      { field: "total", operator: "gt", value: 5 },
+    ]);
+  });
+
+  it("rejects with UNKNOWN_MODEL when the provider names no registered model", async () => {
+    const engine = createConstrueQuery({
+      models: [ordersModel, customersModel],
+      provider: providerFor("invoices", { filters: [] }),
+    });
+    await expect(engine.resolve("q")).rejects.toMatchObject({
+      code: "UNKNOWN_MODEL",
+    });
+  });
+
+  it("escalates to the next tier on an unknown model", async () => {
+    const engine = createConstrueQuery({
+      models: [ordersModel, customersModel],
+      tiers: [
+        { id: "fast", threshold: 0.5, provider: providerFor("invoices", {}) },
+        {
+          id: "premium",
+          provider: providerFor("orders", {
+            filters: [{ field: "total", operator: "lt", value: 9 }],
+          }),
+        },
+      ],
+    });
+    const result = await engine.resolve("q");
+    expect(result.modelId).toBe("orders");
+    expect(result.spec.filters).toHaveLength(1);
+  });
+
+  it("reports the configured model for a single-model engine", async () => {
+    const engine = createConstrueQuery({
+      model: ordersModel,
+      // a single-model engine has nothing to choose, so the echoed id is ignored
+      provider: providerFor("whatever", {
+        filters: [{ field: "total", operator: "gt", value: 1 }],
+      }),
+    });
+    const result = await engine.resolve("q");
+    expect(result.modelId).toBe("orders");
+    expect(result.spec.filters).toHaveLength(1);
+  });
+
+  it("requires exactly one of model and models, non-empty and unique", () => {
+    const provider = providerFor("orders", {});
+    expect(() => createConstrueQuery({ provider })).toThrow(MODEL_OR_MODELS_RE);
+    expect(() =>
+      createConstrueQuery({
+        model: ordersModel,
+        models: [customersModel],
+        provider,
+      })
+    ).toThrow(MODEL_OR_MODELS_RE);
+    expect(() => createConstrueQuery({ models: [], provider })).toThrow(
+      MODELS_EMPTY_RE
+    );
+    expect(() =>
+      createConstrueQuery({ models: [ordersModel, ordersModel], provider })
+    ).toThrow(MODEL_IDS_UNIQUE_RE);
+  });
+});
+
+describe("validateQuerySpec", () => {
+  const model: QueryModel = {
+    id: "orders",
+    label: "Orders",
+    description: "Order records",
+    useCases: [],
+    rules: [],
+    fields: [
+      { id: "status", type: "string" },
+      { id: "total", type: "number" },
+      { id: "paid", type: "boolean" },
+      { id: "createdAt", type: "date" },
+    ],
+  };
+
+  it("passes a valid spec through and defaults confidence to 1", () => {
+    const raw = {
+      filters: [{ field: "total", operator: "gt", value: 5 }],
+      sort: [{ field: "total", direction: "desc" }],
+    };
+    expect(validateQuerySpec(raw, model)).toEqual({ ...raw, confidence: 1 });
+  });
+
+  it("clamps confidence and ignores non-numeric confidence", () => {
+    expect(validateQuerySpec({ confidence: 7 }, model).confidence).toBe(1);
+    expect(validateQuerySpec({ confidence: -3 }, model).confidence).toBe(0);
+    expect(validateQuerySpec({ confidence: "high" }, model).confidence).toBe(1);
+    expect(validateQuerySpec({ confidence: 0.4 }, model).confidence).toBe(0.4);
+  });
+
+  it("returns an empty spec for non-object input", () => {
+    for (const raw of [undefined, null, "x", 3, [], [{ field: "total" }]]) {
+      expect(validateQuerySpec(raw, model)).toEqual({
+        filters: [],
+        confidence: 1,
+      });
+    }
+  });
+
+  it("drops and reports unknown fields and disallowed operators", () => {
+    const spec = validateQuerySpec(
+      {
+        filters: [
+          { field: "total", operator: "gt", value: 5 },
+          { field: "secret", operator: "eq", value: "x" },
+          { field: "total", operator: "contains", value: "5" },
+        ],
+      },
+      model
+    );
+    expect(spec.filters).toEqual([
+      { field: "total", operator: "gt", value: 5 },
+    ]);
+    expect(spec.dropped).toEqual([
+      { kind: "filter", reason: "unknown_field", field: "secret" },
+      { kind: "filter", reason: "operator_not_allowed", field: "total" },
+    ]);
+    expect(spec.confidence).toBe(0.5);
+  });
+
+  it("drops probes against unexposed columns, bad values and excess clauses", () => {
+    const spec = validateQuerySpec(
+      {
+        filters: [
+          { field: "password_hash", operator: "eq", value: "a" },
+          { field: "status", operator: "eq", value: { a: 1 } },
+          { field: "total", operator: "in", value: [{ x: 1 }] },
+          { field: "createdAt", operator: "eq", value: "1" },
+          ...Array.from({ length: 30 }, () => ({
+            field: "total",
+            operator: "gt",
+            value: 1,
+          })),
+        ],
+        sort: [
+          { field: "a", direction: "asc" },
+          ...Array.from({ length: 8 }, () => ({
+            field: "total",
+            direction: "asc",
+          })),
+        ],
+      },
+      model
+    );
+    expect(spec.filters).toHaveLength(20);
+    expect(spec.filters.every((f) => f.field === "total")).toBe(true);
+    expect(spec.sort).toHaveLength(5);
+    expect(
+      spec.dropped?.filter((d) => d.reason === "limit_exceeded")
+    ).toHaveLength(13);
+  });
+
+  it("keeps __proto__ and non-string field names inert", () => {
+    const spec = validateQuerySpec(
+      JSON.parse(
+        '{"__proto__":{"x":1},"filters":[{"field":"__proto__","operator":"eq","value":1},{"field":7}]}'
+      ),
+      model
+    );
+    expect(spec.filters).toEqual([]);
+    expect(spec.dropped).toHaveLength(2);
   });
 });

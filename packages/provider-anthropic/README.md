@@ -34,7 +34,7 @@ const resolution = await engine.resolveIntent("user intent");
 | `apiKey` | `string` | — | Your Anthropic API key (required) |
 | `model` | `string` | `"claude-3-5-haiku-20241022"` | Model ID |
 | `maxPromptLength` | `number` | `2000` | Prompts longer than this are rejected with `PROMPT_TOO_LONG` |
-| `maxOutputTokens` | `number` | `2048` | Cap on the reply length. A truncated reply fails with `PARSE`; a refusal fails with `PROVIDER` |
+| `maxOutputTokens` | `number` | `2048` | Cap on the reply length. A truncated reply fails with `PARSE` |
 | `retries` | `number` | 2 | Extra attempts for transient failures only (network, HTTP 408/409/429/5xx) |
 | `timeoutMs` | `number` | none | Total time budget across attempts; the in-flight request is aborted and fails with `TIMEOUT` |
 

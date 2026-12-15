@@ -66,6 +66,8 @@ no table returns an empty string.
 Given a spec for _"orders over $100, shipped, newest first"_:
 
 ```ts
+import type { QuerySpec } from '@construe/query'
+
 const spec = {
   filters: [
     { field: 'total', operator: 'gt', value: 100 },
@@ -73,7 +75,7 @@ const spec = {
   ],
   sort: [{ field: 'createdAt', direction: 'desc' }],
   confidence: 0.91,
-}
+} satisfies QuerySpec
 ```
 
 Compile it for Postgres:
@@ -102,5 +104,5 @@ const { text, params } = toSQL(spec, { table: 'orders', dialect: 'mysql' })
 ## See also
 
 - [`applyToArray`](/query/appliers/apply-to-array/) — run the same spec over an in-memory array.
-- [`toTanStackTableState`](/query/appliers/to-tanstack-table/) — drive a TanStack Table.
+- [TanStack Table recipe](/query/appliers/to-tanstack-table/) — drive a TanStack Table (copy-paste recipe).
 - [Query Playground](/query/playground/) — try it live, offline.

@@ -24,10 +24,10 @@ flowchart TD
   E --> F["Validate against model.schema"]
   F --> G["Construe Form"]
   F --> H["Construe Query"]
-  G --> G1["evaluateRules(model.rules, values)<br/>→ hidden / required fields"]
+  G --> G1["evaluateRules(rules, fields, values)<br/>→ hidden / required fields"]
   G1 --> G2["&lt;ConstrueForm /&gt; renders<br/>pre-filled form"]
   H --> H1["Map values → QuerySpec<br/>(whitelist-validated clauses)"]
-  H1 --> H2["Appliers: applyToArray /<br/>toSQL / toTanStackTableState"]
+  H1 --> H2["Appliers: applyToArray /<br/>toSQL / recipes"]
   style A fill:#313244,stroke:#cba6f7,color:#cdd6f4
   style B fill:#313244,stroke:#cba6f7,color:#cdd6f4
   style C fill:#313244,stroke:#a6e3a1,color:#cdd6f4
@@ -70,7 +70,8 @@ renders a text input; Construe Query takes a search string. Either way it is a
 free-form sentence.
 
 **2. AI call** — The engine calls `provider.generateStructured()` with a prompt
-that includes the registered model(s) and their field metadata. The provider
+that includes the registered model(s), their field metadata and today's date (UTC),
+so that relative dates such as "next Friday" resolve. The provider
 returns the envelope plus a confidence score. With tiers configured, the tier
 router runs the tiers in order and escalates when a tier fails. See
 [Confidence Tiers](/engine/confidence-tiers/) and [Errors](/engine/errors/).
@@ -96,12 +97,15 @@ here; their own validation applies.
 **6. Schema validation** — Parsed `values` are validated against the selected
 model's `schema` (any [Standard Schema](https://standardschema.dev) library). On
 success the schema's output replaces the raw values, so transforms and defaults
-apply. On failure a non-final tier escalates. On the final tier the resolution
+apply. On failure a non-final tier escalates, but only when a value the model produced
+fails validation; a required field the model left out does not trigger escalation.
+On the final tier the resolution
 is still returned, with the raw values and `validationIssues` set. Check
 `validationIssues` before trusting the values.
 
-**7. Rule evaluation** — `evaluateRules(model.rules, values)` computes
-`hiddenFields` and `requiredFields` for the resolved values. Rules are the same
+**7. Rule evaluation** — `evaluateRules(rules, fields, values)` computes
+`hiddenFields` and `requiredFields`. It runs on the declared-field values from
+step 5b, before the schema output from step 6 replaces them. Rules are the same
 ones the form uses, so the form starts in the state the engine computed.
 
 ## Where the products diverge
@@ -121,12 +125,13 @@ fields.
 
 **8b. Build the QuerySpec** — Values become a `QuerySpec` (filters + sort). Each
 clause is whitelist-validated against the `QueryModel`'s field metadata
-(filterable, allowed operators, sortable, type). Invalid clauses are dropped.
+(filterable, allowed operators, sortable, type). Invalid clauses are dropped and
+listed in `dropped`.
 
 **9b. Apply the spec** — The appliers turn the data-only `QuerySpec` into an
-executable artifact: `applyToArray(rows, spec)` for in-memory arrays,
-`toTanStackTableState(spec)` for TanStack Table, or `toSQL(spec, opts)` for
-parameterized SQL. See [Construe Query](/query/overview/).
+executable artifact: `applyToArray(rows, spec)` for in-memory arrays, or
+`toSQL(spec, opts)` for parameterized SQL. Table and URL projections are copy-paste
+[recipes](/query/appliers/). See [Construe Query](/query/overview/).
 
 ## Engine hooks
 

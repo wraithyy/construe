@@ -226,4 +226,20 @@ describe("vercelProvider output limits (review fixes)", () => {
       vercelProvider({ model: fakeModel }).generateStructured(input)
     ).rejects.toMatchObject({ code: "PROVIDER" });
   });
+
+  it("uses the shared envelope, not the first model's schema, with several models", async () => {
+    mockGenerateObject.mockResolvedValue(makeResult(validObject));
+    const toJSONSchema = vi.fn((m: Model) => ({ per: m.id }));
+    const second = { ...input.models[0], id: "other" } as Model;
+    const provider = vercelProvider({ model: fakeModel, toJSONSchema });
+    await provider.generateStructured({
+      ...input,
+      models: [...input.models, second],
+    });
+    expect(toJSONSchema).not.toHaveBeenCalled();
+    const used = mockGenerateObject.mock.calls[0]?.[0] as {
+      schema: { schema: { required?: string[] } };
+    };
+    expect(used.schema.schema.required).toContain("fieldRelevance");
+  });
 });

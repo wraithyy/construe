@@ -246,40 +246,78 @@ function addSort(prompt: string, fields: QueryField[]): DemoSort[] {
   return [];
 }
 
-function buildEnvelope(input: AiProviderInput): {
+interface DemoEnvelope {
   confidence: number;
   fieldRelevance: Record<string, number>;
   model: string;
   values: { filters: DemoFilter[]; sort: DemoSort[] };
-} {
-  const model = input.models[0];
-  if (!model) {
-    return {
-      model: "",
-      values: { filters: [], sort: [] },
-      fieldRelevance: {},
-      confidence: 0,
-    };
-  }
+}
+
+const EMPTY_ENVELOPE: DemoEnvelope = {
+  model: "",
+  values: { filters: [], sort: [] },
+  fieldRelevance: {},
+  confidence: 0,
+};
+
+// A clause that names something only one table has (an enum value, a flag)
+// says more about which table is meant than a bare number comparison does.
+const DISTINCTIVE_WEIGHT = 3;
+const NON_LETTERS_RE = /[^a-z]+/;
+const PLURAL_S_RE = /s$/;
+
+function mentionsModel(prompt: string, model: Model): boolean {
+  const words = `${model.id} ${model.label}`
+    .toLowerCase()
+    .split(NON_LETTERS_RE)
+    .filter((w) => w.length > 2);
+  const lower = prompt.toLowerCase();
+  return words.some((w) => lower.includes(w.replace(PLURAL_S_RE, "")));
+}
+
+/** Runs the heuristics against one model and scores how well the prompt fits it. */
+function envelopeFor(
+  model: Model,
+  prompt: string
+): { envelope: DemoEnvelope; score: number } {
   const fields = asQueryFields(model);
-  const prompt = input.prompt;
 
   const filters: DemoFilter[] = [];
   addEnumAndBooleanFilters(prompt, fields, filters);
   addBooleanFilters(prompt, fields, filters);
+  const distinctive = filters.length;
   addNumericComparisons(prompt, fields, filters);
   addStatusCodeAndLevel(prompt, fields, filters);
   const sort = addSort(prompt, fields);
 
   const matched = filters.length + sort.length;
   const confidence = matched === 0 ? 0.4 : Math.min(0.95, 0.6 + matched * 0.1);
+  const score =
+    matched +
+    distinctive * (DISTINCTIVE_WEIGHT - 1) +
+    (mentionsModel(prompt, model) ? DISTINCTIVE_WEIGHT : 0);
 
   return {
-    model: model.id,
-    values: { filters, sort },
-    fieldRelevance: {},
-    confidence,
+    envelope: {
+      model: model.id,
+      values: { filters, sort },
+      fieldRelevance: {},
+      confidence,
+    },
+    score,
   };
+}
+
+/** Picks the best-fitting model when several are offered, like a real provider would. */
+function buildEnvelope(input: AiProviderInput): DemoEnvelope {
+  let best: { envelope: DemoEnvelope; score: number } | undefined;
+  for (const model of input.models) {
+    const candidate = envelopeFor(model, input.prompt);
+    if (!best || candidate.score > best.score) {
+      best = candidate;
+    }
+  }
+  return best?.envelope ?? EMPTY_ENVELOPE;
 }
 
 /** Build the offline demo provider. */

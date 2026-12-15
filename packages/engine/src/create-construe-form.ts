@@ -123,6 +123,7 @@ export function createConstrueForm(
         );
         let resolvedValues: Record<string, unknown> = parsed.values;
         let validationIssues: readonly StandardSchemaV1.Issue[] | undefined;
+        let escalate = false;
         if (model.schema) {
           const validation = await validateStandard(
             model.schema,
@@ -132,6 +133,17 @@ export function createConstrueForm(
             resolvedValues = validation.value as Record<string, unknown>;
           } else {
             validationIssues = validation.issues;
+            // The prompt tells the model to omit fields it cannot determine, so
+            // a missing required field is not evidence that a stronger tier would
+            // do better; only issues on values the model produced are.
+            escalate = validation.issues.some((issue) => {
+              const first = issue.path?.[0];
+              const key =
+                typeof first === "object" && first !== null ? first.key : first;
+              return (
+                key !== undefined && Object.hasOwn(parsed.values, String(key))
+              );
+            });
           }
         }
         return {
@@ -141,9 +153,7 @@ export function createConstrueForm(
             ruleResult,
             ...(validationIssues !== undefined && { validationIssues }),
           },
-          ...(validationIssues !== undefined && {
-            issue: "validation" as const,
-          }),
+          ...(escalate && { issue: "validation" as const }),
         };
       };
 

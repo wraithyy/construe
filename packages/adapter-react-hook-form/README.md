@@ -13,12 +13,15 @@ pnpm add @construe/adapter-react-hook-form react-hook-form @construe/engine @con
 ## Usage
 
 ```tsx
+import type { ConstrueFormEngine } from "@construe/engine";
 import { RHFConstrueForm } from "@construe/adapter-react-hook-form";
 
-export function MyForm({ engine }) {
+export function MyForm({ engine }: { engine: ConstrueFormEngine }) {
   return <RHFConstrueForm engine={engine} onSubmit={(values) => save(values)} />;
 }
 ```
+
+Without a `prompt` prop the component shows a labelled intent input (strings: `labels.promptLabel`, `promptPlaceholder`, `promptSubmit`). The first message resolves the form; later messages call `refine`, which sends the current visible values as `context` and merges the result over them when the model is unchanged, so "actually make it Friday" keeps the other fields. Pass `prompt` (even `""`) to control it yourself; no input is rendered then. Over `@construe/client` the server must enable `allowClientContext` for the model to see the current values; the merge works without it.
 
 For a custom layout use the hook, which returns the React Hook Form `form` instance, an `onSubmit` handler and the Construe state:
 
@@ -34,8 +37,8 @@ const { form, onSubmit, model, hiddenFields, fieldErrors } = useRHFConstrueForm(
 
 | Export | Purpose |
 | --- | --- |
-| `RHFConstrueForm` | Component. Props: `engine`, `components?`, `labels?`, `onSubmit?`, `onSubmitError?`, `prompt?` |
-| `useRHFConstrueForm(engine, options?)` | Hook. Options: `labels?`, `onSubmit?`, `onSubmitError?` |
+| `RHFConstrueForm` | Component. Props: `engine`, `components?`, `labels?`, `onSubmit?`, `onSubmitError?`, `prompt?` (controlled mode) |
+| `useRHFConstrueForm(engine, options?)` | Hook. Options: `labels?`, `onSubmit?`, `onSubmitError?`. Returns `resolve(prompt, { context? })` (replaces all values) and `refine(prompt, { context? })` (merges into the current values) |
 
 ## Peer dependencies
 

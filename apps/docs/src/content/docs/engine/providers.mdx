@@ -29,9 +29,10 @@ same for every provider that uses it.
 | `timeoutMs` | none | Total time budget across all attempts. When it runs out the in-flight request is aborted and the call fails with `TIMEOUT`. |
 | `maxOutputTokens` | `2048` | Cap on the reply length, sent to the SDK or API as its output-token limit. |
 
-A reply that the model refuses, or that is cut off at `maxOutputTokens`, is not
-retried. A refusal fails with `PROVIDER`. A truncated reply fails with `PARSE`, and
-the error message suggests raising `maxOutputTokens`.
+A reply that is cut off at `maxOutputTokens` is not retried and fails with `PARSE`;
+the error message suggests raising `maxOutputTokens`. A refusal is not retried
+either, and fails with `PROVIDER`, but only the OpenAI, Google and Vercel providers
+detect refusals. The Anthropic and Ollama providers do not.
 
 Retries use exponential backoff with full jitter, starting at 500 ms and capped
 at 8 s. Retries stop as soon as the caller's `signal` aborts.
@@ -67,7 +68,58 @@ openaiProvider({
 ```
 
 Output is constrained with `response_format: json_schema` (non-strict, because
-`values` is free-form per model).
+`values` is free-form per model). The OpenAI provider also accepts these options:
+
+| Option | Default | Behaviour |
+| --- | --- | --- |
+| `baseURL` | OpenAI API | Base URL of an OpenAI-compatible endpoint, for example `https://api.x.ai/v1`. Set `model` explicitly when you use one. |
+| `defaultHeaders` | none | Headers sent with every request, for gateways that need one. Their values are treated as secrets and redacted from error messages. |
+| `fetch` | `globalThis.fetch` | Custom `fetch` for proxies, mTLS agents or instrumentation. |
+| `structuredOutput` | `"json_schema"` | `"json_object"` sends `{ type: "json_object" }` for servers that reject schemas. `"none"` sends no `response_format` and relies on the prompt and the tolerant parser. |
+| `tokenLimitParam` | `"max_completion_tokens"` | Request parameter that carries the output-token cap. Older compatible servers accept only `"max_tokens"`. |
+
+#### OpenAI-compatible endpoints
+
+The provider works with any server that implements the OpenAI chat completions API,
+such as xAI Grok, a local server (LM Studio, vLLM, llama.cpp) or a corporate
+gateway. Set `model` explicitly for these endpoints. The default `gpt-4.1-mini` is
+an OpenAI model id, and other servers do not have it.
+
+xAI Grok:
+
+```typescript
+openaiProvider({
+  apiKey: process.env.XAI_API_KEY!,
+  baseURL: 'https://api.x.ai/v1',
+  model: '<model-id>',
+})
+```
+
+Local server (the key is ignored, but must be a non-empty string):
+
+```typescript
+openaiProvider({
+  apiKey: 'local',
+  baseURL: 'http://localhost:1234/v1',
+  model: '<model-id>',
+})
+```
+
+Gateway with a custom header:
+
+```typescript
+openaiProvider({
+  apiKey: process.env.GATEWAY_API_KEY!,
+  baseURL: 'https://gateway.example.com/v1',
+  defaultHeaders: { 'x-gateway-token': process.env.GATEWAY_TOKEN! },
+  model: '<model-id>',
+})
+```
+
+If a server rejects `response_format: json_schema`, set `structuredOutput: 'json_object'`.
+If it rejects that as well, set `structuredOutput: 'none'` and rely on the prompt
+and the tolerant parser. Servers that do not know `max_completion_tokens` need
+`tokenLimitParam: 'max_tokens'`.
 
 ### Anthropic
 
@@ -85,7 +137,8 @@ anthropicProvider({
 ```
 
 The reply is forced into a single tool call (`construe_resolution`) whose input
-schema is the envelope schema. `max_tokens` is 1024.
+schema is the envelope schema. The output cap is `maxOutputTokens` (default `2048`),
+sent to the API as `max_tokens`.
 
 ### Google
 

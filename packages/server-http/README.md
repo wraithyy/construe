@@ -25,6 +25,7 @@ npm install @construe/server-http
 ```bash
 CONSTRUE_PROVIDER=openai \
 OPENAI_API_KEY=sk-... \
+CONSTRUE_AUTH_TOKEN=<random-32+-chars> \
 CONSTRUE_MODELS_PATH=/app/models.js \
 npx @construe/server-http
 ```
@@ -35,7 +36,7 @@ Or with Docker. The image is built from the monorepo root (pnpm workspace, froze
 docker build -f packages/server-http/Dockerfile -t construe/server-http .
 ```
 
-The image bundles the OpenAI provider only; base images are referenced by tag, so pin them by digest in your own pipeline. Then:
+The image bundles the OpenAI provider only. To use another provider, install its package into the image the way the Dockerfile does for OpenAI (see the comments there). Base images are referenced by tag, so pin them by digest in your own pipeline. Then:
 
 ```bash
 docker run --rm \
@@ -138,6 +139,13 @@ public class IntentController {
 
 ## Docker Compose with Spring
 
+The image is not published to a registry. Build it locally from the repository root
+first, then use the compose file below:
+
+```bash
+docker build -f packages/server-http/Dockerfile -t construe/server-http .
+```
+
 ```yaml
 services:
   spring-app:
@@ -147,8 +155,7 @@ services:
     environment:
       CONSTRUE_AUTH_TOKEN: ${CONSTRUE_AUTH_TOKEN}
     depends_on:
-      construe:
-        condition: service_healthy
+      - construe
 
   construe:
     image: construe/server-http:latest
@@ -162,12 +169,10 @@ services:
       - ./models.js:/app/models.js:ro
     ports:
       - "3001:3001"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
 ```
+
+The runtime image is distroless: it has no shell and no `curl`, so the compose file
+has no healthcheck. Probe `GET /health` from your orchestrator instead.
 
 ## models.js format
 

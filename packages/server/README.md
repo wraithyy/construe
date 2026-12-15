@@ -64,7 +64,7 @@ createConstrueFormRoute(engine, {
 | `allowClientContext` | `false` | Forward `context` from the body to the engine. It reaches the model prompt, so enable only for trusted clients |
 | `maxContextBytes` | `4096` | Serialized `context` cap |
 | `authorize(request)` | none | `true` continue, `false` 401, `Response` returned as-is (not on the TanStack Start function) |
-| `onError(error, request)` | none | Receives the real error for server-side logging; its exceptions are ignored |
+| `onError(error, request)` | none | Receives the real error for server-side logging; its exceptions are ignored. `createConstrueFormServerFn` (TanStack Start) calls `onError(error)` with the error only, without a request |
 
 `request.signal` is forwarded to `engine.resolveIntent`, so a client disconnect
 cancels the upstream call. All responses carry `Cache-Control: no-store` and

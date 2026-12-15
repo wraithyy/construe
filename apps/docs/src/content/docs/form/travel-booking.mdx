@@ -86,14 +86,34 @@ export const travelBookingModel: FormModel = {
 ## Engine and component
 
 ```typescript
-// App.tsx
+// app/api/intent/route.ts (server only): the provider holds the API key
 import { createConstrueForm } from '@construe/engine'
-import { ConstrueForm } from '@construe/form'
+import { createConstrueFormNextHandler } from '@construe/server'
 import { openaiProvider } from '@construe/provider-openai'
-import { travelBookingModel } from './models/travel-booking'
+import { travelBookingModel } from '@/models/travel-booking'
+import { isSignedIn } from '@/lib/auth' // your session check
+
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) throw new Error('OPENAI_API_KEY is not configured')
 
 const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  provider: openaiProvider({ apiKey }),
+  models: [travelBookingModel],
+})
+
+export const { POST } = createConstrueFormNextHandler(engine, {
+  authorize: async (request) => (await isSignedIn(request)) === true,
+})
+```
+
+```typescript
+// App.tsx (browser): no API key here
+import { createClientConstrueForm } from '@construe/client'
+import { ConstrueForm } from '@construe/form'
+import { travelBookingModel } from './models/travel-booking'
+
+const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
   models: [travelBookingModel],
 })
 

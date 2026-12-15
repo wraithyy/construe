@@ -18,9 +18,16 @@ The provider is instantiated in the browser with the API key passed directly. On
 
 ```typescript
 // ONLY for demos — key exposed in browser
+import { createConstrueForm } from '@construe/engine'
+import { openaiProvider } from '@construe/provider-openai'
+import { accidentReportModel } from './models/accident-report'
+
+const apiKey = import.meta.env.VITE_OPENAI_API_KEY
+if (!apiKey) throw new Error('VITE_OPENAI_API_KEY is not configured')
+
 const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: import.meta.env.VITE_OPENAI_API_KEY }),
-  models: [...],
+  provider: openaiProvider({ apiKey }),
+  models: [accidentReportModel],
 })
 ```
 

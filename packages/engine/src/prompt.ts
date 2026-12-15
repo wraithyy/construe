@@ -110,8 +110,10 @@ CONTEXT_DATA>>>`;
 /** Builds the system prompt shared by all providers. */
 export function buildSystemPrompt(
   models: Model[],
-  context?: Record<string, unknown>
+  context?: Record<string, unknown>,
+  options?: { now?: Date }
 ): string {
+  const today = (options?.now ?? new Date()).toISOString().slice(0, 10);
   const modelDescriptions = models.map(buildModelDescription).join("\n\n");
 
   const taskModel = models.find((m) => m.task);
@@ -143,6 +145,7 @@ Return ONLY valid JSON (no markdown, no explanations) with exactly this shape:
 
 - "model": choose the model id whose description and useCases best match the user's intent.
 - "values": ${valuesInstruction}
+- Today's date is ${today} (UTC); use it to resolve relative dates such as "tomorrow" or "next Friday".
 - "fieldRelevance": for every field in the chosen model, assign a relevance score between 0 and 1 indicating how relevant/applicable that field is given the user's input.
 - "confidence": a number between 0 and 1 representing your overall confidence in the model selection and extracted values.${contextSection}`;
 }

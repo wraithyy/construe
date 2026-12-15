@@ -15,6 +15,15 @@ browser never talks to the sidecar directly.
 
 ## Docker Compose
 
+The image is not published to a registry. Build it locally from the repository root
+first:
+
+```bash
+docker build -f packages/server-http/Dockerfile -t construe/server-http .
+```
+
+The compose file below then uses the local image:
+
 ```yaml
 services:
   app:
@@ -42,7 +51,7 @@ backend reaches the sidecar as `http://construe:3001`.
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `CONSTRUE_PROVIDER` | No | `openai` | `openai`, `anthropic`, `google` or `ollama` |
+| `CONSTRUE_PROVIDER` | No | `openai` | `openai`, `anthropic`, `google` or `ollama`. The Docker image bundles only `openai`; see below |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY` | Yes, for the matching provider | — | Provider API key |
 | `CONSTRUE_API_KEY` | No | — | Fallback key for any provider |
 | `CONSTRUE_OLLAMA_BASE_URL` | No | `http://localhost:11434` | Ollama server URL |
@@ -50,11 +59,25 @@ backend reaches the sidecar as `http://construe:3001`.
 | `CONSTRUE_PORT` | No | `3001` | Listen port |
 | `CONSTRUE_HOST` | No | `127.0.0.1` | Listen address. Containers set `0.0.0.0`; use that only behind network controls |
 | `CONSTRUE_PATH` | No | `/api/intent` | Route path |
-| `CONSTRUE_AUTH_TOKEN` | Yes | — | Bearer token, at least 32 characters. The sidecar refuses to start without it |
-| `CONSTRUE_ALLOW_NO_AUTH` | No | — | `true` allows running without a token. Logs a warning. Only an explicit `true` counts |
+| `CONSTRUE_AUTH_TOKEN` | Yes, unless `CONSTRUE_ALLOW_NO_AUTH=true` | — | Bearer token, at least 32 characters. The sidecar refuses to start without it |
+| `CONSTRUE_ALLOW_NO_AUTH` | No | — | `true` allows running without a token, on a loopback `CONSTRUE_HOST` only. Logs a warning. Only an explicit `true` counts |
+| `CONSTRUE_ALLOW_PUBLIC_NO_AUTH` | No | — | Must be exactly `i-understand-the-risk` to run without a token on a non-loopback `CONSTRUE_HOST` |
 | `CONSTRUE_MAX_CONCURRENT` | No | `16` | Maximum requests in flight. Further requests get 503 `OVERLOADED` with `Retry-After: 1` |
 | `CONSTRUE_CORS_ORIGIN` | No | — | Comma-separated list of exact origins |
 | `CONSTRUE_LOG_LEVEL` | No | `info` | `debug`, `info`, `warn` or `error` |
+
+The Docker image bundles only the OpenAI provider. To run `anthropic`, `google` or
+`ollama` in the image, copy and install that provider package the way the
+Dockerfile does for OpenAI; the comments in `packages/server-http/Dockerfile`
+describe the steps.
+
+On a non-loopback `CONSTRUE_HOST` (the Docker image sets `0.0.0.0`),
+`CONSTRUE_ALLOW_NO_AUTH=true` is not enough. The server also requires
+`CONSTRUE_ALLOW_PUBLIC_NO_AUTH=i-understand-the-risk`, or it refuses to start.
+
+The CLI cannot set the provider model, `timeoutMs` or `retries`. Each provider uses
+its default model. The Ollama provider has no default model, so the CLI passes
+`llama3.2`.
 
 ## Endpoints
 
@@ -69,10 +92,13 @@ with fixed messages. The codes and status codes are listed in
 
 ## Limits and shutdown
 
-- The body is capped at 16 KiB and the prompt at 2000 characters, both enforced
-  while the request streams in.
-- A request that runs longer than 30 seconds is closed by the server, and the
-  upstream call is cancelled. The same happens when the client disconnects.
+- The body is capped at 16 KiB while it streams in. The prompt is limited to
+  2000 characters, and that check runs after the JSON body is parsed.
+- Node's request timeouts cover receiving the request, not the model call:
+  `requestTimeout` allows 30 seconds to receive the whole request and
+  `headersTimeout` allows 10 seconds for the headers. The sidecar CLI sets no
+  timeout on the model call. The upstream call is cancelled when the client
+  disconnects.
 - On `SIGTERM` or `SIGINT` the sidecar stops accepting connections and force-closes
   the rest after 10 seconds.
 - `CONSTRUE_MAX_CONCURRENT` caps simultaneous model calls. It is a cost guard,

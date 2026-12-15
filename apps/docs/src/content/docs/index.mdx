@@ -3,91 +3,46 @@ title: Construe
 description: Natural language in, structured output out. Construe Form turns intent into pre-filled validated forms; Construe Query turns intent into safe, typed query specs. One engine powers both.
 template: splash
 hero:
-  title: "Natural language in. Structured output out."
-  tagline: "Users describe what they need. Construe picks the right form or builds a safe query spec — pre-filled, schema-validated, and ready for your backend."
+  title: "Natural language in.<br />Structured output out."
+  tagline: "Users describe what they need. Construe returns a pre-filled form or a safe query spec, validated against your schema."
   actions:
-    - text: Quick Start
-      link: ./quick-start/
-      icon: right-arrow
+    - text: Read the quick start
+      link: /quick-start/
       variant: primary
-    - text: Try Playground
-      link: ./form/playground/
-      icon: external
+    - text: Open the playground
+      link: /form/playground/
+      variant: secondary
 ---
 
-import { Card, CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/components';
-
-## Why Construe
-
-<CardGrid>
-  <Card title="Apps need structured output from messy input" icon="warning">
-    Insurance portals, HR systems, admin dashboards — users describe what they need in plain language. Your backend expects `{ claimType, incidentDate }` or a SQL-safe filter, not a paragraph. Bridging that gap is solved, repetitive work.
-  </Card>
-
-  <Card title="Chat transcripts can't replace structure" icon="information">
-    A chat message can't be validated, routed, or stored without a fragile parsing step. Your `POST /api/claims` expects `{ policyNumber, claimType, incidentDate }` and your data table expects `{ status: 'shipped', total_gt: 100 }` — not prose.
-  </Card>
-
-  <Card title="Models map 1:1 to your data contract" icon="puzzle">
-    Define one model per backend entity or query target. Construe's engine resolves intent to the right model and extracts structured values that match your existing schema — no new endpoints, no new storage format, no new query parser.
-  </Card>
-</CardGrid>
+import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 ## One engine, two products
 
-Construe is a **family** built on a reusable kernel, `@construe/engine`. The same domain-agnostic model registry, provider interface, and confidence-tier routing power two products:
+The same model registry, provider interface and confidence-tier routing power both.
 
-<CardGrid>
-  <LinkCard
-    title="Construe Form →"
-    href="./form/overview/"
-    description="Natural language → the right form, pre-filled and schema-validated. Your backend receives the exact JSON it already expects. Built on @construe/form."
-  />
-
-  <LinkCard
-    title="Construe Query →"
-    href="./query/overview/"
-    description="Natural language → a safe, whitelisted QuerySpec — applied to an array, a TanStack Table, or parameterized SQL. The appliers produce the executable artifact. Built on @construe/query."
-  />
-</CardGrid>
+| | Construe Form | Construe Query |
+| --- | --- | --- |
+| Intent becomes | The right form, pre-filled and schema-validated | A safe, whitelisted `QuerySpec` |
+| Plugs into | TanStack Form, React Hook Form | In-memory arrays and parameterized SQL, with recipes for TanStack Table, AG Grid and URL params |
+| Package | `@construe/form` | `@construe/query` |
+| Start with | [Form overview](/form/overview/) | [Query overview](/query/overview/) |
 
 ## How it works
 
-```mermaid
-flowchart LR
-  A["User intent\n(natural language)"] -->|"engine.resolveIntent()"| B["AI provider"]
-  B -->|"structured JSON only"| C{"Model registry\n+ validation"}
-  C --> D["Form output\n(pre-filled form)"]
-  C --> E["Query output\n(QuerySpec appliers)"]
-  D -.->|"POST /api/..."| F[("Your backend")]
-  E -.->|"array / SQL / table state"| F
-```
+1. **Intent.** The user types what they need, in their own words.
+2. **Provider.** An AI provider returns structured JSON only. Never JSX, HTML or actions.
+3. **Registry.** The engine picks the matching model and validates the values against your schema.
+4. **Output.** A pre-filled form or a `QuerySpec`, in the shape your backend already expects.
 
-<CardGrid>
-  <LinkCard
-    title="Start in 5 minutes"
-    href="./quick-start/"
-    description="Install the engine, pick a product, wire one provider, ship."
-  />
-  <LinkCard
-    title="Form Playground"
-    href="./form/playground/"
-    description="Type any intent in the browser, watch the form auto-fill."
-  />
-  <LinkCard
-    title="Query Playground"
-    href="./query/playground/"
-    description="Type a query in plain English, watch it become a safe QuerySpec."
-  />
-</CardGrid>
+[Follow the pipeline end to end](/engine/intent-flow/), or read [why Construe exists](/why/).
 
-## Get started in 30 seconds
+## Install
 
 <Tabs>
   <TabItem label="Install">
     ```bash
     # Construe Form
-    pnpm add @construe/engine @construe/form @construe/provider-openai zod # any Standard Schema library
+    pnpm add @construe/engine @construe/form @construe/server @construe/client @construe/provider-openai zod # any Standard Schema library
 
     # Construe Query
     pnpm add @construe/engine @construe/query @construe/provider-openai
@@ -95,13 +50,34 @@ flowchart LR
   </TabItem>
   <TabItem label="Construe Form">
     ```typescript
-    import { createConstrueForm, defineModel } from '@construe/engine'
-    import { ConstrueForm } from '@construe/form'
+    // app/api/intent/route.ts (server): the provider holds the API key
+    import { createConstrueForm } from '@construe/engine'
+    import { createConstrueFormNextHandler } from '@construe/server'
     import { openaiProvider } from '@construe/provider-openai'
     import { accidentReportModel } from './models/accident-report'
+    import { isSignedIn } from '@/lib/auth' // your session check
+
+    const apiKey = process.env.OPENAI_API_KEY
+    if (!apiKey) throw new Error('OPENAI_API_KEY is not configured')
 
     const engine = createConstrueForm({
-      provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+      provider: openaiProvider({ apiKey }),
+      models: [accidentReportModel],
+    })
+
+    export const { POST } = createConstrueFormNextHandler(engine, {
+      authorize: async (request) => (await isSignedIn(request)) === true, // your own check
+    })
+    ```
+
+    ```tsx
+    // components/intake.tsx (browser): no API key here
+    import { createClientConstrueForm } from '@construe/client'
+    import { ConstrueForm } from '@construe/form'
+    import { accidentReportModel } from './models/accident-report'
+
+    const engine = createClientConstrueForm({
+      endpoint: '/api/intent',
       models: [accidentReportModel],
     })
 
@@ -112,11 +88,15 @@ flowchart LR
   </TabItem>
   <TabItem label="Construe Query">
     ```typescript
+    // Server only: the provider holds the API key.
     import { createConstrueQuery, applyToArray, toSQL } from '@construe/query'
     import { openaiProvider } from '@construe/provider-openai'
 
+    const apiKey = process.env.OPENAI_API_KEY
+    if (!apiKey) throw new Error('OPENAI_API_KEY is not configured')
+
     const ordersQuery = createConstrueQuery({
-      provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+      provider: openaiProvider({ apiKey }),
       model: {
         id: 'orders',
         label: 'Orders',
@@ -138,31 +118,13 @@ flowchart LR
   </TabItem>
 </Tabs>
 
-## Built for production
+## What is included
 
-<CardGrid>
-  <Card title="5 AI providers" icon="star">
-    OpenAI, Anthropic, Google Gemini, Ollama, and Vercel AI SDK (20+ models). Swap or combine with confidence tiers.
-  </Card>
+| Area | What you get |
+| --- | --- |
+| Providers | OpenAI, Anthropic, Google Gemini, Ollama and the Vercel AI SDK. Swap or combine them with [confidence tiers](/engine/confidence-tiers/). |
+| Adapters and appliers | TanStack Form and React Hook Form for forms. Array and SQL appliers for queries, plus copy-paste recipes for TanStack Table, AG Grid and URL params. |
+| Server-side keys | The API key never reaches the browser. Use a Node.js handler or the Docker sidecar. See [security and keys](/deploy/security/). |
+| Debug panel | `<ConstrueFormDebugPanel />` shows model selection, field scores, confidence and provider usage. |
 
-  <Card title="Adapters and appliers" icon="puzzle">
-    Construe Form: TanStack Form and React Hook Form adapters. Construe Query: array, TanStack Table, AG Grid, SQL, and URL param appliers.
-  </Card>
-
-  <Card title="Server-side key safety" icon="setting">
-    The API key stays on the server. Use a Node.js route or the Docker sidecar for non-Node backends.
-  </Card>
-
-  <Card title="Debug panel" icon="information">
-    `<ConstrueFormDebugPanel />` shows the status, model, confidence, field state and token counts of a resolution.
-  </Card>
-</CardGrid>
-
-## Explore the docs
-
-<CardGrid>
-  <LinkCard title="How It Works" href="./engine/intent-flow/" description="The shared engine pipeline, end to end" />
-  <LinkCard title="Construe Form" href="./form/overview/" description="Natural language to pre-filled, validated forms" />
-  <LinkCard title="Construe Query" href="./query/overview/" description="Natural language to safe, typed query specs" />
-  <LinkCard title="All Packages" href="./engine/packages/" description="Overview of every package and when to use it" />
-</CardGrid>
+Next: [Quick start](/quick-start/), [Form playground](/form/playground/), [Query playground](/query/playground/), [all packages](/engine/packages/).

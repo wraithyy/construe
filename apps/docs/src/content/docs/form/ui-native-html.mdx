@@ -8,7 +8,7 @@ Pass a `components` map to `<ConstrueForm />` to render every field with native 
 ## Install
 
 ```bash
-pnpm add @construe/engine @construe/form zod
+pnpm add @construe/engine @construe/form @construe/client zod
 ```
 
 ## Field components map
@@ -24,7 +24,7 @@ export const nativeComponents: FieldComponents = {
       <input
         id={id}
         type="text"
-        value={value ?? ''}
+        value={typeof value === 'string' ? value : ''}
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
@@ -36,7 +36,7 @@ export const nativeComponents: FieldComponents = {
       <input
         id={id}
         type="number"
-        value={value ?? ''}
+        value={typeof value === 'number' ? value : ''}
         onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
       />
     </div>
@@ -47,7 +47,7 @@ export const nativeComponents: FieldComponents = {
       <label htmlFor={id}>{field.label}</label>
       <select
         id={id}
-        value={value ?? ''}
+        value={typeof value === 'string' ? value : ''}
         onChange={(e) => onChange(e.target.value)}
       >
         <option value="">— select —</option>
@@ -65,7 +65,7 @@ export const nativeComponents: FieldComponents = {
       <label htmlFor={id}>{field.label}</label>
       <textarea
         id={id}
-        value={value ?? ''}
+        value={typeof value === 'string' ? value : ''}
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
@@ -75,16 +75,19 @@ export const nativeComponents: FieldComponents = {
 
 ## Wire up
 
+The model comes from the [accident report recipe](/form/accident-report/#model-definition).
+The browser engine only POSTs to your server route (see [Next.js](/deploy/server-next/)),
+so the provider API key never reaches the client bundle.
+
 ```typescript
 // src/App.tsx
-import { createConstrueForm } from '@construe/engine'
+import { createClientConstrueForm } from '@construe/client'
 import { ConstrueForm } from '@construe/form'
-import { openaiProvider } from '@construe/provider-openai'
 import { nativeComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'
 
-const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
   models: [accidentReportModel],
 })
 

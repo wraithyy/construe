@@ -124,7 +124,12 @@ export function vercelProvider(options: VercelProviderOptions): AiProvider {
         async ({ signal, systemPrompt }) => {
           const result = await generateObject({
             model: options.model,
-            schema: resolveSchema(input.models[0], options.toJSONSchema),
+            schema: resolveSchema(
+              // A per-model schema would wrongly constrain `values` when the
+              // model may pick any of several.
+              input.models.length === 1 ? input.models[0] : undefined,
+              options.toJSONSchema
+            ),
             system: systemPrompt,
             prompt: input.prompt,
             abortSignal: signal,

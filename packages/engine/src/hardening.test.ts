@@ -54,6 +54,21 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("current date in prompt", () => {
+  it("states the UTC date next to the date-format rule", () => {
+    const p = buildSystemPrompt([model], undefined, {
+      now: new Date("2026-03-07T23:30:00Z"),
+    });
+    expect(p).toContain("Today's date is 2026-03-07 (UTC)");
+  });
+
+  it("defaults to the current date", () => {
+    expect(buildSystemPrompt([model])).toContain(
+      `Today's date is ${new Date().toISOString().slice(0, 10)} (UTC)`
+    );
+  });
+});
+
 describe("tier escalation", () => {
   it("escalates when the cheap tier throws and sums usage", async () => {
     const fast = providerOf(() => Promise.reject(new Error("boom")));
@@ -112,7 +127,7 @@ describe("tier escalation", () => {
         validate: (v) =>
           (v as { description?: string }).description === "good"
             ? { value: v }
-            : { issues: [{ message: "bad" }] },
+            : { issues: [{ message: "bad", path: ["description"] }] },
       },
     };
     const bad = providerOf(() =>
@@ -133,6 +148,81 @@ describe("tier escalation", () => {
     expect(res.attempts?.[0]?.reason).toBe("validation");
     expect(res.validationIssues).toHaveLength(1);
     expect(res.usage).toEqual({ tokensIn: 3, tokensOut: 3 });
+  });
+
+  describe("validation escalation scope", () => {
+    const required =
+      (key: string) =>
+      (v: unknown): StandardSchemaV1.Result<unknown> => {
+        const value = (v as Record<string, unknown>)[key];
+        if (value === undefined) {
+          return { issues: [{ message: "required", path: [key] }] };
+        }
+        return typeof value === "string" && value.startsWith("2")
+          ? { value: v }
+          : { issues: [{ message: "invalid", path: [key] }] };
+      };
+    const schema: StandardSchemaV1 = {
+      "~standard": {
+        version: 1,
+        vendor: "t",
+        validate: (v) => {
+          const issues = [required("name")(v), required("date")(v)].flatMap(
+            (r) => ("issues" in r && r.issues ? [...r.issues] : [])
+          );
+          return issues.length > 0 ? { issues } : { value: v };
+        },
+      },
+    };
+    const formModel: Model = {
+      ...model,
+      fields: [{ id: "name" }, { id: "date" }],
+      schema,
+    };
+    const reply = (values: Record<string, unknown>) =>
+      providerOf(() =>
+        Promise.resolve({
+          confidence: 0.99,
+          data: {
+            model: "claim",
+            values,
+            fieldRelevance: {},
+            confidence: 0.99,
+          },
+        })
+      );
+
+    it("does not escalate when only fields the user did not mention are missing", async () => {
+      const second = reply({ name: "2x", date: "2024-01-01" });
+      const engine = createConstrueForm({
+        models: [formModel],
+        tiers: [
+          { id: "a", provider: reply({ name: "2x" }), threshold: 0.5 },
+          { id: "b", provider: second },
+        ],
+      });
+      const res = await engine.resolveIntent("hi");
+      expect(res.tierId).toBe("a");
+      expect(second.generateStructured).not.toHaveBeenCalled();
+      expect(res.validationIssues).toHaveLength(1);
+    });
+
+    it("escalates when a produced value fails validation", async () => {
+      const engine = createConstrueForm({
+        models: [formModel],
+        tiers: [
+          {
+            id: "a",
+            provider: reply({ name: "2x", date: "not-a-date" }),
+            threshold: 0.5,
+          },
+          { id: "b", provider: reply({ name: "2x", date: "2024-01-01" }) },
+        ],
+      });
+      const res = await engine.resolveIntent("hi");
+      expect(res.tierId).toBe("b");
+      expect(res.attempts?.[0]?.reason).toBe("validation");
+    });
   });
 
   it("final tier error propagates", async () => {

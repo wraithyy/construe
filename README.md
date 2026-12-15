@@ -10,8 +10,11 @@
 **[Documentation](https://wraithyy.github.io/construe/) · [Playground](https://wraithyy.github.io/construe/form/playground/)**
 
 ```tsx
+// Server only: the engine holds the provider and its API key
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) throw new Error("OPENAI_API_KEY is not configured")
 const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
+  provider: openaiProvider({ apiKey }),
   models: [accidentReportModel, contactFormModel],
 })
 
@@ -21,6 +24,7 @@ const engine = createConstrueForm({
 // → hides witnessName/witnessPhone (single vehicle)
 // → renders a pre-filled, schema-validated form
 <ConstrueForm engine={engine} prompt={userInput} onSubmit={save} />
+// Without `prompt`, the component shows its own intent input.
 ```
 
 ## Two products, one engine
@@ -38,7 +42,7 @@ Users describe what they need in plain language. Construe resolves that intent i
 
 - **AI generates structured JSON only** — no JSX, no HTML, no SQL strings, no side effects. Your application logic stays in your code.
 - **Validator-agnostic** — attach any [Standard Schema](https://standardschema.dev/) (zod, valibot, arktype) to each model.
-- **Provider-agnostic** — OpenAI, Anthropic, Google, Ollama, or your own.
+- **Provider-agnostic** — OpenAI (and OpenAI-compatible endpoints such as xAI Grok or a local LM Studio server), Anthropic, Google, Ollama, or your own.
 - **Confidence tier routing** — escalate from cheap to premium models only when needed; same primitive in both products.
 - **Whitelist safety for queries** — every filter field, operator, and value is validated against the declared model before reaching any applier. Invalid clauses are dropped, never executed.
 - **Conditional rules DSL** — `when("injured", true).require("severity")`.
@@ -49,11 +53,11 @@ Users describe what they need in plain language. Construe resolves that intent i
 | Package | Description |
 |---------|-------------|
 | `@construe/engine` | Core kernel: `createConstrueForm`, `defineModel`, `when`, `rules`, `ModelRegistry` — shared by both products |
-| `@construe/form` | **Construe Form**: `<ConstrueForm />`, `useConstrueForm`, `FormModel`, built-in React renderers |
-| `@construe/query` | **Construe Query**: `createConstrueQuery`, `applyToArray`, `toPredicate`, `toSorter`, `toSQL`, `toTanStackTableState`, `toAgGridFilterModel`, `toURLSearchParams`, `fromURLSearchParams` |
+| `@construe/form` | **Construe Form**: `<ConstrueForm />`, `useConstrueForm` (`resolve`, `refine`), `FormModel`, built-in React renderers |
+| `@construe/query` | **Construe Query**: `createConstrueQuery`, `applyToArray`, `toPredicate`, `toSorter`, `toSQL`, `validateQuerySpec` |
 | `@construe/adapter-tanstack-form` | TanStack Form adapter — `TanStackConstrueForm`, `useTanStackConstrueForm` |
 | `@construe/adapter-react-hook-form` | React Hook Form adapter — `RHFConstrueForm`, `useRHFConstrueForm` |
-| `@construe/provider-openai` | OpenAI — default model `gpt-4.1-mini` |
+| `@construe/provider-openai` | OpenAI, and OpenAI-compatible endpoints via `baseURL` (xAI Grok, local servers, gateways) — default model `gpt-4.1-mini` |
 | `@construe/provider-anthropic` | Anthropic — default model `claude-3-5-haiku-20241022` |
 | `@construe/provider-google` | Google AI — default model `gemini-1.5-flash` |
 | `@construe/provider-ollama` | Ollama — model required, runs locally |
@@ -68,7 +72,7 @@ Users describe what they need in plain language. Construe resolves that intent i
 ## Quick start — Construe Form
 
 ```bash
-npm install @construe/engine @construe/form
+npm install @construe/engine @construe/form @construe/server @construe/client
 npm install @construe/provider-openai
 npm install @construe/adapter-tanstack-form @tanstack/react-form
 ```
@@ -76,11 +80,12 @@ npm install @construe/adapter-tanstack-form @tanstack/react-form
 ### 1 — Define a model
 
 ```tsx
+// models.ts — shared by the server route and the browser
 import { z } from "zod"
 import { when } from "@construe/engine"
 import type { FormModel } from "@construe/form"
 
-const accidentReport: FormModel = {
+export const accidentReport: FormModel = {
   id: "accidentReport",
   label: "Accident Report",
   description: "Vehicle accident and incident reporting form",
@@ -118,34 +123,65 @@ const accidentReport: FormModel = {
 }
 ```
 
-### 2 — Create the engine
+### 2 — Create the engine on the server
 
-```tsx
+The provider (and its API key) lives in a server route; the browser never sees it.
+
+```ts
+// app/api/intent/route.ts (Next.js App Router)
 import { createConstrueForm } from "@construe/engine"
-import { openaiProvider }   from "@construe/provider-openai"
+import { openaiProvider } from "@construe/provider-openai"
+import { createConstrueFormRoute } from "@construe/server"
+import { accidentReport } from "@/models"
+
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) throw new Error("OPENAI_API_KEY is not configured")
 
 const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
+  provider: openaiProvider({ apiKey }),
   models: [accidentReport],
+})
+
+// Put the route behind your auth and rate limiting (`authorize`).
+export const POST = createConstrueFormRoute(engine, {
+  authorize: async (request) => isSignedIn(request), // your own check
 })
 ```
 
-> **Never** expose your API key in client-side code. Route through a backend proxy or server function.
+### 3 — Render in the browser
 
-### 3 — Render
+The browser engine only POSTs to that route.
 
 ```tsx
+import { createClientConstrueForm } from "@construe/client"
 import { TanStackConstrueForm } from "@construe/adapter-tanstack-form"
+import { accidentReport } from "./models"
+
+const engine = createClientConstrueForm({
+  endpoint: "/api/intent",
+  models: [accidentReport],
+})
 
 function Page() {
   return (
     <TanStackConstrueForm
       engine={engine}
-      prompt="I had a fender bender on Main Street this morning"
       onSubmit={values => console.log(values)}
     />
   )
 }
+```
+
+Without a `prompt` prop the form shows a labelled intent input; the user types a description, and the form fills in. Typing again **refines** the form: values the new message does not mention are kept. Pass `prompt="..."` to drive it yourself (no input is rendered). Strings are overridable via `labels` (`promptLabel`, `promptPlaceholder`, `promptSubmit`).
+
+`refine` sends the current model and values as `context`; enable `allowClientContext` in `createConstrueFormRoute` so the model can see them. Without it the merge still works, the model just does not see the current values.
+
+Local demo only (the key ships to the browser, never do this in production):
+
+```tsx
+const apiKey = import.meta.env.VITE_OPENAI_API_KEY
+if (!apiKey) throw new Error("VITE_OPENAI_API_KEY is not configured")
+const demoEngine = createConstrueForm({ provider: openaiProvider({ apiKey }), models: [accidentReport] })
 ```
 
 ## Quick start — Construe Query
@@ -161,8 +197,11 @@ npm install @construe/provider-openai
 import { createConstrueQuery, applyToArray, toSQL } from "@construe/query"
 import { openaiProvider } from "@construe/provider-openai"
 
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) throw new Error("OPENAI_API_KEY is not configured")
+
 const ordersQuery = createConstrueQuery({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
+  provider: openaiProvider({ apiKey }),
   model: {
     id: "orders",
     label: "Orders",
@@ -196,7 +235,23 @@ const { text, params } = toSQL(spec, { table: "orders", dialect: "postgres" })
 // params: [100, "shipped"]
 ```
 
-Available appliers: `applyToArray` · `toPredicate` · `toSorter` · `toSQL` · `toTanStackTableState` · `toAgGridFilterModel` · `toURLSearchParams` · `fromURLSearchParams`
+To call it from a browser, expose it through your own handler. `@construe/server` only serves form engines, so a query needs a small route (shown for a Fetch API runtime):
+
+```ts
+export async function POST(request: Request): Promise<Response> {
+  if (!(await isSignedIn(request))) return new Response(null, { status: 401 }) // your auth
+  const body: unknown = await request.json().catch(() => null)
+  const prompt = typeof body === "object" && body !== null && "prompt" in body ? body.prompt : undefined
+  if (typeof prompt !== "string" || prompt.length === 0 || prompt.length > 2000) {
+    return Response.json({ error: "Invalid prompt" }, { status: 400 })
+  }
+  return Response.json(await ordersQuery.parse(prompt))
+}
+```
+
+Built-in appliers: `applyToArray` · `toPredicate` · `toSorter` · `toSQL`. TanStack Table, AG Grid and URL-params projections are copy-paste recipes, not package exports (see the Construe Query appliers docs).
+
+Untrusted specs (request bodies, URLs, storage) go through `validateQuerySpec(raw, model)`, which applies the same whitelist as the resolver. Clauses that the model produced and the whitelist rejected are listed in `spec.dropped`, and `confidence` is capped at 0.5 when that happens.
 
 ## Standard Schema
 
@@ -220,12 +275,16 @@ The schema validates the values the AI returns; a failed check escalates to the 
 Use a cheap model for most requests, escalate to smarter models only when confidence is low. The same `tiers` primitive works in both `createConstrueForm` and `createConstrueQuery`:
 
 ```tsx
+const openaiKey = process.env.OPENAI_API_KEY
+const anthropicKey = process.env.ANTHROPIC_API_KEY
+if (!(openaiKey && anthropicKey)) throw new Error("Provider API keys are not configured")
+
 const engine = createConstrueForm({
   models: [...],
   tiers: [
-    { id: "fast",    provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY!, model: "gpt-4o-mini" }), threshold: 0.72 },
-    { id: "smart",   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY!, model: "gpt-4o" }),      threshold: 0.88 },
-    { id: "premium", provider: anthropicProvider({ apiKey: process.env.ANTHROPIC_API_KEY! }) },
+    { id: "fast",    provider: openaiProvider({ apiKey: openaiKey, model: "gpt-4o-mini" }), threshold: 0.72 },
+    { id: "smart",   provider: openaiProvider({ apiKey: openaiKey, model: "gpt-4o" }),      threshold: 0.88 },
+    { id: "premium", provider: anthropicProvider({ apiKey: anthropicKey }) },
   ],
 })
 ```
@@ -257,8 +316,11 @@ Shows what you pass in: status, model, confidence, field relevance, hidden and r
 ## Lifecycle hooks
 
 ```tsx
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) throw new Error("OPENAI_API_KEY is not configured")
+
 const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
+  provider: openaiProvider({ apiKey }),
   models: [...],
   onResolutionStart: (prompt) => console.log("Resolving:", prompt),
   onResolutionEnd:   (res)    => analytics.track("intent_resolved", { modelId: res.modelId, latencyMs: res.latencyMs }),
@@ -292,6 +354,8 @@ app.post("/api/intent", (c) => intentRoute(c.req.raw))
 ```
 
 The handler accepts `POST` with body `{ "prompt": "..." }` and returns JSON `IntentResolution`.
+
+The first example is unauthenticated and not rate-limited by default, and every accepted request costs provider tokens. Use `authorize`, as in the second example, and add rate limiting in front of the route.
 
 ## Non-Node backends (Spring, Java, .NET, Go)
 
@@ -348,7 +412,7 @@ user intent (text)
        ├─ Construe Form → form adapter (TanStack Form / RHF)
        │                → rendered, pre-filled, validated form
        └─ Construe Query → whitelist validation → QuerySpec
-                         → applier (applyToArray / toSQL / toTanStackTableState / …)
+                         → applier (applyToArray / toSQL / …)
 ```
 
 The AI generates **only structured JSON**. No JSX, no HTML, no SQL strings, no side effects. All application logic lives in your code.
@@ -368,7 +432,7 @@ pnpm changeset    # create a changeset for release
 
 ### v0.2.0 — Conversational forms
 - **Streaming responses** — fields fill progressively as AI tokens arrive (`generateStructuredStream` on providers)
-- **Multi-turn refinement** — `engine.refineIntent(prompt, previousResolution)` merges follow-up intent into existing values; turns one-shot generation into a conversation
+- **Multi-turn refinement** — the hooks already expose `refine(prompt)`, which merges a follow-up into the current values; a server-side `engine.refineIntent` is planned
 - **`@construe/zod`** — `zodToFields(schema)` auto-derives `fields[]` from a Zod schema, eliminating manual `FieldDefinition[]` declarations
 
 ### v0.3.0 — Ecosystem

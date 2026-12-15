@@ -15,7 +15,7 @@ import {
 } from "@construe/form";
 import type { IntentResolution } from "@construe/shared";
 import type React from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   DefaultValues,
   FieldValues,
@@ -46,6 +46,8 @@ export interface UseRHFConstrueFormReturn
   hiddenFields: ReadonlySet<string>;
   model: FormModel | null;
   onSubmit: (e?: React.BaseSyntheticEvent) => Promise<void>;
+  /** Follow-up prompt: merges into the current values when the model is unchanged. */
+  refine: (prompt: string, options?: ResolveOptions) => Promise<void>;
   /** Fields required by the model or by rules for the CURRENT form values. */
   requiredFields: ReadonlySet<string>;
   reset: () => void;
@@ -54,6 +56,17 @@ export interface UseRHFConstrueFormReturn
   status: ConstrueFormStatus;
 }
 
+/**
+ * Headless React Hook Form binding: resolve (or refine) an intent, then render
+ * `form` yourself.
+ *
+ * @example
+ * const { form, model, status, resolve, refine, onSubmit } = useRHFConstrueForm(engine, {
+ *   onSubmit: (values) => save(values),
+ * });
+ * await resolve("Book a flight to Prague");
+ * await refine("make it Friday"); // merges into the current form values
+ */
 export function useRHFConstrueForm(
   engine: ConstrueFormEngine,
   options?: UseRHFConstrueFormOptions
@@ -62,10 +75,16 @@ export function useRHFConstrueForm(
     error,
     model,
     resolution,
+    refine: refineBase,
     reset: resetBase,
     resolve: resolveBase,
     status,
-  } = useConstrueForm(engine, { labels: options?.labels });
+  } = useConstrueForm(engine, {
+    getCurrentValues: () => currentValuesRef.current(),
+    labels: options?.labels,
+  });
+  // The live values sit in react-hook-form, not in the base hook.
+  const currentValuesRef = useRef<() => Record<string, unknown>>(() => ({}));
 
   const form = useForm<Record<string, unknown>>({
     defaultValues: {} as DefaultValues<FieldValues>,
@@ -84,6 +103,8 @@ export function useRHFConstrueForm(
   const values =
     resolution !== null && loaded !== resolution ? seed : formValues;
   const { hiddenFields, requiredFields } = useLiveRules(model, values);
+  currentValuesRef.current = () =>
+    model ? pickFieldValues(model, values, hiddenFields) : {};
   const submission = useSubmission({
     hiddenFields,
     labels: resolveLabels(options?.labels),
@@ -113,6 +134,14 @@ export function useRHFConstrueForm(
     [clearErrors, resolveBase]
   );
 
+  const refine = useCallback(
+    (prompt: string, resolveOptions?: ResolveOptions) => {
+      clearErrors();
+      return refineBase(prompt, resolveOptions);
+    },
+    [clearErrors, refineBase]
+  );
+
   const onSubmit = form.handleSubmit((v) => submission.submit(v));
 
   return {
@@ -125,6 +154,7 @@ export function useRHFConstrueForm(
     isSubmitting: submission.isSubmitting,
     model,
     onSubmit,
+    refine,
     requiredFields,
     reset,
     resolution,

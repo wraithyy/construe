@@ -282,4 +282,67 @@ describe("openaiProvider output limits and defaults (review fixes)", () => {
     }).generateStructured(input);
     expect(result.confidence).toBe(0.9);
   });
+
+  describe("OpenAI-compatible endpoints", () => {
+    const run = async (opts: Partial<Parameters<typeof openaiProvider>[0]>) => {
+      mockCreate.mockResolvedValue(makeCompletion(validContent));
+      await openaiProvider({ apiKey: "k", ...opts }).generateStructured(input);
+      return mockCreate.mock.calls[0]?.[0] as Record<string, unknown>;
+    };
+
+    it("passes baseURL, fetch and defaultHeaders to the client", async () => {
+      const { default: OpenAI } = await import("openai");
+      const ctor = vi.mocked(OpenAI);
+      ctor.mockClear();
+      const fetchFn = vi.fn() as unknown as typeof globalThis.fetch;
+      openaiProvider({
+        apiKey: "k",
+        baseURL: "http://localhost:1234/v1",
+        fetch: fetchFn,
+        defaultHeaders: { "x-gw": "v" },
+      });
+      expect(ctor.mock.calls[0]?.[0]).toMatchObject({
+        baseURL: "http://localhost:1234/v1",
+        fetch: fetchFn,
+        defaultHeaders: { "x-gw": "v" },
+      });
+    });
+
+    it("sends json_schema and max_completion_tokens by default", async () => {
+      const body = await run({});
+      expect(body.response_format).toMatchObject({ type: "json_schema" });
+      expect(body.max_completion_tokens).toBe(2048);
+      expect(body).not.toHaveProperty("max_tokens");
+    });
+
+    it("sends json_object", async () => {
+      const body = await run({ structuredOutput: "json_object" });
+      expect(body.response_format).toEqual({ type: "json_object" });
+    });
+
+    it("sends no response_format for none", async () => {
+      const body = await run({ structuredOutput: "none" });
+      expect(body).not.toHaveProperty("response_format");
+    });
+
+    it("uses max_tokens when configured", async () => {
+      const body = await run({
+        tokenLimitParam: "max_tokens",
+        maxOutputTokens: 99,
+      });
+      expect(body.max_tokens).toBe(99);
+      expect(body).not.toHaveProperty("max_completion_tokens");
+    });
+
+    it("redacts the key and defaultHeaders values from errors", async () => {
+      mockCreate.mockRejectedValue(new Error("bad sk-live-1 and gw-secret-7"));
+      const p = openaiProvider({
+        apiKey: "sk-live-1",
+        defaultHeaders: { "x-gw": "gw-secret-7" },
+      });
+      const err = await p.generateStructured(input).catch((e: Error) => e);
+      expect((err as Error).message).not.toContain("sk-live-1");
+      expect((err as Error).message).not.toContain("gw-secret-7");
+    });
+  });
 });

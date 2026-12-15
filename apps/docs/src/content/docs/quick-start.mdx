@@ -26,22 +26,21 @@ server-side proxy. See [Keep API Key Server-Side](/deploy/server-side-key/).
 <Tabs>
 <TabItem label="Construe Form">
 
-Add the form package:
+Add the form packages. The provider lives on the server; the browser uses the
+client engine:
 
 ```bash
-pnpm add @construe/form
+pnpm add @construe/form @construe/server @construe/client
 ```
 
-Define a `FormModel` (fields and a schema), create the engine, render it:
+Define a `FormModel` (fields and a schema) that both sides import:
 
 ```typescript
+// models.ts
 import { z } from 'zod'
-import { createConstrueForm } from '@construe/engine'
-import { ConstrueForm } from '@construe/form'
 import type { FormModel } from '@construe/form'
-import { openaiProvider } from '@construe/provider-openai'
 
-const accidentReport: FormModel = {
+export const accidentReport: FormModel = {
   id: 'accidentReport',
   label: 'Accident Report',
   description: 'Workplace or public incident report',
@@ -67,9 +66,42 @@ const accidentReport: FormModel = {
   ],
   rules: [],
 }
+```
+
+Create the engine in a server route (Next.js App Router shown, see
+[other frameworks](/deploy/server-side/)):
+
+```typescript
+// app/api/intent/route.ts
+import { createConstrueForm } from '@construe/engine'
+import { openaiProvider } from '@construe/provider-openai'
+import { createConstrueFormRoute } from '@construe/server'
+import { accidentReport } from '@/models'
+
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) throw new Error('OPENAI_API_KEY is not configured')
 
 const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  provider: openaiProvider({ apiKey }),
+  models: [accidentReport],
+})
+
+// Allow `refine` to send the current values to the model.
+// Add `authorize` here: the route is open by default and every call costs tokens.
+export const POST = createConstrueFormRoute(engine, { allowClientContext: true })
+```
+
+Render it in the browser:
+
+```tsx
+// app/page.tsx
+'use client'
+import { createClientConstrueForm } from '@construe/client'
+import { ConstrueForm } from '@construe/form'
+import { accidentReport } from '@/models'
+
+const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
   models: [accidentReport],
 })
 
@@ -78,9 +110,13 @@ export default function App() {
 }
 ```
 
-Type _"I fell down stairs at work yesterday, minor bruise"_ into the intent
-input and the form pre-fills the date, description, and severity. The user
-reviews, adjusts, and submits as a normal form.
+Without a `prompt` prop, `<ConstrueForm />` shows a labelled intent input. Type
+_"I fell down stairs at work yesterday, minor bruise"_ into it and press Enter
+or the Generate button: the form pre-fills the date, description, and severity.
+Typing again refines the form (_"actually it was Friday"_ keeps the other
+values). Pass `prompt="..."` to drive it from your own UI instead; then no input
+is rendered. Override the text with the `labels` prop (`promptLabel`,
+`promptPlaceholder`, `promptSubmit`).
 
 </TabItem>
 <TabItem label="Construe Query">
@@ -94,11 +130,15 @@ pnpm add @construe/query
 Define a `QueryModel` (queryable fields), create the engine, parse + apply:
 
 ```typescript
+// Server only: the provider holds the API key.
 import { createConstrueQuery, applyToArray } from '@construe/query'
 import { openaiProvider } from '@construe/provider-openai'
 
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) throw new Error('OPENAI_API_KEY is not configured')
+
 const ordersQuery = createConstrueQuery({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  provider: openaiProvider({ apiKey }),
   model: {
     id: 'orders',
     label: 'Orders',
@@ -142,5 +182,5 @@ Table state, or parameterized SQL.
 **Construe Query**
 
 - Read the [Construe Query](/query/overview/) concept and whitelist safety model
-- Apply specs with [`applyToArray`](/query/appliers/apply-to-array/), [`toSQL`](/query/appliers/to-sql/), [`toTanStackTableState`](/query/appliers/to-tanstack-table/), [`toAgGridFilterModel`](/query/appliers/to-ag-grid/), or [`toURLSearchParams`](/query/appliers/to-url-params/)
+- Apply specs with [`applyToArray`](/query/appliers/apply-to-array/) or [`toSQL`](/query/appliers/to-sql/), or copy a [recipe](/query/appliers/) for TanStack Table, AG Grid or URL params
 - Full [product search example](/query/product-search/)

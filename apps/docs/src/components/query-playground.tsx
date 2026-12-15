@@ -2,15 +2,17 @@ import { openaiProvider } from "@construe/provider-openai";
 import {
   applyToArray,
   createConstrueQuery,
-  type QuerySpec,
-  toAgGridFilterModel,
+  type QueryResolution,
   toSQL,
-  toTanStackTableState,
-  toURLSearchParams,
 } from "@construe/query";
 import { useMemo, useState } from "react";
-import { QUERY_DOMAINS } from "./query-demo-models.js";
+import { QUERY_DOMAINS, type QueryDomain } from "./query-demo-models.js";
 import { demoQueryProvider } from "./query-demo-provider.js";
+import {
+  toAgGridFilterModel,
+  toTanStackTableState,
+  toURLSearchParams,
+} from "./query-recipes.js";
 
 /**
  * Construe Query Playground island for the docs site.
@@ -68,8 +70,6 @@ const captionStyle: React.CSSProperties = {
   fontSize: 12,
   fontWeight: 600,
   color: "var(--sl-color-gray-3)",
-  textTransform: "uppercase",
-  letterSpacing: 0.4,
 };
 
 function tabButtonStyle(active: boolean): React.CSSProperties {
@@ -83,11 +83,53 @@ function tabButtonStyle(active: boolean): React.CSSProperties {
     background: active
       ? "var(--sl-color-accent)"
       : "var(--sl-color-bg-sidebar)",
-    color: active ? "#fff" : "var(--sl-color-text)",
+    color: active ? "var(--c-on-accent)" : "var(--sl-color-text)",
     cursor: "pointer",
     fontWeight: 500,
   };
 }
+
+/** A registered table; highlighted once the engine has picked it. */
+function tableTagStyle(picked: boolean): React.CSSProperties {
+  return {
+    padding: "4px 10px",
+    borderRadius: 4,
+    border: picked
+      ? "1px solid var(--sl-color-accent)"
+      : "1px solid var(--sl-color-gray-5)",
+    color: picked ? "var(--sl-color-white)" : "var(--sl-color-gray-3)",
+    fontWeight: picked ? 600 : 400,
+  };
+}
+
+const QUERY_MODELS = QUERY_DOMAINS.map((d) => d.model);
+
+/** The registered tables. Informational: the engine does the choosing. */
+function TableTags({ picked }: { picked: QueryDomain | undefined }) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        gap: 8,
+        flexWrap: "wrap",
+        alignItems: "center",
+        marginBottom: 16,
+        fontSize: 13,
+        color: "var(--sl-color-gray-3)",
+      }}
+    >
+      <span>{picked ? "Picked table" : "Tables it can pick from"}</span>
+      {QUERY_DOMAINS.map((d) => (
+        <span key={d.model.id} style={tableTagStyle(d === picked)}>
+          {d.model.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// Two examples per table, mixed, so nothing hints at which table to expect.
+const EXAMPLES = QUERY_DOMAINS.flatMap((d) => d.examples.slice(0, 2));
 
 function chipStyle(): React.CSSProperties {
   return {
@@ -96,25 +138,26 @@ function chipStyle(): React.CSSProperties {
     borderRadius: 999,
     border: "1px solid var(--sl-color-gray-5)",
     background: "var(--sl-color-bg-sidebar)",
-    color: "var(--sl-color-accent)",
+    color: "var(--sl-color-text)",
     cursor: "pointer",
   };
 }
 
 export default function QueryPlayground() {
-  const [domainIndex, setDomainIndex] = useState(0);
   const [providerKind, setProviderKind] = useState<ProviderKind>("mock");
   const [apiKey, setApiKey] = useState("");
   const [input, setInput] = useState("");
-  const [spec, setSpec] = useState<QuerySpec | null>(null);
+  const [resolution, setResolution] = useState<QueryResolution | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [resultTab, setResultTab] = useState<ResultTab>("results");
 
-  const domain = QUERY_DOMAINS[domainIndex] ?? QUERY_DOMAINS[0];
-  if (!domain) {
-    throw new Error("No query domains configured");
-  }
+  // The engine picks the table: every domain model is registered and the
+  // resolution says which one the input matched.
+  const spec = resolution?.spec ?? null;
+  const domain = resolution
+    ? QUERY_DOMAINS.find((d) => d.model.id === resolution.modelId)
+    : undefined;
 
   const provider = useMemo(() => {
     if (providerKind === "openai") {
@@ -124,33 +167,25 @@ export default function QueryPlayground() {
   }, [providerKind, apiKey]);
 
   const engine = useMemo(
-    () => createConstrueQuery({ model: domain.model, provider }),
-    [domain.model, provider]
+    () => createConstrueQuery({ models: QUERY_MODELS, provider }),
+    [provider]
   );
 
   const handleRun = async () => {
     setLoading(true);
     setError(null);
     try {
-      const result = await engine.parse(input);
-      setSpec(result);
+      setResolution(await engine.resolve(input));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      setSpec(null);
+      setResolution(null);
     } finally {
       setLoading(false);
     }
   };
 
-  const selectDomain = (index: number) => {
-    setDomainIndex(index);
-    setSpec(null);
-    setError(null);
-    setInput("");
-  };
-
-  const results = spec ? applyToArray(domain.dataset, spec) : [];
-  const columns = domain.model.fields.map((f) => f.id);
+  const results = spec && domain ? applyToArray(domain.dataset, spec) : [];
+  const columns = domain ? domain.model.fields.map((f) => f.id) : [];
 
   const canRun = providerKind === "mock" || apiKey.trim().length > 0;
 
@@ -163,26 +198,13 @@ export default function QueryPlayground() {
           fontSize: 14,
         }}
       >
-        Type natural language, watch it become a safe <code>QuerySpec</code> and
-        filtered results. The <strong>Mock</strong> provider runs fully offline
-        — no API key needed.
+        Type a question in plain language. The engine picks the table it is
+        about, then turns it into a safe <code>QuerySpec</code> and filtered
+        results. The <strong>Mock</strong> provider runs fully offline, no API
+        key needed.
       </p>
 
-      {/* Domain switcher */}
-      <div
-        style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}
-      >
-        {QUERY_DOMAINS.map((d, i) => (
-          <button
-            key={d.model.id}
-            onClick={() => selectDomain(i)}
-            style={tabButtonStyle(i === domainIndex)}
-            type="button"
-          >
-            {d.model.label}
-          </button>
-        ))}
-      </div>
+      <TableTags picked={domain} />
 
       {/* Provider toggle */}
       <div
@@ -227,7 +249,7 @@ export default function QueryPlayground() {
               handleRun();
             }
           }}
-          placeholder={domain.examples[0]}
+          placeholder={EXAMPLES[0]}
           style={fieldStyle}
           value={input}
         />
@@ -236,7 +258,7 @@ export default function QueryPlayground() {
       <div
         style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}
       >
-        {domain.examples.map((ex) => (
+        {EXAMPLES.map((ex) => (
           <button
             key={ex}
             onClick={() => setInput(ex)}
@@ -256,7 +278,7 @@ export default function QueryPlayground() {
           fontSize: 14,
           borderRadius: 6,
           background: "var(--sl-color-accent)",
-          color: "#fff",
+          color: "var(--c-on-accent)",
           border: "none",
           cursor: loading || !canRun ? "not-allowed" : "pointer",
           opacity: loading || !canRun ? 0.5 : 1,
@@ -275,7 +297,7 @@ export default function QueryPlayground() {
         </p>
       )}
 
-      {spec !== null && (
+      {spec !== null && domain && (
         <div style={{ marginTop: 24 }}>
           <h3 style={{ margin: "0 0 8px", fontSize: 15, fontWeight: 600 }}>
             QuerySpec (confidence {spec.confidence.toFixed(2)})
@@ -287,7 +309,8 @@ export default function QueryPlayground() {
               color: "var(--sl-color-gray-3)",
             }}
           >
-            The safe JS filter spec the AI produced (no SQL, no code).
+            The safe filter spec the AI produced for the {domain.model.label}{" "}
+            table (no SQL, no code).
           </p>
           <pre style={codeBlockStyle}>{JSON.stringify(spec, null, 2)}</pre>
 
@@ -334,7 +357,8 @@ export default function QueryPlayground() {
               <p style={captionStyle}>The code that produced this</p>
               <pre style={snippetStyle}>
                 {`import { applyToArray } from "@construe/query";
-const rows = applyToArray(products, spec); // spec = await engine.parse(input)`}
+const { modelId, spec } = await engine.resolve(input);
+const result = applyToArray(rowsByTable[modelId], spec);`}
               </pre>
               <p style={captionStyle}>Or, as composable predicate + sorter</p>
               <pre style={snippetStyle}>
@@ -423,7 +447,7 @@ const { text, params } = toSQL(spec, { dialect: "postgres", table: "${domain.mod
             <div>
               <p style={captionStyle}>The code that produced this</p>
               <pre style={snippetStyle}>
-                {`import { toTanStackTableState } from "@construe/query";
+                {`import { toTanStackTableState } from "./query-recipes";
 const { columnFilters, sorting } = toTanStackTableState(spec);`}
               </pre>
               <pre style={codeBlockStyle}>
@@ -436,7 +460,7 @@ const { columnFilters, sorting } = toTanStackTableState(spec);`}
             <div>
               <p style={captionStyle}>The code that produced this</p>
               <pre style={snippetStyle}>
-                {`import { toAgGridFilterModel } from "@construe/query";
+                {`import { toAgGridFilterModel } from "./query-recipes";
 const { filterModel, sortModel } = toAgGridFilterModel(spec);`}
               </pre>
               <pre style={codeBlockStyle}>
@@ -449,7 +473,7 @@ const { filterModel, sortModel } = toAgGridFilterModel(spec);`}
             <div>
               <p style={captionStyle}>The code that produced this</p>
               <pre style={snippetStyle}>
-                {`import { toURLSearchParams } from "@construe/query";
+                {`import { toURLSearchParams } from "./query-recipes";
 const params = toURLSearchParams(spec);`}
               </pre>
               <pre style={codeBlockStyle}>

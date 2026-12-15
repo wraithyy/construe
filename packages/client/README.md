@@ -22,6 +22,8 @@ const engine = createClientConstrueForm({
       id: "report",
       label: "Report",
       description: "...",
+      useCases: ["..."],
+      rules: [],
       fields: [],
     },
   ],

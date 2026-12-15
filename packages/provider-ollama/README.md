@@ -34,7 +34,7 @@ const resolution = await engine.resolveIntent("user intent");
 | `model` | `string` | — (required) | Model name, for example `llama3.2` |
 | `baseUrl` | `string` | `"http://localhost:11434"` | Ollama server URL |
 | `maxPromptLength` | `number` | `2000` | Prompts longer than this are rejected with `PROMPT_TOO_LONG` |
-| `maxOutputTokens` | `number` | `2048` | Cap on the reply length. A truncated reply fails with `PARSE`; a refusal fails with `PROVIDER` |
+| `maxOutputTokens` | `number` | `2048` | Cap on the reply length. A truncated reply fails with `PARSE` |
 | `retries` | `number` | 0 | Extra attempts for transient failures only (network, HTTP 408/409/429/5xx) |
 | `timeoutMs` | `number` | none | Total time budget across attempts; the in-flight request is aborted and fails with `TIMEOUT` |
 

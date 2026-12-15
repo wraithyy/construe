@@ -51,11 +51,15 @@ const productsModel: QueryModel = {
 for confidence-tier escalation) and the model.
 
 ```ts
+// Server only: the provider holds the API key.
 import { createConstrueQuery } from '@construe/query'
 import { openaiProvider } from '@construe/provider-openai'
 
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) throw new Error('OPENAI_API_KEY is not set')
+
 const productSearch = createConstrueQuery({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  provider: openaiProvider({ apiKey }),
   model: productsModel,
 })
 ```
@@ -70,12 +74,14 @@ const spec = await productSearch.parse('red nike under $100 in stock')
 //       { field: 'price',   operator: 'lt', value: 100 },
 //       { field: 'inStock', operator: 'eq', value: true },
 //     ],
-//     confidence: 0.88,
+//     dropped: [{ kind: 'filter', field: 'color', reason: 'unknown_field' }],
+//     confidence: 0.5,
 //   }
 ```
 
 Note that _"red"_ has no matching field — there is no `color` in the model — so
-the resolver **drops it silently** rather than inventing a clause. Only
+the resolver does not invent a clause. It lists the rejected clause in
+`spec.dropped` and caps `confidence` at 0.5 whenever anything was dropped. Only
 whitelisted fields, operators, and well-typed values survive.
 
 ## 4a. Apply to an in-memory array
@@ -115,11 +121,12 @@ const { rows } = await db.query(text, params)
 
 ## 4c. Drive a TanStack Table
 
-The same spec also projects onto the controlled state a TanStack Table expects,
-so the natural-language query can filter and sort a `<table>` directly.
+The same spec can drive a TanStack Table through the
+[TanStack Table recipe](/query/appliers/to-tanstack-table/). Copy the recipe into your
+project, then:
 
 ```ts
-import { toTanStackTableState } from '@construe/query'
+import { toTanStackTableState } from './query-recipes'
 
 const { columnFilters, sorting } = toTanStackTableState(spec)
 // columnFilters: [

@@ -8,7 +8,7 @@ Map Construe's field types to [MUI](https://mui.com) components via the `compone
 ## Install
 
 ```bash
-pnpm add @construe/engine @construe/form zod @mui/material @emotion/react @emotion/styled
+pnpm add @construe/engine @construe/form @construe/client zod @mui/material @emotion/react @emotion/styled
 ```
 
 ## Field components map
@@ -27,7 +27,7 @@ export const muiComponents: FieldComponents = {
     <TextField
       id={id}
       label={field.label}
-      value={value ?? ''}
+      value={typeof value === 'string' ? value : ''}
       onChange={(e) => onChange(e.target.value)}
       fullWidth
       size="small"
@@ -39,7 +39,7 @@ export const muiComponents: FieldComponents = {
       id={id}
       label={field.label}
       type="number"
-      value={value ?? ''}
+      value={typeof value === 'number' ? value : ''}
       onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
       fullWidth
       size="small"
@@ -51,7 +51,7 @@ export const muiComponents: FieldComponents = {
       <InputLabel id={`${id}-label`}>{field.label}</InputLabel>
       <Select
         labelId={`${id}-label`}
-        value={value ?? ''}
+        value={typeof value === 'string' ? value : ''}
         label={field.label}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -68,7 +68,7 @@ export const muiComponents: FieldComponents = {
     <TextField
       id={id}
       label={field.label}
-      value={value ?? ''}
+      value={typeof value === 'string' ? value : ''}
       onChange={(e) => onChange(e.target.value)}
       multiline
       minRows={3}
@@ -81,16 +81,19 @@ export const muiComponents: FieldComponents = {
 
 ## Wire up
 
+The model comes from the [accident report recipe](/form/accident-report/#model-definition).
+The browser engine only POSTs to your server route (see [Next.js](/deploy/server-next/)),
+so the provider API key never reaches the client bundle.
+
 ```typescript
 // src/App.tsx
-import { createConstrueForm } from '@construe/engine'
+import { createClientConstrueForm } from '@construe/client'
 import { ConstrueForm } from '@construe/form'
-import { openaiProvider } from '@construe/provider-openai'
 import { muiComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'
 
-const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
   models: [accidentReportModel],
 })
 

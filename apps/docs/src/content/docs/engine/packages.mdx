@@ -24,7 +24,7 @@ The **engine** is the reusable kernel. Both products — **Construe Form** and *
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/query` | `createConstrueQuery`, `applyToArray`, `toPredicate`, `toSorter`, `toSQL`, `toTanStackTableState`, `toAgGridFilterModel`, `toURLSearchParams`, `fromURLSearchParams`, `QueryModel`, `QuerySpec` types | Turning natural language into a safe, structured query (Construe Query) — see [Construe Query](/query/overview/) |
+| `@construe/query` | `createConstrueQuery`, `applyToArray`, `toPredicate`, `toSorter`, `toSQL`, `validateQuerySpec`, `QueryModel`, `QuerySpec` types | Turning natural language into a safe, structured query (Construe Query), and re-validating untrusted specs. TanStack Table, AG Grid and URL projections are copy-paste [recipes](/query/appliers/) — see [Construe Query](/query/overview/) |
 
 ## Form adapters
 
@@ -64,3 +64,5 @@ See [Server-Side Architecture](/deploy/server-side/) for when to use each patter
 |---------|---------|--------------|
 | `@construe/debug-ui` | `ConstrueFormDebugPanel` | Development — inspect status, model, confidence, field state, tokens |
 | `@construe/test` | `mockProvider`, `mockErrorProvider` | Unit and integration tests that need a provider without network calls |
+
+By default `ConstrueFormDebugPanel` renders nothing when `NODE_ENV` is `production`. Pass `enableInProduction` to render it there anyway.

@@ -81,6 +81,9 @@ runs.
 | Context from the client | off | Route `allowClientContext` |
 | Reply length | 2048 output tokens | Provider `maxOutputTokens` |
 
+The context limit is in bytes, but only the first 2000 characters of its JSON are
+rendered into the prompt, followed by `...[truncated]`.
+
 ### 6. Metadata is sanitized
 
 Control characters and line breaks are removed from model and field strings

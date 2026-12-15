@@ -8,7 +8,7 @@ Map Construe's field types to [Mantine](https://mantine.dev) components via the 
 ## Install
 
 ```bash
-pnpm add @construe/engine @construe/form zod @mantine/core @mantine/hooks
+pnpm add @construe/engine @construe/form @construe/client zod @mantine/core @mantine/hooks
 ```
 
 Make sure `MantineProvider` wraps your app root as usual.
@@ -18,6 +18,7 @@ Make sure `MantineProvider` wraps your app root as usual.
 ```typescript
 // src/field-components.tsx
 import { TextInput, NumberInput, Select, Textarea } from '@mantine/core'
+import type { ChangeEvent } from 'react'
 import type { FieldComponents } from '@construe/form'
 
 export const mantineComponents: FieldComponents = {
@@ -25,8 +26,8 @@ export const mantineComponents: FieldComponents = {
     <TextInput
       id={id}
       label={field.label}
-      value={value ?? ''}
-      onChange={(e) => onChange(e.currentTarget.value)}
+      value={typeof value === 'string' ? value : ''}
+      onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.currentTarget.value)}
     />
   ),
 
@@ -43,7 +44,7 @@ export const mantineComponents: FieldComponents = {
     <Select
       id={id}
       label={field.label}
-      value={value ?? null}
+      value={typeof value === 'string' ? value : null}
       onChange={(val) => onChange(val ?? '')}
       data={field.options?.map((opt) => ({ value: opt.value, label: opt.label })) ?? []}
     />
@@ -53,8 +54,8 @@ export const mantineComponents: FieldComponents = {
     <Textarea
       id={id}
       label={field.label}
-      value={value ?? ''}
-      onChange={(e) => onChange(e.currentTarget.value)}
+      value={typeof value === 'string' ? value : ''}
+      onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onChange(e.currentTarget.value)}
       autosize
       minRows={3}
     />
@@ -64,16 +65,19 @@ export const mantineComponents: FieldComponents = {
 
 ## Wire up
 
+The model comes from the [accident report recipe](/form/accident-report/#model-definition).
+The browser engine only POSTs to your server route (see [Next.js](/deploy/server-next/)),
+so the provider API key never reaches the client bundle.
+
 ```typescript
 // src/App.tsx
-import { createConstrueForm } from '@construe/engine'
+import { createClientConstrueForm } from '@construe/client'
 import { ConstrueForm } from '@construe/form'
-import { openaiProvider } from '@construe/provider-openai'
 import { mantineComponents } from './field-components'
 import { accidentReportModel } from './models/accident-report'
 
-const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
   models: [accidentReportModel],
 })
 

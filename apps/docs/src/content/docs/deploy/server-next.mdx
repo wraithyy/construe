@@ -11,6 +11,18 @@ Use the Next.js App Router route handler to run Construe's engine on the server.
 pnpm add @construe/engine @construe/provider-openai @construe/server @construe/client @construe/form
 ```
 
+## Models
+
+Both sides import the same model definitions (see the
+[accident report recipe](/form/accident-report/#model-definition) for a full one):
+
+```typescript
+// models/index.ts (imported as '@/models')
+import { accidentReportModel } from './accident-report'
+
+export const myModels = [accidentReportModel]
+```
+
 ## Server route handler
 
 ```typescript
@@ -18,10 +30,14 @@ pnpm add @construe/engine @construe/provider-openai @construe/server @construe/c
 import { createConstrueFormNextHandler } from '@construe/server'
 import { createConstrueForm } from '@construe/engine'
 import { openaiProvider } from '@construe/provider-openai'
+import { isSignedIn } from '@/lib/auth' // your session check
 import { myModels } from '@/models'
 
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) throw new Error('OPENAI_API_KEY is not configured')
+
 const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  provider: openaiProvider({ apiKey }),
   models: myModels,
 })
 
@@ -32,10 +48,15 @@ export const { POST } = createConstrueFormNextHandler(engine, {
 })
 ```
 
-`isSignedIn` stands for your session check. Add rate limiting here too, because
+Add rate limiting here too, because
 every accepted request calls the AI provider.
 
 ## Browser client
+
+A follow-up prompt in the built-in intent input calls `refine`, which sends the
+current model and values as `context`. Pass `allowClientContext: true` to the
+handler above for the model to see them; without it the merge still works, the
+model just does not see the current values.
 
 ```typescript
 // lib/engine.ts

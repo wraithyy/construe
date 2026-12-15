@@ -40,9 +40,8 @@ Construe Form is the right choice when:
 ## Example
 
 ```tsx
-import { createConstrueForm } from '@construe/engine'
+import { createClientConstrueForm } from '@construe/client'
 import { ConstrueForm, type FormModel } from '@construe/form'
-import { openaiProvider } from '@construe/provider-openai'
 import { z } from 'zod'
 import { rules, when } from '@construe/engine'
 
@@ -69,8 +68,9 @@ const claimModel: FormModel = {
   ),
 }
 
-const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+// The provider key lives in your server route (/deploy/server-next/).
+const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
   models: [claimModel],
 })
 
@@ -85,6 +85,31 @@ export default function App() {
 ```
 
 Try it live in the [Form Playground](/form/playground/). Mock mode runs fully offline, no API key required.
+
+## Intent input and follow-up prompts
+
+Without a `prompt` prop, `<ConstrueForm />` renders a labelled textarea and a
+submit button above the form (Enter submits, Shift+Enter adds a line). The first
+message resolves the form. Later messages call `refine`: the current model id and
+the visible values are sent as `context` (`currentModelId`, `currentValues`), and
+when the engine picks the same model the result is merged over the current
+values, so "actually make it Friday" changes the date and keeps everything else.
+If the model changes, the new values replace the old ones.
+
+When `prompt` is a string (even `''`) the component is controlled: it resolves
+the prop when it changes and renders no input.
+
+The hooks expose the same two calls: `resolve(prompt, options?)` replaces all
+values, `refine(prompt, options?)` merges. Both abort the previous request and
+ignore stale responses. Over [`@construe/client`](/deploy/server-next/) the
+server must enable `allowClientContext` for the model to see the current values;
+the merge itself works without it.
+
+```tsx
+const { resolve, refine } = useConstrueForm(engine)
+await resolve('Book a flight to Prague next Thursday')
+await refine('actually make it Friday') // other fields keep their values
+```
 
 ## Validation and submission
 
@@ -130,8 +155,8 @@ components should do the same:
 ## Localization
 
 Pass a partial `labels` object to change the built-in strings. The keys are
-`loading`, `required(fieldLabel)`, `resolveFailed`, `selectPlaceholder`, `submit`,
-`submitFailed` and `submitting`. The defaults are in English.
+`loading`, `promptLabel`, `promptPlaceholder`, `promptSubmit`, `required(fieldLabel)`,
+`resolveFailed`, `selectPlaceholder`, `submit`, `submitFailed` and `submitting`. The defaults are in English.
 
 ```tsx
 <ConstrueForm

@@ -26,16 +26,26 @@ export interface FieldOption {
  * label, type, options, placeholder, and required flag.
  */
 export interface FieldDefinition extends BaseField {
+  /** Stable key in the resolved and submitted values. */
   id: string;
+  /** Human-readable label, also the accessible name of the control. */
   label: string;
+  /** Choices for `select` and `multiselect` fields. */
   options?: FieldOption[];
+  /** Hint shown inside an empty control. */
   placeholder?: string;
+  /** Statically required; rules can also require or unrequire it live. */
   required?: boolean;
+  /** Selects the renderer: text, number, date, select, ... */
   type: FieldType;
 }
 
 /**
- * Form-specific model. Uses FieldDefinition for rich field metadata and
+ * Form-specific model (`Model` from `@construe/engine` over `FieldDefinition`):
+ * `id` (stable key the LLM picks), `label`, `description` and `useCases`
+ * (what the LLM matches the intent against), `fields`, `rules` (live
+ * show/hide/require logic) and optional `schema` (validation on submit).
+ * Uses FieldDefinition for rich field metadata and
  * StandardSchemaV1 for data validation.
  */
 export type FormModel<TSchema extends StandardSchemaV1 = StandardSchemaV1> =
@@ -49,6 +59,11 @@ export interface ResolveOptions {
 }
 
 export interface UseConstrueFormOptions {
+  /**
+   * For adapters whose live values live outside this hook: returns the
+   * current visible declared values that `refine` sends and merges over.
+   */
+  getCurrentValues?: (() => Record<string, unknown>) | undefined;
   labels?: Partial<ConstrueFormLabels> | undefined;
   onSubmit?:
     | ((values: Record<string, unknown>) => void | Promise<void>)
@@ -65,6 +80,15 @@ export interface UseConstrueFormReturn {
   hiddenFields: ReadonlySet<string>;
   isSubmitting: boolean;
   model: FormModel | null;
+  /**
+   * Follow-up prompt. Sends the current model id and visible values as
+   * `context` (`currentModelId`, `currentValues`); when the engine returns the
+   * same model, the result is merged over the current values, otherwise (or
+   * when nothing is resolved yet) it behaves like `resolve`. Over
+   * `@construe/client` the server needs `allowClientContext` for the model to
+   * see the current values; the merge works without it.
+   */
+  refine: (prompt: string, options?: ResolveOptions) => Promise<void>;
   /** Fields required by the model or by rules for the CURRENT values. */
   requiredFields: ReadonlySet<string>;
   reset: () => void;
@@ -107,5 +131,9 @@ export interface ConstrueFormProps {
     | undefined;
   /** Called when onSubmit rejects; the form shows a generic message. */
   onSubmitError?: ((error: unknown) => void) | undefined;
+  /**
+   * Controlled mode: resolved whenever it changes and no intent input is
+   * rendered. Leave it undefined to show the built-in intent input.
+   */
   prompt?: string;
 }

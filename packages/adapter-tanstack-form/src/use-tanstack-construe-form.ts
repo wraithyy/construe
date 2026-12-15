@@ -57,6 +57,8 @@ export interface UseTanStackConstrueFormReturn
   /** Fields hidden by rules for the CURRENT form values. */
   hiddenFields: ReadonlySet<string>;
   model: FormModel | null;
+  /** Follow-up prompt: merges into the current values when the model is unchanged. */
+  refine: (prompt: string, options?: ResolveOptions) => Promise<void>;
   /** Fields required by the model or by rules for the CURRENT form values. */
   requiredFields: ReadonlySet<string>;
   reset: () => void;
@@ -65,6 +67,17 @@ export interface UseTanStackConstrueFormReturn
   status: ConstrueFormStatus;
 }
 
+/**
+ * Headless TanStack Form binding: resolve (or refine) an intent, then render
+ * `form` yourself.
+ *
+ * @example
+ * const { form, model, status, resolve, refine } = useTanStackConstrueForm(engine, {
+ *   onSubmit: (values) => save(values),
+ * });
+ * await resolve("Book a flight to Prague");
+ * await refine("make it Friday"); // merges into the current form values
+ */
 export function useTanStackConstrueForm(
   engine: ConstrueFormEngine,
   options?: UseTanStackConstrueFormOptions
@@ -73,10 +86,16 @@ export function useTanStackConstrueForm(
     error,
     model,
     resolution,
+    refine: refineBase,
     reset: resetBase,
     resolve: resolveBase,
     status,
-  } = useConstrueForm(engine, { labels: options?.labels });
+  } = useConstrueForm(engine, {
+    getCurrentValues: () => currentValuesRef.current(),
+    labels: options?.labels,
+  });
+  // The live values sit in the TanStack form, not in the base hook.
+  const currentValuesRef = useRef<() => Record<string, unknown>>(() => ({}));
   const submitRef = useRef<(v: Record<string, unknown>) => Promise<void>>(() =>
     Promise.resolve()
   );
@@ -101,6 +120,8 @@ export function useTanStackConstrueForm(
       ? seed
       : formValues;
   const { hiddenFields, requiredFields } = useLiveRules(model, values);
+  currentValuesRef.current = () =>
+    model ? pickFieldValues(model, values, hiddenFields) : {};
   const submission = useSubmission({
     hiddenFields,
     labels: resolveLabels(options?.labels),
@@ -136,6 +157,14 @@ export function useTanStackConstrueForm(
     [clearErrors, resolveBase]
   );
 
+  const refine = useCallback(
+    (prompt: string, resolveOptions?: ResolveOptions) => {
+      clearErrors();
+      return refineBase(prompt, resolveOptions);
+    },
+    [clearErrors, refineBase]
+  );
+
   return {
     clearFieldError: submission.clearFieldError,
     error,
@@ -145,6 +174,7 @@ export function useTanStackConstrueForm(
     hiddenFields,
     isSubmitting: submission.isSubmitting,
     model,
+    refine,
     requiredFields,
     reset,
     resolution,

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .ink { stroke: #141821 } .accent { fill: #B4234A }
+    @media (prefers-color-scheme: dark) { .ink { stroke: #E8EAEE } .accent { fill: #FF8FA0 } }
+  </style>
+  <path class="ink" d="M54 23V15a5 5 0 0 0-5-5H15a5 5 0 0 0-5 5v34a5 5 0 0 0 5 5h34a5 5 0 0 0 5-5v-8" fill="none" stroke-width="8"/>
+  <rect class="accent" x="36" y="22" width="6" height="20"/>
+</svg>

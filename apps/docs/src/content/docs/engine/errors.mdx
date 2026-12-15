@@ -8,23 +8,35 @@ and a message written for developers, not for end users. Do not show the message
 to users, and do not match on it.
 
 ```typescript
+import type { ConstrueFormEngine } from '@construe/engine'
 import { ConstrueFormError } from '@construe/shared'
 
-try {
-  const resolution = await engine.resolveIntent(prompt, { signal })
-} catch (err) {
-  if (err instanceof ConstrueFormError) {
-    switch (err.code) {
-      case 'ABORTED':
-        return // the caller left or superseded the request
-      case 'TIMEOUT':
-        return showRetryMessage()
-      default:
-        logger.error({ code: err.code, err })
-        return showGenericError()
+// Your own UI and logging helpers.
+declare function showRetryMessage(): void
+declare function showGenericError(): void
+declare const logger: { error: (entry: object) => void }
+
+export async function resolve(
+  engine: ConstrueFormEngine,
+  prompt: string,
+  signal: AbortSignal
+) {
+  try {
+    return await engine.resolveIntent(prompt, { signal })
+  } catch (err) {
+    if (err instanceof ConstrueFormError) {
+      switch (err.code) {
+        case 'ABORTED':
+          return // the caller left or superseded the request
+        case 'TIMEOUT':
+          return showRetryMessage()
+        default:
+          logger.error({ code: err.code, err })
+          return showGenericError()
+      }
     }
+    throw err // not ours: a bug or an unexpected runtime error
   }
-  throw err // not ours: a bug or an unexpected runtime error
 }
 ```
 
@@ -117,9 +129,13 @@ code. An error body it cannot read, or a code it does not know, becomes
 `PROVIDER`. A successful response whose shape is wrong becomes `PARSE`. A network
 failure becomes `PROVIDER`.
 
-The sidecar (`@construe/server-http`) adds one transport code of its own: `OVERLOADED`
-with status 503 and `Retry-After: 1`, returned when `CONSTRUE_MAX_CONCURRENT`
-requests are already in flight.
+The sidecar (`@construe/server-http`) adds transport codes of its own:
+
+- `OVERLOADED`, status 503 with `Retry-After: 1`, when `CONSTRUE_MAX_CONCURRENT`
+  requests are already in flight;
+- `UNAUTHORIZED`, status 401 with `WWW-Authenticate: Bearer`, for a missing or
+  wrong bearer token;
+- `NOT_FOUND`, status 404, for any path other than the intent route and `/health`.
 
 Errors thrown by your own server code, for example by an `authorize` hook, are
 reported separately as `UNAUTHORIZED` or `INTERNAL` and are not engine codes.

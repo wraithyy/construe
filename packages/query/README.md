@@ -19,8 +19,9 @@ parameterized SQL query.
 
 **Implemented.** `createConstrueQuery` resolves natural language into a validated
 `QuerySpec` by reusing `@construe/engine` end-to-end. The pure appliers
-(`applyToArray`, `toPredicate`, `toSorter`, `toTanStackTableState`, `toAgGridFilterModel`,
-`toSQL`, `toURLSearchParams`) are fully functional.
+(`applyToArray`, `toPredicate`, `toSorter`, `toSQL`) are fully functional.
+Integration-specific projections (TanStack Table, AG Grid, URL params) are
+documented recipes you copy into your app, not library code.
 
 ### How it reuses the engine
 
@@ -60,9 +61,22 @@ clause must pass a whitelist:
 - **sort** — kept only when the field is `sortable !== false` and `direction`
   is `asc`/`desc`.
 - **limits** — at most 20 filters and 5 sort directives are kept; `date` values must be strict ISO 8601.
-- **confidence** — carried through from the parsed envelope, clamped to `0..1`.
+- **confidence** — carried through from the parsed envelope, clamped to `0..1`
+  (capped at `0.5` when any clause was dropped).
 
-Invalid clauses are **dropped silently** (best-effort), never thrown on.
+Invalid clauses are dropped (best-effort), never thrown on, but not silently:
+`QuerySpec.dropped` lists each one as `{ kind: "filter" | "sort", reason, field? }`
+with `reason` one of `invalid_clause`, `unknown_field`, `operator_not_allowed`,
+`invalid_value`, `invalid_direction`, `limit_exceeded`. It is omitted when nothing
+was dropped and is never written to URLs.
+
+```ts
+const spec = await engine.parse("shipped orders over 100");
+// { filters: [{ field: "total", operator: "gt", value: 100 }], confidence: 0.5,
+//   dropped: [{ kind: "filter", reason: "invalid_value", field: "status" }] }
+if (spec.dropped) showWarning("Part of your query could not be applied");
+```
+
 `toSQL` adds defense-in-depth: values always go into `params` (never
 interpolated), every parameter must be a scalar, and identifiers are validated against
 `/^[A-Za-z_][A-Za-z0-9_]*$/` and quoted, throwing on anything else.
@@ -82,7 +96,7 @@ interface QueryField extends BaseField {
 type QueryModel<TSchema> = Model<TSchema, QueryField>;
 ```
 
-`@construe/form` does the exact same thing with a `FormField`. One `Model`
+`@construe/form` does the exact same thing with a `FieldDefinition`. One `Model`
 contract, two domains.
 
 ## Public API
@@ -93,12 +107,45 @@ createConstrueQuery(config): ConstrueQueryEngine            // parse(input, { si
 
 // pure appliers — turn a validated spec into an executable artifact
 applyToArray<T>(rows: T[], spec: QuerySpec): T[]         // immutable filter + sort
-toTanStackTableState(spec: QuerySpec): TanStackTableState // { columnFilters, sorting }
-toAgGridFilterModel(spec: QuerySpec): AgGridState        // { filterModel, sortModel }
+toPredicate<T>(spec: QuerySpec): (row: T) => boolean
+toSorter<T>(spec: QuerySpec): (a: T, b: T) => number
 toSQL(spec: QuerySpec, opts?): { text, params }          // parameterized, injection-safe
-toURLSearchParams(spec: QuerySpec): URLSearchParams      // shareable filter URLs
-fromURLSearchParams(input, model): QuerySpec             // parse back, whitelist-validated; model required
+
+// whitelist gate for any untrusted spec-shaped value (URL, request body, storage)
+validateQuerySpec(raw: unknown, model: QueryModel): QuerySpec
+
+// several models: resolve() also reports which model matched the input
+engine.resolve(input, options?): Promise<QueryResolution>   // { modelId, spec }
 ```
+
+### Several models
+
+Pass `models` instead of `model` (not both) to let the provider pick the table the
+input is about. `engine.resolve()` returns `{ modelId, spec }`, with the spec
+validated against that model. With one model, `parse()` is enough.
+
+### Re-validating a spec you did not get from the model
+
+`validateQuerySpec` applies the same field / operator / type whitelist, count
+caps and `dropped` reporting as the resolver. `confidence` is clamped to 0..1
+and defaults to 1; a non-object input yields an empty spec.
+
+```ts
+import { toSQL, validateQuerySpec } from "@construe/query";
+
+// Server: the browser sent a spec, never trust it as-is.
+app.post("/orders/search", (req, res) => {
+  const spec = validateQuerySpec(req.body.spec, ordersModel);
+  const { text, params } = toSQL(spec, { table: "orders" });
+  res.json(db.query(text, params));
+});
+```
+
+### Recipes
+
+Copy-paste projections (each ends in the safe path through `validateQuerySpec`
+where input is untrusted): TanStack Table `/query/appliers/to-tanstack-table/`,
+AG Grid `/query/appliers/to-ag-grid/`, URL params `/query/appliers/to-url-params/`.
 
 ### Core types
 
@@ -107,16 +154,21 @@ fromURLSearchParams(input, model): QuerySpec             // parse back, whitelis
 - `QueryModel<TSchema> = Model<TSchema, QueryField>`.
 - `QueryFilter` — `{ field, operator, value }`.
 - `QuerySort` — `{ field, direction }`.
-- `QuerySpec` — `{ filters, sort?, confidence }`.
+- `QuerySpec` — `{ filters, sort?, confidence, dropped? }`; `dropped` lists rejected clauses as `DroppedClause`.
+- `QueryResolution` — `{ modelId, spec }`, returned by `engine.resolve()`.
 
 ## Usage
 
 ```ts
+// Server only: the provider holds the API key.
 import { createConstrueQuery, applyToArray, toSQL } from "@construe/query";
 import { openaiProvider } from "@construe/provider-openai";
 
+const apiKey = process.env.OPENAI_API_KEY;
+if (!apiKey) throw new Error("OPENAI_API_KEY is not set");
+
 const ordersQuery = createConstrueQuery({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
+  provider: openaiProvider({ apiKey }),
   model: {
     id: "orders",
     label: "Orders",

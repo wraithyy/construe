@@ -22,16 +22,17 @@ options. Pass the engine to the component, not to `createConstrueForm`.
 Requires TanStack Form 1.x (`@tanstack/react-form >=1.0.0`).
 
 ```bash
-pnpm add @construe/adapter-tanstack-form @tanstack/react-form
+pnpm add @construe/adapter-tanstack-form @tanstack/react-form @construe/client
 ```
 
 ```tsx
-import { createConstrueForm } from '@construe/engine'
+import { createClientConstrueForm } from '@construe/client'
 import { TanStackConstrueForm } from '@construe/adapter-tanstack-form'
-import { openaiProvider } from '@construe/provider-openai'
 
-const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+// The browser calls your server route, which holds the provider key.
+// Keep API Key Server-Side: /deploy/server-side-key/
+const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
   models: [myModel],
 })
 
@@ -49,23 +50,24 @@ export default function App() {
 For a custom layout, use the hook `useTanStackConstrueForm(engine, options?)`. It
 returns the TanStack `form` instance together with the Construe state: `status`,
 `resolution`, `model`, `hiddenFields`, `requiredFields`, `fieldErrors`,
-`formErrors`, `submitError`, `isSubmitting`, `error`, `resolve(prompt, options?)`, `reset()` and
-`clearFieldError(fieldId)`. Its `options` are `labels`, `onSubmit`
+`formErrors`, `submitError`, `isSubmitting`, `error`, `resolve(prompt, options?)`,
+`refine(prompt, options?)`, `reset()` and `clearFieldError(fieldId)`. Its `options` are `labels`, `onSubmit`
 and `onSubmitError`.
 
 ## React Hook Form
 
 ```bash
-pnpm add @construe/adapter-react-hook-form react-hook-form
+pnpm add @construe/adapter-react-hook-form react-hook-form @construe/client
 ```
 
 ```tsx
-import { createConstrueForm } from '@construe/engine'
+import { createClientConstrueForm } from '@construe/client'
 import { RHFConstrueForm } from '@construe/adapter-react-hook-form'
-import { openaiProvider } from '@construe/provider-openai'
 
-const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+// The browser calls your server route, which holds the provider key.
+// Keep API Key Server-Side: /deploy/server-side-key/
+const engine = createClientConstrueForm({
+  endpoint: '/api/intent',
   models: [myModel],
 })
 
@@ -104,6 +106,7 @@ defaults, and the prop wins over them. Each component receives:
 one page. `id` is.
 
 ```tsx
+import { ConstrueForm } from '@construe/form'
 import type { FieldComponents } from '@construe/form'
 
 const components: FieldComponents = {
@@ -126,7 +129,9 @@ const components: FieldComponents = {
   ),
 }
 
-<ConstrueForm engine={engine} components={components} />
+export function Page() {
+  return <ConstrueForm engine={engine} components={components} />
+}
 ```
 
 The error message is rendered by the form, under your component, so do not draw

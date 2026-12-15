@@ -1,39 +1,58 @@
 ---
-title: toTanStackTableState
-description: Project a validated QuerySpec onto the controlled TanStack Table state — { columnFilters, sorting } — so a natural-language query can drive a table directly.
+title: TanStack Table recipe
+description: Copy-paste recipe that projects a validated QuerySpec onto TanStack Table's columnFilters and sorting state. It is a recipe for your project, not an export of @construe/query.
 ---
 
-`toTanStackTableState` maps a [`QuerySpec`](/query/appliers/) onto the subset of TanStack Table
-controlled state that filtering and sorting need, so a natural-language query can
-drive a `<table>` directly.
+This page is a **recipe to copy into your project**, not an export of
+`@construe/query`. The package does not ship a TanStack Table projection. Copy the
+code below into a file of your own (this page uses `query-recipes.ts`) and adjust it
+to your columns. The function maps a [`QuerySpec`](/query/appliers/) onto the
+controlled state that TanStack Table's filtering and sorting need, so a
+natural-language query can drive a `<table>` directly.
 
 ```ts
-toTanStackTableState(spec: QuerySpec): TanStackTableState
+import type { QuerySpec } from "@construe/query";
 
-interface TanStackTableState {
-  columnFilters: TanStackColumnFilter[]  // { id, value }
-  sorting: TanStackSort[]                // { id, desc }
+// Assignable to TanStack Table's ColumnFiltersState and SortingState.
+export function toTanStackTableState(spec: QuerySpec) {
+  return {
+    columnFilters: spec.filters.map((f) => ({
+      id: f.field,
+      // Bare value for the built-in equality filterFn; other operators are
+      // wrapped so a custom filterFn can read them.
+      value:
+        f.operator === "eq" ? f.value : { operator: f.operator, value: f.value },
+    })),
+    sorting: (spec.sort ?? []).map((s) => ({
+      id: s.field,
+      desc: s.direction === "desc",
+    })),
+  };
 }
 ```
 
 ## Output shape
 
-- **`columnFilters`** — one entry per `QueryFilter`, as `{ id: field, value }`.
-- **`sorting`** — one entry per `QuerySort`, as `{ id: field, desc }`, where
-  `desc` is `true` when the spec's `direction` is `'desc'`.
+- **`columnFilters`** — one entry per filter, as `{ id: field, value }`.
+- **`sorting`** — one entry per sort directive, as `{ id: field, desc }`, where
+  `desc` is `true` when the direction is `'desc'`.
+
+The result is assignable to TanStack Table's `ColumnFiltersState` and `SortingState`.
 
 ### eq passes a bare value; everything else is wrapped
 
-For an `eq` filter, the **bare value** is passed through so TanStack Table's
-default equality `filterFn` works out of the box. For any other operator
-(`gt`, `lt`, `between`, `contains`, …) the value is wrapped as
-`{ operator, value }` so a **custom `filterFn`** can read the intended operator.
+For an `eq` filter, the **bare value** is passed through so TanStack Table's default
+equality `filterFn` works out of the box. For any other operator (`gt`, `lt`,
+`between`, `contains`, …) the value is wrapped as `{ operator, value }` so a
+**custom `filterFn`** can read the intended operator.
 
 ## Worked example
 
 Given a spec for _"orders over $100, shipped, newest first"_:
 
 ```ts
+import type { QuerySpec } from '@construe/query'
+
 const spec = {
   filters: [
     { field: 'total', operator: 'gt', value: 100 },
@@ -41,13 +60,13 @@ const spec = {
   ],
   sort: [{ field: 'createdAt', direction: 'desc' }],
   confidence: 0.91,
-}
+} satisfies QuerySpec
 ```
 
-Project it:
+Project it, importing the recipe from your copy:
 
 ```ts
-import { toTanStackTableState } from '@construe/query'
+import { toTanStackTableState } from './query-recipes'
 
 const { columnFilters, sorting } = toTanStackTableState(spec)
 // columnFilters: [
@@ -97,28 +116,31 @@ const operatorFilter: FilterFn<Row> = (row, columnId, filterValue) => {
 ## Works with Material React Table
 
 [Material React Table](https://www.material-react-table.com/) (MRT) is built on
-TanStack Table v8 and consumes the same `{ columnFilters, sorting }` state, so
-`toTanStackTableState`'s output drops straight into MRT's `state` (or
-`initialState`) — no transformation needed. The same custom-`filterFn` caveat
-applies for the wrapped non-`eq` operators.
+TanStack Table v8 and consumes the same `{ columnFilters, sorting }` state, so the
+recipe's output drops straight into MRT's `state`. The same custom-`filterFn` caveat
+applies to the wrapped non-`eq` operators.
 
 ```tsx
 import { MaterialReactTable } from 'material-react-table'
-import { toTanStackTableState } from '@construe/query'
+import { toTanStackTableState } from './query-recipes'
 
-const { columnFilters, sorting } = toTanStackTableState(spec)
+export function OrdersTable({ spec }: { spec: QuerySpec }) {
+  const { columnFilters, sorting } = toTanStackTableState(spec)
 
-<MaterialReactTable
-  columns={columns}
-  data={data}
-  state={{ columnFilters, sorting }}
-/>
+  return (
+    <MaterialReactTable
+      columns={columns}
+      data={data}
+      state={{ columnFilters, sorting }}
+    />
+  )
+}
 ```
 
 ## See also
 
 - [`applyToArray`](/query/appliers/apply-to-array/) — apply the same spec directly to an array.
-- [`toAgGridFilterModel`](/query/appliers/to-ag-grid/) — drive an AG Grid table.
+- [AG Grid recipe](/query/appliers/to-ag-grid/) — drive an AG Grid table.
 - [`toSQL`](/query/appliers/to-sql/) — push the spec to a database.
-- [`toURLSearchParams`](/query/appliers/to-url-params/) — shareable filter URLs.
+- [URL params recipe](/query/appliers/to-url-params/) — shareable filter URLs.
 - [Query Playground](/query/playground/) — try it live, offline.

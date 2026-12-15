@@ -1,18 +1,79 @@
 ---
-title: toAgGridFilterModel
-description: Project a validated QuerySpec onto AG Grid's controlled state — { filterModel, sortModel } — so a natural-language query can drive an AG Grid table directly.
+title: AG Grid recipe
+description: Copy-paste recipe that projects a validated QuerySpec onto AG Grid's filterModel and sortModel. It is a recipe for your project, not an export of @construe/query.
 ---
 
-`toAgGridFilterModel` maps a [`QuerySpec`](/query/appliers/) onto
-[AG Grid](https://www.ag-grid.com/)'s controlled `{ filterModel, sortModel }`
-state, so a natural-language query can drive an `<AgGridReact>` directly.
+This page is a **recipe to copy into your project**, not an export of
+`@construe/query`. The package does not ship an AG Grid projection. Copy the code
+below into a file of your own (this page uses `query-recipes.ts`) and adjust it to
+your columns. The function maps a [`QuerySpec`](/query/appliers/) onto AG Grid's
+controlled `{ filterModel, sortModel }` state, so a natural-language query can drive
+an `<AgGridReact>` directly.
 
 ```ts
-toAgGridFilterModel(spec: QuerySpec): AgGridState
+import type { QueryFilter, QuerySpec } from "@construe/query";
 
-interface AgGridState {
-  filterModel: Record<string, AgGridFilter>   // keyed by column field
-  sortModel: { colId: string; sort: 'asc' | 'desc' }[]
+type AgFilter =
+  | { filterType: "text"; type: string; filter: unknown }
+  | { filterType: "number"; type: string; filter: unknown; filterTo?: unknown }
+  | { filterType: "set"; values: unknown[] };
+
+const NUMBER_TYPES = {
+  gt: "greaterThan",
+  gte: "greaterThanOrEqual",
+  lt: "lessThan",
+  lte: "lessThanOrEqual",
+} as const;
+
+function toAgFilter({ operator, value }: QueryFilter): AgFilter | undefined {
+  switch (operator) {
+    case "contains":
+    case "startsWith":
+      return { filterType: "text", type: operator, filter: value };
+    case "eq":
+    case "neq": {
+      const type = operator === "eq" ? "equals" : "notEqual";
+      return {
+        filterType: typeof value === "number" ? "number" : "text",
+        type,
+        filter: value,
+      };
+    }
+    case "gt":
+    case "gte":
+    case "lt":
+    case "lte":
+      return {
+        filterType: "number",
+        type: NUMBER_TYPES[operator],
+        filter: value,
+      };
+    case "between":
+      return Array.isArray(value) && value.length === 2
+        ? { filterType: "number", type: "inRange", filter: value[0], filterTo: value[1] }
+        : undefined;
+    case "in":
+      return { filterType: "set", values: Array.isArray(value) ? value : [] };
+    default:
+      return undefined;
+  }
+}
+
+// A column holds one filter, so the last clause for a field wins.
+export function toAgGridFilterModel(spec: QuerySpec) {
+  // Null prototype keeps a field named "__proto__" a plain key.
+  const filterModel: Record<string, AgFilter> = Object.create(null);
+  for (const filter of spec.filters) {
+    const entry = toAgFilter(filter);
+    if (entry) {
+      filterModel[filter.field] = entry;
+    }
+  }
+  const sortModel = (spec.sort ?? []).map((s) => ({
+    colId: s.field,
+    sort: s.direction,
+  }));
+  return { filterModel, sortModel };
 }
 ```
 
@@ -20,7 +81,7 @@ interface AgGridState {
 
 - **`filterModel`** — an object keyed by `filter.field`. Each value is AG Grid's
   per-column filter model: a **text**, **number**, or **set** filter variant.
-- **`sortModel`** — one entry per `QuerySort`, as `{ colId, sort }`.
+- **`sortModel`** — one entry per sort directive, as `{ colId, sort }`.
 
 ### Operator → AG Grid filter mapping
 
@@ -42,16 +103,18 @@ produces a number filter, anything else a text filter.
 
 ### One filter per field
 
-AG Grid's `filterModel` is **keyed by column**, so it can hold at most **one
-clause per field**. If a spec contains two filters targeting the same field, the
-**last one wins** (this is rare and is an accepted limitation). Values that can't
-be represented — e.g. a `between` without a 2-tuple — are dropped from the model.
+AG Grid's `filterModel` is **keyed by column**, so it can hold at most **one clause
+per field**. If a spec contains two filters targeting the same field, the **last one
+wins**. Values that cannot be represented, such as a `between` without a 2-tuple, are
+dropped from the model.
 
 ## Worked example
 
 Given a spec for _"products under $50, in the 'audio' category, A→Z by name"_:
 
 ```ts
+import type { QuerySpec } from '@construe/query'
+
 const spec = {
   filters: [
     { field: 'price', operator: 'lt', value: 50 },
@@ -59,13 +122,13 @@ const spec = {
   ],
   sort: [{ field: 'name', direction: 'asc' }],
   confidence: 0.9,
-}
+} satisfies QuerySpec
 ```
 
-Project it:
+Project it, importing the recipe from your copy:
 
 ```ts
-import { toAgGridFilterModel } from '@construe/query'
+import { toAgGridFilterModel } from './query-recipes'
 
 const { filterModel, sortModel } = toAgGridFilterModel(spec)
 // filterModel: {
@@ -87,38 +150,44 @@ toAgGridFilterModel({
 
 ## Wiring into AgGridReact
 
-Apply the projected state through the grid API once the grid is ready:
+Apply the projected state through the grid API. Apply it both when the grid becomes
+ready and whenever `spec` changes, because the grid is not re-rendered for you.
 
 ```tsx
+import { useEffect, useRef } from 'react'
 import { AgGridReact } from 'ag-grid-react'
 import type { GridApi, GridReadyEvent } from 'ag-grid-community'
-import { toAgGridFilterModel } from '@construe/query'
+import type { QuerySpec } from '@construe/query'
+import { toAgGridFilterModel } from './query-recipes'
 
-function ProductsGrid({ spec }) {
+function applySpec(api: GridApi, spec: QuerySpec) {
+  const { filterModel, sortModel } = toAgGridFilterModel(spec)
+  api.setFilterModel(filterModel)
+  api.applyColumnState({ state: sortModel, defaultState: { sort: null } })
+}
+
+export function ProductsGrid({ spec }: { spec: QuerySpec }) {
   const apiRef = useRef<GridApi | null>(null)
 
-  const apply = (api: GridApi) => {
-    const { filterModel, sortModel } = toAgGridFilterModel(spec)
-    api.setFilterModel(filterModel)
-    api.applyColumnState({
-      state: sortModel.map((s) => ({ colId: s.colId, sort: s.sort })),
-      defaultState: { sort: null },
-    })
-  }
+  useEffect(() => {
+    if (apiRef.current) applySpec(apiRef.current, spec)
+  }, [spec])
 
   const onGridReady = (e: GridReadyEvent) => {
     apiRef.current = e.api
-    apply(e.api)
+    applySpec(e.api, spec)
   }
 
   return <AgGridReact columnDefs={columns} rowData={rows} onGridReady={onGridReady} />
 }
 ```
 
+`columns` and `rows` are your own column definitions and data.
+
 ## See also
 
-- [`toTanStackTableState`](/query/appliers/to-tanstack-table/) — drive a TanStack Table (and Material React Table).
+- [TanStack Table recipe](/query/appliers/to-tanstack-table/) — drive a TanStack Table (and Material React Table).
 - [`applyToArray`](/query/appliers/apply-to-array/) — apply the same spec directly to an array.
 - [`toSQL`](/query/appliers/to-sql/) — push the spec to a database.
-- [`toURLSearchParams`](/query/appliers/to-url-params/) — shareable filter URLs.
+- [URL params recipe](/query/appliers/to-url-params/) — shareable filter URLs.
 - [Query Playground](/query/playground/) — try it live, offline.

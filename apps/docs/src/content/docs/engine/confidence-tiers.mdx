@@ -43,7 +43,7 @@ reason is recorded in `attempts`:
 | `error` | The provider threw: network failure, HTTP error, or `TIMEOUT` after its retries |
 | `parse` | The output is not a valid envelope (`PARSE`) |
 | `unknown_model` | The envelope names a model that is not registered (`UNKNOWN_MODEL`) |
-| `validation` | `values` do not match the model's schema |
+| `validation` | a value the AI produced does not match the model's schema (a missing required field does not count) |
 | `low_confidence` | `confidence` is below the tier's `threshold` |
 
 A caller abort is never escalated: when the `signal` passed to `resolveIntent`
@@ -52,12 +52,15 @@ fires, the call rejects with `ABORTED` at once.
 The **final** tier has no next tier to fall back to, so its outcome is final:
 
 - a provider error or parse failure is thrown to the caller;
-- a result below its threshold is accepted (a final tier has no threshold);
+- a result is accepted even when its confidence is below the final tier's
+  `threshold`. A `threshold` on the final tier is allowed and ignored;
 - a schema mismatch is returned with `validationIssues` set.
 
-Escalation does not depend on the wording of the model's reply. It uses only the
-envelope's `confidence`, the schema check and the provider's own success or
-failure.
+Escalation does not depend on the wording of the model's reply. The confidence
+check uses the lower of the envelope's `confidence` and the confidence the provider
+reports itself. The Vercel provider lowers its reported confidence after a
+non-`stop` finish reason or any warning. Escalation also uses the schema check and
+the provider's own success or failure.
 
 ## Reading the trace
 

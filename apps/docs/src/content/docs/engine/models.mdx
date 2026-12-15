@@ -85,7 +85,9 @@ on the model and on fields, and list the allowed values with `options`.
 ## How values are validated
 
 After the AI replies, the engine validates `values` against `schema`. A value
-that fails validation makes the tier fail, so a non-final tier escalates. On the
+the AI produced that fails validation makes the tier fail, so a non-final tier
+escalates. A required field the user simply did not mention does not: it is
+reported in `validationIssues` but never triggers escalation. On the
 final tier, the resolution is returned with `validationIssues` set and the raw
 values. Hidden fields are removed from submitted values by the form, not by the
 engine.

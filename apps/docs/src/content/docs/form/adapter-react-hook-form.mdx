@@ -111,7 +111,14 @@ Points to keep in mind when you write your own layout:
 | `labels` | `Partial<ConstrueFormLabels>` | Overrides for the built-in strings |
 | `onSubmit` | `(values) => void \| Promise<void>` | Receives validated visible values |
 | `onSubmitError` | `(error) => void` | Called when `onSubmit` rejects |
-| `prompt` | `string` | Resolved once on mount |
+| `prompt` | `string` | Controlled mode: resolved when it changes, no intent input rendered. Leave it out to show the built-in intent input |
 
 The hook `useRHFConstrueForm(engine, options?)` accepts `labels`, `onSubmit` and
-`onSubmitError`.
+`onSubmitError`. It returns `resolve(prompt, options?)` (replaces all values)
+and `refine(prompt, options?)`, which sends the form's current visible values as
+`context` and merges the result over them when the model is unchanged. Over
+`@construe/client` the server needs `allowClientContext` for the model to see
+those values.
+
+`<RHFConstrueForm />` renders the intent input when `prompt` is undefined and
+uses the `promptLabel`, `promptPlaceholder` and `promptSubmit` labels.

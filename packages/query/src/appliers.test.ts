@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  applyToArray,
-  toAgGridFilterModel,
-  toPredicate,
-  toSorter,
-  toSQL,
-  toTanStackTableState,
-} from "./appliers.js";
+import { applyToArray, toPredicate, toSorter, toSQL } from "./appliers.js";
 import type { QuerySpec } from "./types.js";
 
 const INVALID_IDENTIFIER_RE = /invalid SQL identifier/;
@@ -316,146 +309,6 @@ describe("toSorter", () => {
   });
 });
 
-describe("toTanStackTableState", () => {
-  it("maps eq filters to bare values and others to wrapped operator objects", () => {
-    const spec: QuerySpec = {
-      filters: [
-        { field: "status", operator: "eq", value: "open" },
-        { field: "total", operator: "gt", value: 100 },
-      ],
-      sort: [{ field: "createdAt", direction: "desc" }],
-      confidence: 1,
-    };
-    expect(toTanStackTableState(spec)).toEqual({
-      columnFilters: [
-        { id: "status", value: "open" },
-        { id: "total", value: { operator: "gt", value: 100 } },
-      ],
-      sorting: [{ id: "createdAt", desc: true }],
-    });
-  });
-});
-
-describe("toAgGridFilterModel", () => {
-  it("maps text-ish operators to text filters", () => {
-    expect(
-      toAgGridFilterModel({
-        filters: [{ field: "status", operator: "contains", value: "hip" }],
-        confidence: 1,
-      }).filterModel
-    ).toEqual({
-      status: { filterType: "text", type: "contains", filter: "hip" },
-    });
-    expect(
-      toAgGridFilterModel({
-        filters: [{ field: "status", operator: "startsWith", value: "can" }],
-        confidence: 1,
-      }).filterModel
-    ).toEqual({
-      status: { filterType: "text", type: "startsWith", filter: "can" },
-    });
-  });
-
-  it("infers text vs number filterType for eq/neq from value typeof", () => {
-    expect(
-      toAgGridFilterModel({
-        filters: [{ field: "status", operator: "eq", value: "open" }],
-        confidence: 1,
-      }).filterModel
-    ).toEqual({
-      status: { filterType: "text", type: "equals", filter: "open" },
-    });
-    expect(
-      toAgGridFilterModel({
-        filters: [{ field: "total", operator: "neq", value: 100 }],
-        confidence: 1,
-      }).filterModel
-    ).toEqual({
-      total: { filterType: "number", type: "notEqual", filter: 100 },
-    });
-  });
-
-  it("maps gt/gte/lt/lte to number filters", () => {
-    const spec: QuerySpec = {
-      filters: [
-        { field: "a", operator: "gt", value: 1 },
-        { field: "b", operator: "gte", value: 2 },
-        { field: "c", operator: "lt", value: 3 },
-        { field: "d", operator: "lte", value: 4 },
-      ],
-      confidence: 1,
-    };
-    expect(toAgGridFilterModel(spec).filterModel).toEqual({
-      a: { filterType: "number", type: "greaterThan", filter: 1 },
-      b: { filterType: "number", type: "greaterThanOrEqual", filter: 2 },
-      c: { filterType: "number", type: "lessThan", filter: 3 },
-      d: { filterType: "number", type: "lessThanOrEqual", filter: 4 },
-    });
-  });
-
-  it("maps between to inRange and in to a set filter", () => {
-    expect(
-      toAgGridFilterModel({
-        filters: [{ field: "total", operator: "between", value: [10, 20] }],
-        confidence: 1,
-      }).filterModel
-    ).toEqual({
-      total: {
-        filterType: "number",
-        type: "inRange",
-        filter: 10,
-        filterTo: 20,
-      },
-    });
-    expect(
-      toAgGridFilterModel({
-        filters: [
-          { field: "status", operator: "in", value: ["open", "shipped"] },
-        ],
-        confidence: 1,
-      }).filterModel
-    ).toEqual({
-      status: { filterType: "set", values: ["open", "shipped"] },
-    });
-  });
-
-  it("maps sort to sortModel", () => {
-    expect(
-      toAgGridFilterModel({
-        filters: [],
-        sort: [
-          { field: "total", direction: "asc" },
-          { field: "createdAt", direction: "desc" },
-        ],
-        confidence: 1,
-      }).sortModel
-    ).toEqual([
-      { colId: "total", sort: "asc" },
-      { colId: "createdAt", sort: "desc" },
-    ]);
-  });
-
-  it("keeps the LAST clause when two filters target the same field", () => {
-    const spec: QuerySpec = {
-      filters: [
-        { field: "total", operator: "gt", value: 10 },
-        { field: "total", operator: "lt", value: 100 },
-      ],
-      confidence: 1,
-    };
-    expect(toAgGridFilterModel(spec).filterModel).toEqual({
-      total: { filterType: "number", type: "lessThan", filter: 100 },
-    });
-  });
-
-  it("returns an empty model for an empty spec", () => {
-    expect(toAgGridFilterModel({ filters: [], confidence: 1 })).toEqual({
-      filterModel: {},
-      sortModel: [],
-    });
-  });
-});
-
 describe("toSQL", () => {
   it("builds parameterized postgres SQL with placeholders", () => {
     const spec: QuerySpec = {
@@ -561,16 +414,6 @@ describe("toSQL", () => {
 });
 
 describe("hostile input (review fixes)", () => {
-  it("toAgGridFilterModel keeps a __proto__ field as a plain key", () => {
-    const { filterModel } = toAgGridFilterModel({
-      filters: [{ field: "__proto__", operator: "eq", value: "x" }],
-      confidence: 1,
-    });
-    expect(Object.getPrototypeOf(filterModel)).toBeNull();
-    expect(({} as Record<string, unknown>).filterType).toBeUndefined();
-    expect(Object.keys(filterModel)).toEqual(["__proto__"]);
-  });
-
   it("toSQL rejects non-scalar parameters", () => {
     for (const value of [{ a: 1 }, [{ a: 1 }], ["a", { b: 1 }]]) {
       const operator = Array.isArray(value) ? "in" : "eq";

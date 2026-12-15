@@ -1,24 +1,22 @@
 ---
 title: Appliers overview
-description: A validated QuerySpec is pure data. Appliers turn that spec into an executable artifact — an in-memory array filter, parameterized SQL, or TanStack Table state.
+description: A validated QuerySpec is pure data. Built-in appliers turn it into an in-memory result or parameterized SQL, and recipes project it onto table and URL state.
 ---
 
-`createConstrueQuery(...).parse(input)` returns a validated **`QuerySpec`** — pure
-data, never code:
+`createConstrueQuery(...).parse(input)` returns a validated **`QuerySpec`**, which is
+pure data, never code:
 
 ```ts
 interface QuerySpec {
   filters: QueryFilter[]      // { field, operator, value }
   sort?: QuerySort[]          // { field, direction }
   confidence: number          // 0..1
+  dropped?: DroppedClause[]   // present only when clauses were rejected
 }
 ```
 
-The AI never emits SQL or executable code. That keeps the output
-injection-safe: the model produces only the spec, and a **pure applier** — not
-the model — turns the spec into the artifact you actually run.
-
-Every applier lives in `@construe/query` and takes the same `QuerySpec`:
+The AI never emits SQL or executable code. A pure applier, not the model, turns the
+spec into the artifact you run.
 
 ```ts
 import {
@@ -26,62 +24,86 @@ import {
   toPredicate,
   toSorter,
   toSQL,
-  toTanStackTableState,
-  toAgGridFilterModel,
-  toURLSearchParams,
-  fromURLSearchParams,
+  validateQuerySpec,
 } from '@construe/query'
 ```
 
-## The appliers
+## Built-in appliers
 
-They fall into four groups by the kind of artifact they produce:
+`@construe/query` exports four appliers:
 
-| Group | Applier | Artifact | Use it for |
-| --- | --- | --- | --- |
-| In-memory | [`applyToArray`](/query/appliers/apply-to-array/) | A new, filtered + sorted array | Client-side tables already holding their data |
-| In-memory | [`toPredicate`](/query/appliers/to-predicate/) | A `(row) => boolean` function | Native `Array.prototype.filter`, composing/reusing the match test |
-| In-memory | [`toSorter`](/query/appliers/to-sorter/) | An `(a, b) => number` comparator | Native `Array.prototype.sort`, composing/reusing the ordering |
-| Table UI | [`toTanStackTableState`](/query/appliers/to-tanstack-table/) | `{ columnFilters, sorting }` | Driving a TanStack Table (and Material React Table) |
-| Table UI | [`toAgGridFilterModel`](/query/appliers/to-ag-grid/) | `{ filterModel, sortModel }` | Driving an AG Grid table |
-| Backend | [`toSQL`](/query/appliers/to-sql/) | `{ text, params }` parameterized SQL | Server-backed queries against a real database |
-| URL | [`toURLSearchParams`](/query/appliers/to-url-params/) | A `URLSearchParams` (round-trips) | Shareable, bookmarkable filter URLs |
+| Applier | Artifact | Use it for |
+| --- | --- | --- |
+| [`applyToArray`](/query/appliers/apply-to-array/) | A new, filtered and sorted array | Client-side tables that already hold their rows |
+| [`toPredicate`](/query/appliers/to-predicate/) | A `(row) => boolean` function | Native `Array.prototype.filter`, reusing the match test |
+| [`toSorter`](/query/appliers/to-sorter/) | An `(a, b) => number` comparator | Native `Array.prototype.sort`, reusing the ordering |
+| [`toSQL`](/query/appliers/to-sql/) | `{ text, params }`, parameterized | Server-backed queries against a real database |
 
-Each detail page below covers the full signature, semantics, and a concrete
-worked example.
+- **[`applyToArray`](/query/appliers/apply-to-array/)** — immutable filter and sort.
+  It composes `toPredicate` and `toSorter`: `[...rows].filter(toPredicate(spec)).sort(toSorter(spec))`.
+- **[`toPredicate`](/query/appliers/to-predicate/)** and **[`toSorter`](/query/appliers/to-sorter/)** —
+  the filter and ordering primitives, for reuse with native array methods.
+- **[`toSQL`](/query/appliers/to-sql/)** — values go into `params`; identifiers are
+  validated and quoted, for postgres, mysql and sqlite.
 
-**In-memory** — operate directly on JS arrays:
+## Recipes
 
-- **[`applyToArray`](/query/appliers/apply-to-array/)** — in-memory filter + sort,
-  immutable. Composes `toPredicate` (filter) + `toSorter` (order):
-  `[...rows].filter(toPredicate(spec)).sort(toSorter(spec))`.
-- **[`toPredicate`](/query/appliers/to-predicate/)** — a reusable JS filter predicate
-  for `rows.filter(toPredicate(spec))`; the filter primitive `applyToArray`
-  builds on.
-- **[`toSorter`](/query/appliers/to-sorter/)** — a reusable multi-key comparator for
-  `rows.sort(toSorter(spec))`; the ordering primitive `applyToArray` builds on.
+Recipes are not exports. Each is a short function you copy into your project and
+adjust. The code is written against the package's exported types.
 
-**Table UIs** — controlled state for data-grid libraries:
+| Recipe | Projects onto | Use it for |
+| --- | --- | --- |
+| [TanStack Table](/query/appliers/to-tanstack-table/) | `{ columnFilters, sorting }` | TanStack Table and Material React Table |
+| [AG Grid](/query/appliers/to-ag-grid/) | `{ filterModel, sortModel }` | AG Grid |
+| [URL params](/query/appliers/to-url-params/) | `URLSearchParams`, and back | Shareable, bookmarkable filter links |
 
-- **[`toTanStackTableState`](/query/appliers/to-tanstack-table/)** — controlled
-  TanStack Table `{ columnFilters, sorting }` state (also drives Material React
-  Table, built on TanStack Table).
-- **[`toAgGridFilterModel`](/query/appliers/to-ag-grid/)** — AG Grid
-  `{ filterModel, sortModel }` state.
+## Re-validating untrusted specs
 
-**Backend** — push the query to a database:
+A spec that did not come from the model's own resolution, such as a request body,
+a URL or storage, must pass through `validateQuerySpec(raw, model)` before any
+applier sees it. It applies the resolver's field, operator and value whitelist and
+its caps, and reports rejected clauses in `dropped`. Confidence defaults to `1`
+because no model was involved.
 
-- **[`toSQL`](/query/appliers/to-sql/)** — parameterized, injection-safe SQL across
-  postgres / mysql / sqlite.
+```ts
+import { toSQL, validateQuerySpec } from '@construe/query'
 
-**URL** — shareable, bookmarkable filter links:
+// ordersModel is the same QueryModel passed to createConstrueQuery.
+export async function searchOrders(rawSpec: unknown) {
+  const spec = validateQuerySpec(rawSpec, ordersModel)
+  const { text, params } = toSQL(spec, { table: 'orders', dialect: 'postgres' })
+  return db.query(text, params) // db is your database client
+}
+```
 
-- **[`toURLSearchParams`](/query/appliers/to-url-params/)** — encode a spec into URL
-  query params; `fromURLSearchParams(input, model)` parses them back with
-  whitelist validation (safe for untrusted URLs).
+The browser sends the spec, the server re-validates it, and only then does `toSQL`
+build the statement. The whitelist limits which fields and operators can be used. It
+does not authorize the request, so add tenant or row-level restrictions in your
+server code.
+
+## Reporting dropped clauses
+
+`dropped` lists the clauses that the model produced but the whitelist rejected. It is
+omitted when nothing was dropped. When it is present, `confidence` is capped at 0.5.
+Each entry has a `kind` (`"filter"` or `"sort"`), a closed `reason`, and an optional
+`field`. Use them to tell the user what was ignored:
+
+```ts
+const spec = await ordersQuery.parse(input)
+
+if (spec.dropped !== undefined) {
+  // field is model output: render it as text, never as HTML.
+  const ignored = spec.dropped.map((d) => d.field ?? `a ${d.kind} clause`)
+  notify(`Part of your query could not be applied: ${ignored.join(', ')}`)
+}
+```
+
+The `reason` values are `invalid_clause`, `unknown_field`, `operator_not_allowed`,
+`invalid_value`, `invalid_direction` and `limit_exceeded`. Map them to your own
+messages if the field name is not enough.
 
 ## See it run
 
-Try every applier live in the [Query Playground](/query/playground/) — Mock
-mode runs fully offline, no API key required. For an end-to-end walkthrough see
+Try every applier live in the [Query Playground](/query/playground/). Mock mode runs
+fully offline, no API key required. For an end-to-end walkthrough see
 [Example: Product Search](/query/product-search/).

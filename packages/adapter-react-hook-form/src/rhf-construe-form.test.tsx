@@ -343,3 +343,51 @@ describe("RHFConstrueForm number input, payload and form errors", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });
+
+describe("RHFConstrueForm intent input and refine", () => {
+  it("resolves typed text, then refines keeping edited and untouched values", async () => {
+    const resolveIntent = vi
+      .fn()
+      .mockResolvedValueOnce(mockResolution)
+      .mockResolvedValueOnce({
+        ...mockResolution,
+        values: { description: "water damage" },
+      });
+    const engine = makeEngine({ resolveIntent });
+    render(<RHFConstrueForm engine={engine} />);
+    const input = screen.getByLabelText("Describe what you need");
+    await userEvent.type(input, "file a claim{Enter}");
+    await screen.findByTestId("rhf-construe-form");
+
+    const email = screen.getByLabelText("Email") as HTMLInputElement;
+    await userEvent.clear(email);
+    await userEvent.type(email, "new@example.com");
+
+    await userEvent.type(
+      screen.getByLabelText("Describe what you need"),
+      "it was water damage{Enter}"
+    );
+    await waitFor(() => {
+      expect(
+        (screen.getByLabelText("Description") as HTMLTextAreaElement).value
+      ).toBe("water damage");
+    });
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe(
+      "new@example.com"
+    );
+    expect((screen.getByLabelText("Full Name") as HTMLInputElement).value).toBe(
+      mockResolution.values.name
+    );
+    expect(resolveIntent.mock.calls[1]?.[1]).toMatchObject({
+      context: {
+        currentModelId: "claim",
+        currentValues: { email: "new@example.com" },
+      },
+    });
+  });
+
+  it("renders no input in controlled mode", () => {
+    render(<RHFConstrueForm engine={makeEngine()} prompt="" />);
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+});

@@ -18,6 +18,8 @@ export type {
 } from "./field-frame.js";
 export { FieldFrame } from "./field-frame.js";
 export { FieldRenderer } from "./field-renderer.js";
+export type { IntentInputProps } from "./intent-input.js";
+export { IntentInput } from "./intent-input.js";
 export type { ConstrueFormLabels } from "./labels.js";
 export { DEFAULT_LABELS, resolveLabels } from "./labels.js";
 // Form types

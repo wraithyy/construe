@@ -15,19 +15,22 @@ Requires TanStack Form 1.x (`@tanstack/react-form >=1.0.0`). 0.x is no longer su
 ## Usage
 
 ```tsx
+import type { ConstrueFormEngine } from "@construe/engine";
 import { TanStackConstrueForm } from "@construe/adapter-tanstack-form";
 
-export function MyForm({ engine }) {
+export function MyForm({ engine }: { engine: ConstrueFormEngine }) {
   return <TanStackConstrueForm engine={engine} onSubmit={(values) => save(values)} />;
 }
 ```
+
+Without a `prompt` prop the component shows a labelled intent input (strings: `labels.promptLabel`, `promptPlaceholder`, `promptSubmit`). The first message resolves the form; later messages call `refine`, which sends the current visible values as `context` and merges the result over them when the model is unchanged, so "actually make it Friday" keeps the other fields. Pass `prompt` (even `""`) to control it yourself; no input is rendered then. Over `@construe/client` the server must enable `allowClientContext` for the model to see the current values; the merge works without it.
 
 For a custom layout use the hook, which returns the TanStack `form` instance and the Construe state:
 
 ```tsx
 import { useTanStackConstrueForm } from "@construe/adapter-tanstack-form";
 
-const { form, model, hiddenFields, fieldErrors, resolve } = useTanStackConstrueForm(engine, {
+const { form, model, hiddenFields, fieldErrors, resolve, refine } = useTanStackConstrueForm(engine, {
   onSubmit: save,
 });
 ```
@@ -36,8 +39,8 @@ const { form, model, hiddenFields, fieldErrors, resolve } = useTanStackConstrueF
 
 | Export | Purpose |
 | --- | --- |
-| `TanStackConstrueForm` | Component. Props: `engine`, `components?`, `labels?`, `onSubmit?`, `onSubmitError?`, `prompt?` |
-| `useTanStackConstrueForm(engine, options?)` | Hook. Options: `labels?`, `onSubmit?`, `onSubmitError?` |
+| `TanStackConstrueForm` | Component. Props: `engine`, `components?`, `labels?`, `onSubmit?`, `onSubmitError?`, `prompt?` (controlled mode) |
+| `useTanStackConstrueForm(engine, options?)` | Hook. Options: `labels?`, `onSubmit?`, `onSubmitError?`. Returns `resolve(prompt, { context? })` (replaces all values) and `refine(prompt, { context? })` (merges into the current values) |
 
 ## Peer dependencies
 

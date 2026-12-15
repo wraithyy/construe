@@ -5,7 +5,7 @@ import type {
   FieldFrameControlProps,
   FieldOption,
 } from "@construe/form";
-import { FieldFrame, resolveLabels } from "@construe/form";
+import { FieldFrame, IntentInput, resolveLabels } from "@construe/form";
 import type { AnyFieldApi } from "@tanstack/react-form";
 import type { ComponentType, ReactElement } from "react";
 import { useEffect, useId } from "react";
@@ -23,6 +23,10 @@ export interface TanStackConstrueFormProps {
     | undefined;
   /** Called when onSubmit rejects; the form shows a generic message. */
   onSubmitError?: ((error: unknown) => void) | undefined;
+  /**
+   * Controlled mode: resolved whenever it changes and no intent input is
+   * rendered. Leave it undefined to show the built-in intent input.
+   */
   prompt?: string;
 }
 
@@ -233,6 +237,16 @@ function FormField({
   );
 }
 
+/**
+ * Intent-driven form on TanStack Form: shows an intent input (unless `prompt` is set),
+ * resolves it and renders the validated form.
+ *
+ * @example
+ * <TanStackConstrueForm
+ *   engine={engine}
+ *   onSubmit={(values) => save(values)}
+ * />
+ */
 export function TanStackConstrueForm({
   components,
   engine,
@@ -252,6 +266,7 @@ export function TanStackConstrueForm({
     hiddenFields,
     isSubmitting,
     model,
+    refine,
     requiredFields,
     resolution,
     resolve,
@@ -269,28 +284,52 @@ export function TanStackConstrueForm({
     }
   }, [prompt, resolve]);
 
+  // Uncontrolled mode. Rendered in every state so typed text survives loading.
+  const intent =
+    prompt === undefined ? (
+      <IntentInput
+        busy={status === "loading"}
+        labels={labels}
+        onSubmit={(text) => {
+          // refine falls back to resolve while nothing is resolved yet.
+          refine(text).catch(() => undefined);
+        }}
+      />
+    ) : null;
+
   if (status === "loading") {
     return (
-      <div
-        aria-busy="true"
-        data-testid="tanstack-construe-form-loading"
-        role="status"
-      >
-        {labels.loading}
-      </div>
+      <>
+        {intent}
+        <div
+          aria-busy="true"
+          data-testid="tanstack-construe-form-loading"
+          role="status"
+        >
+          {labels.loading}
+        </div>
+      </>
     );
   }
 
   if (status === "error") {
     return (
-      <div data-testid="tanstack-construe-form-error" role="alert">
-        {error}
-      </div>
+      <>
+        {intent}
+        <div data-testid="tanstack-construe-form-error" role="alert">
+          {error}
+        </div>
+      </>
     );
   }
 
   if (!(resolution && model)) {
-    return <div data-testid="tanstack-construe-form-idle" />;
+    return (
+      <>
+        {intent}
+        <div data-testid="tanstack-construe-form-idle" />
+      </>
+    );
   }
 
   // Engine-level components act as defaults; the prop takes priority.
@@ -304,84 +343,87 @@ export function TanStackConstrueForm({
   );
 
   return (
-    // noValidate: our own validation shows accessible, localizable messages.
-    <form
-      aria-busy={isSubmitting}
-      data-testid="tanstack-construe-form"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        form.handleSubmit().catch(() => undefined);
-      }}
-    >
-      {visibleFields.map((fieldDef: FieldDefinition) => {
-        const isRequired = requiredFields.has(fieldDef.id);
+    <>
+      {intent}
+      {/* noValidate: our own validation shows accessible, localizable messages. */}
+      <form
+        aria-busy={isSubmitting}
+        data-testid="tanstack-construe-form"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          form.handleSubmit().catch(() => undefined);
+        }}
+      >
+        {visibleFields.map((fieldDef: FieldDefinition) => {
+          const isRequired = requiredFields.has(fieldDef.id);
 
-        // If a custom component is registered for this field type, use it.
-        const CustomComponent = resolvedComponents[fieldDef.type] as
-          | ComponentType<TanStackFieldComponentProps>
-          | undefined;
+          // If a custom component is registered for this field type, use it.
+          const CustomComponent = resolvedComponents[fieldDef.type] as
+            | ComponentType<TanStackFieldComponentProps>
+            | undefined;
 
-        return (
-          <FieldFrame
-            error={fieldErrors[fieldDef.id]}
-            field={fieldDef}
-            formId={formId}
-            group={
-              CustomComponent === undefined && fieldDef.type === "multiselect"
-            }
-            key={fieldDef.id}
-            required={isRequired}
-          >
-            {(control) => (
-              <form.Field name={fieldDef.id}>
-                {(rawApi) => {
-                  const fieldApi = rawApi as unknown as AnyFieldApi;
-                  if (CustomComponent !== undefined) {
+          return (
+            <FieldFrame
+              error={fieldErrors[fieldDef.id]}
+              field={fieldDef}
+              formId={formId}
+              group={
+                CustomComponent === undefined && fieldDef.type === "multiselect"
+              }
+              key={fieldDef.id}
+              required={isRequired}
+            >
+              {(control) => (
+                <form.Field name={fieldDef.id}>
+                  {(rawApi) => {
+                    const fieldApi = rawApi as unknown as AnyFieldApi;
+                    if (CustomComponent !== undefined) {
+                      return (
+                        <CustomComponent
+                          errorId={control.errorId}
+                          field={fieldDef}
+                          id={control.id}
+                          invalid={control.invalid}
+                          onChange={(val) => {
+                            clearFieldError(fieldDef.id);
+                            fieldApi.handleChange(val as never);
+                          }}
+                          required={isRequired}
+                          value={fieldApi.state.value ?? ""}
+                        />
+                      );
+                    }
                     return (
-                      <CustomComponent
-                        errorId={control.errorId}
-                        field={fieldDef}
-                        id={control.id}
-                        invalid={control.invalid}
-                        onChange={(val) => {
-                          clearFieldError(fieldDef.id);
-                          fieldApi.handleChange(val as never);
-                        }}
-                        required={isRequired}
-                        value={fieldApi.state.value ?? ""}
+                      <FormField
+                        clearFieldError={clearFieldError}
+                        control={control}
+                        fieldApi={fieldApi}
+                        fieldDef={fieldDef}
+                        isRequired={isRequired}
+                        selectPlaceholder={labels.selectPlaceholder}
                       />
                     );
-                  }
-                  return (
-                    <FormField
-                      clearFieldError={clearFieldError}
-                      control={control}
-                      fieldApi={fieldApi}
-                      fieldDef={fieldDef}
-                      isRequired={isRequired}
-                      selectPlaceholder={labels.selectPlaceholder}
-                    />
-                  );
-                }}
-              </form.Field>
-            )}
-          </FieldFrame>
-        );
-      })}
-      {formErrors.length > 0 && (
-        <div data-testid="form-validation-error" role="alert">
-          {formErrors.join(", ")}
-        </div>
-      )}
-      {submitError && (
-        <div data-testid="form-submit-error" role="alert">
-          {submitError}
-        </div>
-      )}
-      <button disabled={isSubmitting} type="submit">
-        {isSubmitting ? labels.submitting : labels.submit}
-      </button>
-    </form>
+                  }}
+                </form.Field>
+              )}
+            </FieldFrame>
+          );
+        })}
+        {formErrors.length > 0 && (
+          <div data-testid="form-validation-error" role="alert">
+            {formErrors.join(", ")}
+          </div>
+        )}
+        {submitError && (
+          <div data-testid="form-submit-error" role="alert">
+            {submitError}
+          </div>
+        )}
+        <button disabled={isSubmitting} type="submit">
+          {isSubmitting ? labels.submitting : labels.submit}
+        </button>
+      </form>
+    </>
   );
 }

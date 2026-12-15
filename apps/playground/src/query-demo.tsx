@@ -3,14 +3,16 @@ import {
   applyToArray,
   createConstrueQuery,
   type QuerySpec,
-  toAgGridFilterModel,
   toSQL,
-  toTanStackTableState,
-  toURLSearchParams,
 } from "@construe/query";
 import { useMemo, useState } from "react";
 import { demoQueryProvider } from "./demo-query-provider.js";
 import { QUERY_DOMAINS } from "./query-models.js";
+import {
+  toAgGridFilterModel,
+  toTanStackTableState,
+  toURLSearchParams,
+} from "./query-recipes.js";
 
 type ProviderKind = "mock" | "openai";
 type ResultTab = "results" | "sql" | "tanstack" | "aggrid" | "url";
@@ -388,7 +390,7 @@ const { text, params } = toSQL(spec, { dialect: "postgres", table: "${domain.mod
             <div>
               <p style={captionStyle}>The code that produced this</p>
               <pre style={snippetStyle}>
-                {`import { toTanStackTableState } from "@construe/query";
+                {`import { toTanStackTableState } from "./query-recipes";
 const { columnFilters, sorting } = toTanStackTableState(spec);`}
               </pre>
               <pre style={codeBlockStyle}>
@@ -401,7 +403,7 @@ const { columnFilters, sorting } = toTanStackTableState(spec);`}
             <div>
               <p style={captionStyle}>The code that produced this</p>
               <pre style={snippetStyle}>
-                {`import { toAgGridFilterModel } from "@construe/query";
+                {`import { toAgGridFilterModel } from "./query-recipes";
 const { filterModel, sortModel } = toAgGridFilterModel(spec);`}
               </pre>
               <pre style={codeBlockStyle}>
@@ -414,7 +416,7 @@ const { filterModel, sortModel } = toAgGridFilterModel(spec);`}
             <div>
               <p style={captionStyle}>The code that produced this</p>
               <pre style={snippetStyle}>
-                {`import { toURLSearchParams } from "@construe/query";
+                {`import { toURLSearchParams } from "./query-recipes";
 const params = toURLSearchParams(spec);`}
               </pre>
               <pre style={codeBlockStyle}>
