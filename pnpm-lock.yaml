@@ -389,13 +389,13 @@ importers:
 
   packages/client:
     dependencies:
+      '@construe/engine':
+        specifier: workspace:*
+        version: link:../engine
       '@construe/shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:
-      '@construe/engine':
-        specifier: workspace:*
-        version: link:../engine
       '@construe/form':
         specifier: workspace:*
         version: link:../form
@@ -638,13 +638,13 @@ importers:
         specifier: workspace:*
         version: link:../engine
       '@construe/provider-anthropic':
-        specifier: workspace:*
+        specifier: workspace:>=0.1.0
         version: link:../provider-anthropic
       '@construe/provider-google':
-        specifier: workspace:*
+        specifier: workspace:>=0.1.0
         version: link:../provider-google
       '@construe/provider-ollama':
-        specifier: workspace:*
+        specifier: workspace:>=0.1.0
         version: link:../provider-ollama
       '@construe/server':
         specifier: workspace:*
