@@ -98,10 +98,7 @@ describe("vercelProvider", () => {
 
   it("halves confidence on a non-stop finishReason", async () => {
     mockGenerateObject.mockResolvedValue(
-      makeResult(
-        { ...validObject, confidence: 0.8 },
-        { finishReason: "length" }
-      )
+      makeResult({ ...validObject, confidence: 0.8 }, { finishReason: "other" })
     );
     const provider = vercelProvider({ model: fakeModel });
     const result = await provider.generateStructured(input);
@@ -192,5 +189,41 @@ describe("vercelProvider", () => {
         }).generateStructured(input)
       ).rejects.toMatchObject({ code: "PROMPT_TOO_LONG" });
     });
+  });
+});
+
+describe("vercelProvider output limits (review fixes)", () => {
+  beforeEach(() => {
+    mockGenerateObject.mockReset();
+  });
+
+  it("passes maxTokens, defaulting to 2048", async () => {
+    mockGenerateObject.mockResolvedValue(makeResult(validObject));
+    await vercelProvider({ model: fakeModel }).generateStructured(input);
+    expect(mockGenerateObject.mock.calls[0]?.[0]).toMatchObject({
+      maxTokens: 2048,
+    });
+    await vercelProvider({
+      model: fakeModel,
+      maxOutputTokens: 99,
+    }).generateStructured(input);
+    expect(mockGenerateObject.mock.calls[1]?.[0]).toMatchObject({
+      maxTokens: 99,
+    });
+  });
+
+  it("maps finishReason length to PARSE and content-filter to PROVIDER", async () => {
+    mockGenerateObject.mockResolvedValue(
+      makeResult(validObject, { finishReason: "length" })
+    );
+    await expect(
+      vercelProvider({ model: fakeModel }).generateStructured(input)
+    ).rejects.toMatchObject({ code: "PARSE" });
+    mockGenerateObject.mockResolvedValue(
+      makeResult(validObject, { finishReason: "content-filter" })
+    );
+    await expect(
+      vercelProvider({ model: fakeModel }).generateStructured(input)
+    ).rejects.toMatchObject({ code: "PROVIDER" });
   });
 });

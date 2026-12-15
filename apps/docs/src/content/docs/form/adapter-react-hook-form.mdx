@@ -1,107 +1,117 @@
 ---
 title: React Hook Form adapter
-description: Render Construe Form fields using React Hook Form Controller components.
+description: Run Construe Form on React Hook Form, with the ready-made component or with your own layout through the hook.
 ---
 
-Define a `components` map where each field uses RHF's `Controller` for controlled input, then pass it to `<ConstrueForm />`. Construe handles form state; RHF wires validation per field.
+`@construe/adapter-react-hook-form` keeps the form's values in a React Hook Form
+instance. The Construe engine resolves the intent, the adapter resets the form
+with the resolved values, and submission goes through the same validation as
+`<ConstrueForm />`. See [Form Adapters](/form/adapters/) for how the three options
+compare.
 
 ## Install
 
 ```bash
-pnpm add @construe/engine @construe/form react-hook-form zod @hookform/resolvers
+pnpm add @construe/adapter-react-hook-form react-hook-form
 ```
 
-## Field components map
+## Ready-made component
 
-```typescript
-// src/field-components.tsx
-import { Controller, useFormContext } from 'react-hook-form'
-import type { FieldComponents } from '@construe/form'
+```tsx
+import { RHFConstrueForm } from '@construe/adapter-react-hook-form'
 
-export const rhfComponents: FieldComponents = {
-  text: ({ field, value, onChange }) => {
-    const { control } = useFormContext()
-    return (
-      <Controller
-        control={control}
-        name={field.id}
-        defaultValue={value ?? ''}
-        render={({ field: f, fieldState }) => (
-          <div>
-            <label htmlFor={field.id}>{field.label}</label>
-            <input
-              {...f}
-              id={field.id}
-              value={value ?? f.value}
-              onChange={(e) => {
-                f.onChange(e)
-                onChange(e.target.value)
-              }}
-            />
-            {fieldState.error && <span>{fieldState.error.message}</span>}
-          </div>
-        )}
-      />
-    )
-  },
-
-  select: ({ field, value, onChange }) => {
-    const { control } = useFormContext()
-    return (
-      <Controller
-        control={control}
-        name={field.id}
-        defaultValue={value ?? ''}
-        render={({ field: f }) => (
-          <div>
-            <label htmlFor={field.id}>{field.label}</label>
-            <select
-              {...f}
-              id={field.id}
-              value={value ?? f.value}
-              onChange={(e) => {
-                f.onChange(e)
-                onChange(e.target.value)
-              }}
-            >
-              {field.options?.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </div>
-        )}
-      />
-    )
-  },
-}
+<RHFConstrueForm
+  engine={engine}
+  labels={{ submit: 'Send request' }}
+  onSubmit={(values) => saveRequest(values)}
+  onSubmitError={(error) => report(error)}
+/>
 ```
 
-## Wire up
+The component takes the same props as `<ConstrueForm />`. Field components from
+`components` follow the contract in [Custom field rendering](/form/adapters/#custom-field-rendering).
 
-```typescript
-// src/App.tsx
-import { createConstrueForm } from '@construe/engine'
-import { ConstrueForm } from '@construe/form'
-import { openaiProvider } from '@construe/provider-openai'
-import { FormProvider, useForm } from 'react-hook-form'
-import { rhfComponents } from './field-components'
-import { accidentReportModel } from './models/accident-report'
+## Custom layout with the hook
 
-const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
-  models: [accidentReportModel],
-})
+Use `useRHFConstrueForm(engine, options?)` for your own layout. The hook returns
+the React Hook Form `form` instance, an `onSubmit` handler for your `<form>`, and
+the Construe state.
 
-export default function App() {
-  const form = useForm()
+```tsx
+import type { ConstrueFormEngine } from '@construe/engine'
+import { useRHFConstrueForm } from '@construe/adapter-react-hook-form'
+
+function ClaimForm({ engine }: { engine: ConstrueFormEngine }) {
+  const {
+    form,
+    model,
+    onSubmit,
+    hiddenFields,
+    requiredFields,
+    fieldErrors,
+    formErrors,
+    submitError,
+    isSubmitting,
+    status,
+    resolve,
+  } = useRHFConstrueForm(engine, { onSubmit: saveClaim })
+
+  if (status === 'loading') return <p role="status">Working on it…</p>
 
   return (
-    <FormProvider {...form}>
-      <ConstrueForm
-        engine={engine}
-        components={rhfComponents}
-      />
-    </FormProvider>
+    <div>
+      <button onClick={() => resolve('my car was hit at the lights')}>
+        Pre-fill
+      </button>
+      <form onSubmit={onSubmit}>
+        {model?.fields
+          .filter((f) => !hiddenFields.has(f.id))
+          .map((f) => (
+            <label key={f.id}>
+              {f.label}
+              {requiredFields.has(f.id) && ' *'}
+              <input
+                aria-invalid={Boolean(fieldErrors[f.id]) || undefined}
+                {...form.register(f.id)}
+              />
+              {fieldErrors[f.id] && <span role="alert">{fieldErrors[f.id]}</span>}
+            </label>
+          ))}
+        {formErrors.map((message) => (
+          <p key={message} role="alert">{message}</p>
+        ))}
+        {submitError && <p role="alert">{submitError}</p>}
+        <button disabled={isSubmitting} type="submit">Submit</button>
+      </form>
+    </div>
   )
 }
 ```
+
+Points to keep in mind when you write your own layout:
+
+- Render only the fields that are not in `hiddenFields`. Hidden values are removed
+  from the submitted payload anyway.
+- Show `fieldErrors` and `formErrors`. Those come from Construe's validation. React
+  Hook Form's own `formState.errors` is not used for them.
+- Pass `onSubmit` from the hook to `<form>`. It runs React Hook Form's
+  `handleSubmit` and then Construe's validation, and calls your `onSubmit` only
+  when the values pass.
+- The `form` instance is the React Hook Form one. `register`, `control`,
+  `formState` and `watch` are available.
+- The hook resets the form when a new resolution arrives. Values typed before a
+  new `resolve` call are replaced.
+
+## Props and options
+
+| Name | Type | Purpose |
+| --- | --- | --- |
+| `engine` | `ConstrueFormEngine` | Required. Created with `createConstrueForm` |
+| `components` | `FieldComponentsMap` | Per-type overrides. Merged over engine-level components |
+| `labels` | `Partial<ConstrueFormLabels>` | Overrides for the built-in strings |
+| `onSubmit` | `(values) => void \| Promise<void>` | Receives validated visible values |
+| `onSubmitError` | `(error) => void` | Called when `onSubmit` rejects |
+| `prompt` | `string` | Resolved once on mount |
+
+The hook `useRHFConstrueForm(engine, options?)` accepts `labels`, `onSubmit` and
+`onSubmitError`.

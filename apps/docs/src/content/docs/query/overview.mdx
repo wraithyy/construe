@@ -25,6 +25,9 @@ is validated against the field metadata declared on the `QueryModel`:
   type check for the field's type.
 - **sort** is kept only when the field is sortable and the direction is `asc`/`desc`.
 - Invalid clauses are dropped silently — never executed.
+- At most 20 filters and 5 sort clauses are kept; the rest are dropped.
+- Date values must be ISO 8601 strings (`YYYY-MM-DD`, optionally with a time).
+  Other date formats are rejected, because `Date.parse` accepts ambiguous inputs.
 
 `toSQL` adds defense-in-depth: values always go into `params` (never interpolated),
 and identifiers are validated and quoted, throwing on anything unexpected.
@@ -77,5 +80,11 @@ const visibleRows = applyToArray(orders, spec)            // client-side
 const { text, params } = toSQL(spec, { table: 'orders' }) // server-side
 ```
 
-Try it live in the [Query Playground](/query-playground/) — Mock mode runs
+`parse(input, options?)` accepts the same options as the form engine: `signal`
+cancels the call with an `ABORTED` error, and `context` adds untrusted reference
+data to the prompt. Errors use the codes in [Errors](/engine/errors/). Use
+`provider` for one provider, or `tiers` for escalation, exactly as in the form
+engine.
+
+Try it live in the [Query Playground](/query/playground/) — Mock mode runs
 fully offline, no API key required.

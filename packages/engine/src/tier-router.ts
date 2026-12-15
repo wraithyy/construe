@@ -133,6 +133,26 @@ function softFailure<TChecked>(
   return;
 }
 
+/** Lets `onError` account for the cost of tiers that ran before the final one failed. */
+function withAccounting(
+  err: unknown,
+  attempts: TierAttempt[],
+  usage: Usage | undefined
+): unknown {
+  if (attempts.length === 0) {
+    return err;
+  }
+  const extra = { attempts: [...attempts], ...(usage && { usage }) };
+  if (err instanceof ConstrueFormError) {
+    return Object.assign(err, extra);
+  }
+  return new ConstrueFormError(
+    "PROVIDER",
+    err instanceof Error ? err.message : String(err),
+    { cause: err, ...extra }
+  );
+}
+
 /**
  * Tries tiers in order. A non-final tier is skipped (escalated) when its
  * provider throws, its output does not parse, `check` rejects it, or its
@@ -148,11 +168,25 @@ export async function routeThroughTiers<TChecked = undefined>(
   const attempts: TierAttempt[] = [];
   let usage: Usage | undefined;
 
+  // A custom provider may ignore `input.signal`, so the router checks it itself.
+  const throwIfAborted = () => {
+    if (input.signal?.aborted) {
+      throw new ConstrueFormError("ABORTED", "Intent resolution aborted");
+    }
+  };
+
   for (const [i, tier] of tiers.entries()) {
+    throwIfAborted();
     const isLast = i === tiers.length - 1;
     const startedAt = Date.now();
-    const ev = await evaluateTier(tier, input, isLast, parseConfidence, check);
+    let ev: TierEvaluation<TChecked>;
+    try {
+      ev = await evaluateTier(tier, input, isLast, parseConfidence, check);
+    } catch (err) {
+      throw withAccounting(err, attempts, usage);
+    }
     usage = addUsage(usage, ev.output?.usage);
+    throwIfAborted();
 
     const rejected = ev.failure ?? (isLast ? undefined : softFailure(tier, ev));
     attempts.push({

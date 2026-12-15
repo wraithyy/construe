@@ -378,10 +378,27 @@ function DebugPanelContent(p: DebugContentProps): React.ReactElement {
   );
 }
 
+// Module-scoped so it neither needs @types/node nor clashes with it.
+declare const process: { env: { NODE_ENV?: string } };
+
+// Written as a literal `process.env.NODE_ENV` so bundlers can statically replace
+// it; the try/catch covers browsers without a bundler define (ReferenceError).
+function isProduction(): boolean {
+  try {
+    return process.env.NODE_ENV === "production";
+  } catch {
+    return false;
+  }
+}
+
 export function ConstrueFormDebugPanel(
   props: ConstrueFormDebugPanelProps
-): React.ReactElement {
+): React.ReactElement | null {
   const [open, setOpen] = useState(false);
+
+  if (!props.enableInProduction && isProduction()) {
+    return null;
+  }
 
   const resolution = props.resolution ?? null;
   const status = props.status ?? "idle";

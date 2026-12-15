@@ -124,11 +124,13 @@ function FieldInput({
       <input
         {...inputA11y}
         onBlur={onBlur}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={(e) =>
+          onChange(e.target.value === "" ? undefined : e.target.valueAsNumber)
+        }
         placeholder={fieldDef.placeholder}
         required={required}
         type="number"
-        value={typeof value === "number" ? value : ""}
+        value={typeof value === "number" && !Number.isNaN(value) ? value : ""}
       />
     );
   }

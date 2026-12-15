@@ -1,6 +1,6 @@
 ---
 title: AI Providers
-description: Configure OpenAI, Anthropic, Google, or Ollama — or write your own.
+description: Configure OpenAI, Anthropic, Google, Ollama or Vercel AI SDK, or write your own provider.
 ---
 
 ```typescript
@@ -8,9 +8,44 @@ import { openaiProvider } from '@construe/provider-openai'
 
 const provider = openaiProvider({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-4o-mini',
+  model: 'gpt-4.1-mini',
 })
 ```
+
+Every provider is a function that returns an `AiProvider`. Pass the result as
+`provider` (single provider) or as `tiers[i].provider`. API keys belong on the
+server; see [Keep API Key Server-Side](/deploy/server-side-key/).
+
+## Shared options
+
+The first-party providers accept the same reliability options. They are applied
+by the engine's shared call wrapper (`runProviderCall`), so their behaviour is the
+same for every provider that uses it.
+
+| Option | Default | Behaviour |
+| --- | --- | --- |
+| `maxPromptLength` | `2000` | Prompts longer than this are rejected with `PROMPT_TOO_LONG` before any request is sent. Counted in characters. |
+| `retries` | see table below | Extra attempts after a transient failure. Only network errors and HTTP 408, 409, 429 and 5xx are retried. Other 4xx errors fail at once. |
+| `timeoutMs` | none | Total time budget across all attempts. When it runs out the in-flight request is aborted and the call fails with `TIMEOUT`. |
+| `maxOutputTokens` | `2048` | Cap on the reply length, sent to the SDK or API as its output-token limit. |
+
+A reply that the model refuses, or that is cut off at `maxOutputTokens`, is not
+retried. A refusal fails with `PROVIDER`. A truncated reply fails with `PARSE`, and
+the error message suggests raising `maxOutputTokens`.
+
+Retries use exponential backoff with full jitter, starting at 500 ms and capped
+at 8 s. Retries stop as soon as the caller's `signal` aborts.
+
+| Provider | `retries` default | Notes |
+| --- | --- | --- |
+| `openaiProvider` | `2` | Structured output via `json_schema` |
+| `anthropicProvider` | `2` | Structured output via forced tool use |
+| `googleProvider` | `0` | JSON MIME type only; parsed with the shared parser |
+| `ollamaProvider` | `0` | Structured output via the `format` schema |
+| `vercelProvider` | none | The AI SDK's own retry policy applies. It has no `retries` option. |
+
+Each provider's own SDK retries are turned off, so retry behaviour is decided in
+one place. The Vercel provider keeps the AI SDK's retry policy, as noted above.
 
 ## Available providers
 
@@ -25,9 +60,14 @@ import { openaiProvider } from '@construe/provider-openai'
 
 openaiProvider({
   apiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-4o-mini', // default
+  model: 'gpt-4.1-mini', // default
+  retries: 2,            // default
+  timeoutMs: 20_000,
 })
 ```
+
+Output is constrained with `response_format: json_schema` (non-strict, because
+`values` is free-form per model).
 
 ### Anthropic
 
@@ -44,6 +84,9 @@ anthropicProvider({
 })
 ```
 
+The reply is forced into a single tool call (`construe_resolution`) whose input
+schema is the envelope schema. `max_tokens` is 1024.
+
 ### Google
 
 ```bash
@@ -59,6 +102,9 @@ googleProvider({
 })
 ```
 
+The response MIME type is set to JSON. No response schema is sent, so the output
+is checked only by the engine's envelope parser and the model schema.
+
 ### Ollama (local)
 
 ```bash
@@ -69,51 +115,133 @@ pnpm add @construe/provider-ollama
 import { ollamaProvider } from '@construe/provider-ollama'
 
 ollamaProvider({
-  model: 'llama2', // required — no default
-  baseUrl: 'http://localhost:11434', // default
+  model: 'llama3.2',                    // required, no default
+  baseUrl: 'http://localhost:11434',    // default
 })
 ```
 
+Output is constrained with the envelope JSON schema in `format`, which needs
+Ollama 0.5 or newer. Older servers reject the request.
+
 :::note[Ollama]
-Ollama runs locally — no API key required. Model quality varies; use a tier fallback for production. See [Confidence Tiers](/engine/confidence-tiers/).
+Ollama runs locally and needs no API key. Output quality varies between models.
+Use a tier fallback in production; see [Confidence Tiers](/engine/confidence-tiers/).
 :::
 
-## Custom provider
+### Vercel AI SDK
 
-Implement the `AiProvider` interface to integrate any AI backend:
+```bash
+pnpm add @construe/provider-vercel ai @ai-sdk/openai
+```
 
 ```typescript
-import type { AiProvider, AiProviderInput } from '@construe/engine'
+import { openai } from '@ai-sdk/openai'
+import { vercelProvider } from '@construe/provider-vercel'
 
-const myProvider: AiProvider = {
-  async generateStructured(input: AiProviderInput) {
-    const response = await fetch('/api/intent', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    })
-    const json = await response.json()
-    return {
-      data: json.data,
-      confidence: json.confidence,
-      usage: {
-        tokensIn: json.usage?.input_tokens ?? 0,
-        tokensOut: json.usage?.output_tokens ?? 0,
-      },
-    }
-  },
+vercelProvider({
+  model: openai('gpt-4o-mini'), // any AI SDK LanguageModel
+  defaultConfidence: 0.8,       // used only when the model reply has no confidence
+  timeoutMs: 20_000,
+})
+```
+
+The provider calls `generateObject` with the envelope schema. See the
+[provider README](https://github.com/wraithyy/construe/blob/master/packages/provider-vercel/README.md)
+for how confidence is derived.
+
+## Writing a custom provider
+
+Implement `AiProvider` with `runProviderCall`. It does the work every provider
+needs: the prompt-length check, the system prompt, the retry loop with backoff,
+the total timeout, abort handling, error wrapping and envelope parsing. Your code
+only performs the request.
+
+```typescript
+import {
+  ENVELOPE_JSON_SCHEMA,
+  runProviderCall,
+  type AiProvider,
+} from '@construe/engine'
+
+export function myProvider(options: { apiKey: string }): AiProvider {
+  return {
+    generateStructured: (input) =>
+      runProviderCall(
+        {
+          name: 'MyLLM',
+          retries: 2,
+          timeoutMs: 15_000,
+          secrets: [options.apiKey], // scrubbed from error messages
+        },
+        input,
+        async ({ signal, systemPrompt }) => {
+          // Placeholder endpoint: replace with your gateway.
+          const res = await fetch('https://llm.example.com/v1/structured', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${options.apiKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              system: systemPrompt,
+              prompt: input.prompt,
+              schema: ENVELOPE_JSON_SCHEMA,
+            }),
+            signal, // required: the timeout and caller abort act through it
+          })
+          if (!res.ok) {
+            // A numeric `status` lets the retry policy tell 5xx from 4xx.
+            throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status })
+          }
+          const body = (await res.json()) as { text: string }
+          return { text: body.text } // parsed as JSON by the shared code
+        }
+      ),
+  }
 }
 ```
 
-This pattern is useful for keeping API keys server-side. See [Keep API Key Server-Side](/deploy/server-side/).
+What `runProviderCall` gives your callback:
+
+- `systemPrompt`: the prompt built by `buildSystemPrompt(models, context)`. It
+  contains the models, the fields, the output format, and the `context` (marked
+  as untrusted data). Call `buildSystemPrompt` yourself only if you build the
+  request without `runProviderCall`.
+- `signal`: aborted on timeout or caller abort. Pass it to your HTTP client.
+- Return `{ text }` for a reply that must be parsed as JSON, or `{ data }` for an
+  object you already have. You may also return `usage` and `confidence`.
+
+Errors thrown by your callback are wrapped in `PROVIDER` with secrets removed,
+unless they are already `ConstrueFormError`s. Throwing your own error without the
+wrapper reaches the caller unchanged, and the HTTP route then reports it as an
+internal error. Use `isTransientError(err)` if you need the same retry
+classification in your own code.
+
+`redactSecrets(text, secrets)` is exported for the same purpose when you log
+provider errors yourself. Do not log raw prompts or replies without a policy for
+the personal data they can contain.
 
 ## Provider interface
 
 ```typescript
 interface AiProvider {
-  generateStructured(input: AiProviderInput): Promise<{
-    data: unknown
-    confidence: number
-    usage?: { tokensIn: number; tokensOut: number; cost?: number }
-  }>
+  generateStructured(input: AiProviderInput): Promise<AiProviderOutput>
+}
+
+interface AiProviderInput {
+  prompt: string
+  models: Model[]
+  context?: Record<string, unknown>
+  signal?: AbortSignal
+}
+
+interface AiProviderOutput {
+  confidence: number
+  data: unknown
+  usage?: { tokensIn: number; tokensOut: number; cost?: number }
 }
 ```
+
+A provider that is called directly (not through `runProviderCall`) must still
+resolve to an `AiProviderOutput` whose `data` is the envelope. The engine then
+validates the envelope itself.

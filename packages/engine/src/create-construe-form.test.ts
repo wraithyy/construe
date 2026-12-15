@@ -344,13 +344,14 @@ describe("createConstrueForm", () => {
         models: [makeSchemaModel()],
         provider: makeProvider({
           model: "accidentReport",
-          values: { accidentType: 123 },
+          values: { otherVehiclePlate: "XY-123" },
           fieldRelevance: {},
           confidence: 0.9,
         }),
       });
       const result = await engine.resolveIntent("accident");
-      expect(result.values.accidentType).toBe(123);
+      expect(result.validationIssues).toBeDefined();
+      expect(result.values.otherVehiclePlate).toBe("XY-123");
     });
 
     it("validationIssues is undefined when no schema on model", async () => {

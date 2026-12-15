@@ -1,9 +1,21 @@
 ---
 title: Form Adapters
-description: Integrate with TanStack Form or React Hook Form.
+description: Use TanStack Form or React Hook Form to own the form state, or the built-in renderer with <ConstrueForm />.
 ---
 
-Adapters connect Construe's engine to an underlying form library. The engine handles intent parsing and value pre-fill; the adapter handles form state, validation, and submission.
+Construe's engine handles intent parsing and value pre-fill. The form layer
+handles state, validation and submission. You can pick one of three:
+
+- **`<ConstrueForm />`** (`@construe/form`): built-in state and renderer. No extra
+  dependency. This is the default.
+- **`<TanStackConstrueForm />`** (`@construe/adapter-tanstack-form`): the same
+  behaviour, with the field state held by TanStack Form.
+- **`<RHFConstrueForm />`** (`@construe/adapter-react-hook-form`): the same
+  behaviour, with the field state held by React Hook Form.
+
+The adapters take the same props as `<ConstrueForm />`: `engine`, `components`,
+`labels`, `onSubmit`, `onSubmitError` and `prompt`. They are components, not engine
+options. Pass the engine to the component, not to `createConstrueForm`.
 
 ## TanStack Form
 
@@ -11,7 +23,7 @@ Adapters connect Construe's engine to an underlying form library. The engine han
 pnpm add @construe/adapter-tanstack-form @tanstack/react-form
 ```
 
-```typescript
+```tsx
 import { createConstrueForm } from '@construe/engine'
 import { TanStackConstrueForm } from '@construe/adapter-tanstack-form'
 import { openaiProvider } from '@construe/provider-openai'
@@ -25,11 +37,19 @@ export default function App() {
   return (
     <TanStackConstrueForm
       engine={engine}
+      prompt="I fell at the warehouse this morning"
       onSubmit={(values) => console.log(values)}
     />
   )
 }
 ```
+
+For a custom layout, use the hook `useTanStackConstrueForm(engine, options?)`. It
+returns the TanStack `form` instance together with the Construe state: `status`,
+`resolution`, `model`, `hiddenFields`, `requiredFields`, `fieldErrors`,
+`formErrors`, `submitError`, `isSubmitting`, `error`, `resolve(prompt, options?)`, `reset()` and
+`clearFieldError(fieldId)`. Its `options` are `labels`, `onSubmit`
+and `onSubmitError`.
 
 ## React Hook Form
 
@@ -37,7 +57,7 @@ export default function App() {
 pnpm add @construe/adapter-react-hook-form react-hook-form
 ```
 
-```typescript
+```tsx
 import { createConstrueForm } from '@construe/engine'
 import { RHFConstrueForm } from '@construe/adapter-react-hook-form'
 import { openaiProvider } from '@construe/provider-openai'
@@ -57,45 +77,72 @@ export default function App() {
 }
 ```
 
-## When to use which
-
-| | TanStack Form | React Hook Form |
-|---|---|---|
-| Bundle size | Larger | Smaller |
-| Type safety | Full (schema-inferred) | Good |
-| Async validation | Built-in | Manual |
-| Existing codebase | Use if you already have it | Use if you already have it |
-| No preference | Recommended | Works well too |
+The hook `useRHFConstrueForm(engine, options?)` returns the React Hook Form `form`
+instance, an `onSubmit` handler to pass to your `<form>`, and the same Construe
+state as the TanStack hook.
 
 ## Custom field rendering
 
-Both adapters accept a `components` prop to override how specific field types are rendered:
+Every adapter and `<ConstrueForm />` accept a `components` map keyed by field
+type. Engine-level components from `createConstrueForm({ components })` are
+defaults, and the prop wins over them. Each component receives:
 
-```typescript
+| Prop | Meaning |
+| --- | --- |
+| `field` | The `FieldDefinition` from the model: `id`, `label`, `type`, `options`, `placeholder`, `required` |
+| `id` | The DOM id for the control. Use it for `id` and `htmlFor`. Do not use `field.id` |
+| `errorId` | The id of the error message, set only while the field is invalid. Use it for `aria-describedby` |
+| `invalid` | `true` while the field has an error. Use it for `aria-invalid` |
+| `required` | Whether the field is required for the current values |
+| `value` | The current value. May be `undefined` |
+| `onChange(value)` | Call with the new value. Pass `undefined` for an empty number |
+| `selectPlaceholder` | Placeholder text for `select` (`<ConstrueForm />` only) |
+
+`field.id` is the key in `values`, but it is not unique across several forms on
+one page. `id` is.
+
+```tsx
 import type { FieldComponents } from '@construe/form'
 
 const components: FieldComponents = {
-  select: ({ field, options }) => (
-    <MyCustomSelect field={field} options={options} />
+  select: ({ field, id, errorId, invalid, value, onChange }) => (
+    <div>
+      <label htmlFor={id}>{field.label}</label>
+      <select
+        aria-describedby={errorId}
+        aria-invalid={invalid || undefined}
+        id={id}
+        onChange={(e) => onChange(e.target.value)}
+        value={typeof value === 'string' ? value : ''}
+      >
+        <option value="">Select…</option>
+        {field.options?.map((opt) => (
+          <option key={opt.value} value={opt.value}>{opt.label}</option>
+        ))}
+      </select>
+    </div>
   ),
-  text: ({ field }) => <MyInput field={field} />,
 }
 
 <ConstrueForm engine={engine} components={components} />
 ```
 
-:::note
-If no adapter is passed to `createConstrueForm`, Construe Form uses its built-in uncontrolled renderer. Use an adapter when you need full form library integration (validation, submission, dirty state, etc.).
-:::
+The error message is rendered by the form, under your component, so do not draw
+a second one. See [Overview: Accessibility](/form/overview/#accessibility) for the
+attributes the built-in renderers use.
 
 ## Choosing an adapter
 
-**No adapter** — the default. Construe Form renders an uncontrolled form using its built-in field components. Good for prototyping and simple use cases. No extra dependency.
+**`<ConstrueForm />`** — the default. Good for prototypes and for forms that do
+not need the form library's own features.
 
-**TanStack Form** — recommended for new projects. Fully type-safe, schema-inferred field types, built-in async validation, small and framework-agnostic. Use if you are starting a project and have no prior form library investment.
+**TanStack Form** — recommended for new projects. It is type-safe, has async
+validation, and is small and framework-agnostic.
 
-**React Hook Form** — recommended when migrating an existing codebase. The most widely used React form library. If your team already knows RHF or you have existing RHF forms to integrate with, this is the lower-friction choice.
+**React Hook Form** — recommended when your codebase already uses it, so the
+Construe form can share its state with the rest of the form.
 
 :::tip
-You can mix: use the built-in renderer for low-stakes forms and switch to an adapter only for the forms that need full submission/validation control.
+You can mix: use the built-in renderer for low-stakes forms and an adapter for the
+forms that need the library's own submission or dirty-state handling.
 :::

@@ -1,13 +1,13 @@
 # @construe/provider-google
 
-> Google AI provider for Construe intent resolution.
+> Google Gemini provider for Construe.
 
-Plug Google's Gemini models into the Construe engine for structured output generation.
+Plugs Google Gemini models into the Construe engine. The response MIME type is JSON; no response schema is sent.
 
 ## Install
 
 ```bash
-pnpm add @construe/provider-google
+pnpm add @construe/provider-google @construe/engine
 ```
 
 ## Usage
@@ -18,42 +18,38 @@ import { googleProvider } from "@construe/provider-google";
 
 const engine = createConstrueForm({
   provider: googleProvider({
-    apiKey: process.env.GOOGLE_API_KEY,
-    model: "gemini-2.0-flash", // optional; default: gemini-1.5-flash
+    apiKey: process.env.GOOGLE_API_KEY!,
+    model: "gemini-1.5-flash",
   }),
-  models: [
-    {
-      id: "example",
-      label: "Example",
-      description: "...",
-      schema: z.object({}),
-      fields: [],
-    },
-  ],
+  models: [/* your models */],
 });
 
-const result = await engine.parse("user intent");
+const resolution = await engine.resolveIntent("user intent");
 ```
+
+## Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `apiKey` | `string` | — | Your Google AI API key (required) |
+| `model` | `string` | `"gemini-1.5-flash"` | Model ID |
+| `maxPromptLength` | `number` | `2000` | Prompts longer than this are rejected with `PROMPT_TOO_LONG` |
+| `maxOutputTokens` | `number` | `2048` | Cap on the reply length. A truncated reply fails with `PARSE`; a refusal fails with `PROVIDER` |
+| `retries` | `number` | 0 | Extra attempts for transient failures only (network, HTTP 408/409/429/5xx) |
+| `timeoutMs` | `number` | none | Total time budget across attempts; the in-flight request is aborted and fails with `TIMEOUT` |
+
+
 
 ## API
 
 | Export | Purpose |
 | --- | --- |
-| `googleProvider(options)` | Create Google AI provider instance |
-
-### Options
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `apiKey` | `string` | — | Your Google API key (required) |
-| `model` | `string` | `"gemini-1.5-flash"` | Model ID (e.g. `gemini-2.0-flash`) |
-| `maxPromptLength` | `number` | `2000` | Reject prompts longer than this |
-| `defaultConfidence` | `number` | `0.8` | Base confidence when model emits none |
+| `googleProvider(options)` | Creates the Google AI provider |
 
 ## See also
 
-- [Providers](https://wraithyy.github.io/construe/engine/providers/) — All provider options
-- [Google AI Docs](https://ai.google.dev/)
+- [Providers guide](https://wraithyy.github.io/construe/engine/providers/)
+- [Google AI documentation](https://ai.google.dev/)
 
 ## License
 

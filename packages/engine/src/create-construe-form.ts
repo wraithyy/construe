@@ -2,10 +2,12 @@ import type { IntentResolution, StandardSchemaV1 } from "@construe/shared";
 import { ConstrueFormError, validateStandard } from "@construe/shared";
 import type { AiProviderOutput, RuleEngineResult } from "./model.js";
 import { ModelRegistry } from "./model-registry.js";
+import { sanitizePromptString } from "./prompt.js";
 import {
   resolveWithProviders,
   validateProviderRouting,
 } from "./provider-routing.js";
+import { restrictToFields } from "./restrict-output.js";
 import { evaluateRules } from "./rule-engine.js";
 import {
   type ParsedIntentOutput,
@@ -29,6 +31,17 @@ function validateConfig(config: ConstrueFormConfig): void {
     throw new ConstrueFormError("CONFIG", "model IDs must be unique");
   }
   validateProviderRouting(config);
+}
+
+const MAX_ERROR_ID_LENGTH = 64;
+
+/** Hooks are observers: whatever they throw must never change the outcome. */
+function callHook(fn: () => void): void {
+  try {
+    fn();
+  } catch {
+    // intentionally swallowed
+  }
 }
 
 interface Evaluated {
@@ -94,9 +107,15 @@ export function createConstrueForm(
         if (!model) {
           throw new ConstrueFormError(
             "UNKNOWN_MODEL",
-            `Unknown model "${parsed.modelId}" returned by provider`
+            `Unknown model "${sanitizePromptString(parsed.modelId).slice(0, MAX_ERROR_ID_LENGTH)}" returned by provider`
           );
         }
+        const restricted = restrictToFields(
+          model,
+          parsed.values,
+          parsed.fieldRelevance
+        );
+        parsed = { ...parsed, ...restricted };
         const ruleResult = evaluateRules(
           model.rules,
           model.fields,
@@ -129,7 +148,7 @@ export function createConstrueForm(
       };
 
       const promise = (async () => {
-        config.onResolutionStart?.(prompt);
+        callHook(() => config.onResolutionStart?.(prompt));
 
         const startMs = Date.now();
 
@@ -141,7 +160,7 @@ export function createConstrueForm(
             ...(options?.context !== undefined && { context: options.context }),
           };
 
-          const { checked, tierId, tiered, attempts, usage } =
+          const { checked, tierId, tiered, attempts, usage, confidence } =
             await resolveWithProviders(config, input, evaluate);
           const { parsed, resolvedValues, ruleResult, validationIssues } =
             checked;
@@ -150,7 +169,7 @@ export function createConstrueForm(
             modelId: parsed.modelId,
             values: resolvedValues,
             fieldRelevance: parsed.fieldRelevance,
-            confidence: parsed.confidence,
+            confidence,
             hiddenFields: ruleResult.hiddenFields,
             requiredFields: ruleResult.requiredFields,
             latencyMs: Date.now() - startMs,
@@ -159,11 +178,11 @@ export function createConstrueForm(
             ...(usage !== undefined && { usage }),
           };
 
-          config.onResolutionEnd?.(resolution);
+          callHook(() => config.onResolutionEnd?.(resolution));
 
           return resolution;
         } catch (err) {
-          config.onError?.(err);
+          callHook(() => config.onError?.(err));
           throw err;
         }
       })().finally(() => {

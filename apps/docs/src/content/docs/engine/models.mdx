@@ -1,6 +1,6 @@
 ---
 title: Defining Models
-description: How to define form models with schema, fields, and use cases.
+description: How to define form models with a schema, fields, and use cases.
 ---
 
 ```typescript
@@ -40,108 +40,82 @@ const supportTicketModel: FormModel = {
 }
 ```
 
-## Field reference
+The example uses Zod, but `schema` accepts any
+[Standard Schema](https://standardschema.dev) library (Zod, Valibot, ArkType).
+The engine itself has no schema-library dependency.
+
+## Model reference
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `id` | `string` | Unique identifier, used in AI output to select the model |
-| `label` | `string` | Human-readable name shown in the UI |
-| `description` | `string` | Passed to the AI as context for this model |
-| `useCases` | `string[]` | Keywords used for model selection when AI doesn't specify a model ID |
-| `schema` | `ZodSchema` | Validates and types the AI output values |
-| `fields` | `FieldDefinition[]` | Ordered list of fields to render |
-| `rules` | `Rule[]` | Conditional logic — see [Rules](/form/rules/) |
+| `id` | `string` | Unique identifier. The AI returns this value in `model` to select the model. Must be unique within one engine. |
+| `label` | `string` | Human-readable name. Sent to the AI and shown in the UI. |
+| `description` | `string` | Sent to the AI as context for this model. |
+| `useCases` | `string[]` | Sent to the AI as hints for choosing the model. Not used for local scoring. |
+| `schema` | `StandardSchemaV1` (optional) | Validates the AI's `values`. Without it, values are passed through unvalidated. |
+| `fields` | `FieldDefinition[]` | Ordered list of fields. Sent to the AI and rendered by the form. |
+| `rules` | `Rule[]` | Conditional logic. See [Conditional rules](/form/rules/). |
+| `task` | `ModelTask` (optional) | Replaces the default instructions for non-form domains. Used by [Construe Query](/query/overview/). |
 
 ## Field definition
 
 ```typescript
 type FieldDefinition = {
-  id: string            // must match a key in the Zod schema
+  id: string            // key in `values`; should match a key in the schema
   type: 'text' | 'textarea' | 'number' | 'date' | 'select'
       | 'multiselect' | 'boolean' | 'email' | 'phone'
   label: string
   required?: boolean
   placeholder?: string
   options?: { value: string; label: string }[]  // for select/multiselect
-  description?: string   // inherited from the engine's BaseField
+  description?: string   // inherited from the engine's BaseField; sent to the AI
 }
 ```
 
-## Model anatomy: FormModel vs QueryModel
+## What the AI sees
 
-Both products define models against the **same** engine contract,
-`Model<TSchema, TField extends BaseField>`. The shared part is identical; only
-the field metadata type changes. That is exactly what makes the engine reusable
-— and how you would build your own product on top of it.
+The provider prompt contains, for every registered model: `id`, `label`,
+`description`, `useCases`, and for every field: `id`, `label`, `type`,
+`required`, `description` and, for `select` and `multiselect`, the option values.
+Control characters and line breaks are removed from these strings.
 
-```typescript
-// @construe/engine — the shared, domain-agnostic contract
-interface BaseField { id: string; description?: string }
+The `schema` is **not** sent to the AI. To steer the output, use `description`
+on the model and on fields, and list the allowed values with `options`.
 
-interface Model<TSchema, TField extends BaseField> {
-  id: string
-  label: string
-  description: string
-  useCases: string[]
-  rules: Rule[]
-  schema?: TSchema
-  fields: TField[]   // ← the only part each product specializes
-}
-```
+## How values are validated
 
-Each product narrows `TField` to a richer descriptor:
+After the AI replies, the engine validates `values` against `schema`. A value
+that fails validation makes the tier fail, so a non-final tier escalates. On the
+final tier, the resolution is returned with `validationIssues` set and the raw
+values. Hidden fields are removed from submitted values by the form, not by the
+engine.
 
-| | `FormModel` (`@construe/form`) | `QueryModel` (`@construe/query`) |
-|---|---|---|
-| Field type | `FieldDefinition` | `QueryField` |
-| Concern | UI rendering | data / querying |
-| `type` | `text`, `number`, `date`, `select`, `multiselect`, `boolean`, `email`, `phone`, `textarea` | `string`, `number`, `boolean`, `date`, `enum` |
-| Field metadata | `label`, `options`, `placeholder`, `required` | `operators`, `filterable`, `sortable`, `enumValues` |
-| Output | pre-filled, rule-aware form values | a validated `QuerySpec` (filters + sort) |
+Each `fields[].id` should match a key in the schema. Keys in the AI reply that
+are not declared in `fields` are removed by the engine before validation, so the
+schema only sees declared fields. A value that does not fit its field's type or
+options is removed as well. Models with a `task` are the exception, because their
+values are not keyed by field id.
 
-Side by side, the divergence is only in `fields[]`:
+## Multiple models
+
+Pass several models to one engine. The AI chooses one per request, guided by
+`description`, `useCases` and the field list.
 
 ```typescript
-// FormModel field — UI-facing
-const formField: FieldDefinition = {
-  id: 'injuryType',
-  type: 'select',          // UI control to render
-  label: 'Injury Severity',
-  required: true,
-  options: [{ value: 'minor', label: 'Minor' }],
-}
-
-// QueryModel field — data-facing
-const queryField: QueryField = {
-  id: 'total',
-  type: 'number',          // primitive data type
-  operators: ['gt', 'gte', 'lt', 'between'], // allowed comparisons
-  filterable: true,
-  sortable: true,
-}
-```
-
-To build a third product on the engine, declare your own `TField extends
-BaseField` and specialize `Model<TSchema, YourField>` — everything else
-(registry, provider interface, tier routing, `parseStructuredOutput`) is reused
-unchanged.
-
-## How schema maps to fields
-
-Each field `id` in `fields` must correspond to a key in the Zod `schema`. The schema is used to:
-1. Validate AI-returned values before pre-filling
-2. Type the form values for adapters
-3. Provide the AI with allowed enum values (e.g. for `select` fields)
-
-## How `useCases` works
-
-When the AI doesn't return a `model` field in its output, the engine scores each registered model by counting keyword matches between the user's intent and the model's `useCases` array. The highest-scoring model wins.
-
-```typescript
-// "my login is broken" → matches 'bug', 'broken', 'issue' → supportTicket wins
-models: [supportTicketModel, accidentReportModel, travelModel]
+const engine = createConstrueForm({
+  provider,
+  models: [supportTicketModel, accidentReportModel, travelModel],
+})
 ```
 
 :::tip
-Make `useCases` specific. Overlap between models causes ambiguous selection. Use `description` to give the AI more context.
+Make `useCases` and `description` specific. Overlapping models make the choice
+less predictable. Keep model ids unique: the engine rejects duplicate ids at
+creation time with a `CONFIG` error.
+:::
+
+:::caution[Dynamic model registries]
+Model labels, descriptions and option values are sent to the AI. If you load
+models from a database or an admin UI, treat those strings as untrusted input
+and restrict who can edit them. See [Security](/deploy/security/).
 :::

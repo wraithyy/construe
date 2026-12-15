@@ -3,9 +3,11 @@ import type {
   ConstrueFormLabels,
   ConstrueFormStatus,
   FormModel,
+  ResolveOptions,
   UseSubmissionReturn,
 } from "@construe/form";
 import {
+  pickFieldValues,
   resolveLabels,
   useConstrueForm,
   useLiveRules,
@@ -14,7 +16,7 @@ import {
 import type { IntentResolution } from "@construe/shared";
 import type { ReactFormApi } from "@tanstack/react-form";
 import { useForm } from "@tanstack/react-form";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 const EMPTY_VALUES: Record<string, unknown> = {};
 
@@ -49,7 +51,7 @@ export interface UseTanStackConstrueFormReturn
   requiredFields: ReadonlySet<string>;
   reset: () => void;
   resolution: IntentResolution | null;
-  resolve: (prompt: string) => Promise<void>;
+  resolve: (prompt: string, options?: ResolveOptions) => Promise<void>;
   status: ConstrueFormStatus;
 }
 
@@ -57,18 +59,30 @@ export function useTanStackConstrueForm(
   engine: ConstrueFormEngine,
   options?: UseTanStackConstrueFormOptions
 ): UseTanStackConstrueFormReturn {
-  const { error, model, resolution, reset, resolve, status } = useConstrueForm(
-    engine,
-    { labels: options?.labels }
-  );
+  const {
+    error,
+    model,
+    resolution,
+    reset: resetBase,
+    resolve: resolveBase,
+    status,
+  } = useConstrueForm(engine, { labels: options?.labels });
   const submitRef = useRef<(v: Record<string, unknown>) => Promise<void>>(() =>
     Promise.resolve()
   );
 
+  // Memoised: defaultValues must stay referentially stable across renders.
+  const seed = useMemo(
+    () =>
+      resolution !== null && model !== null
+        ? pickFieldValues(model, resolution.values)
+        : EMPTY_VALUES,
+    [resolution, model]
+  );
   const form = useForm<Record<string, unknown>>({
     // Must be referentially stable: useForm re-applies defaultValues on every
     // render, and a fresh {} would wipe the values on each store-driven re-render.
-    defaultValues: resolution?.values ?? EMPTY_VALUES,
+    defaultValues: seed,
     onSubmit: async ({ value }) => {
       await submitRef.current(value);
     },
@@ -81,7 +95,7 @@ export function useTanStackConstrueForm(
   // avoid a one-frame flash of wrong fields.
   const values =
     resolution !== null && previousResolutionRef.current !== resolution
-      ? resolution.values
+      ? seed
       : formValues;
   const { hiddenFields, requiredFields } = useLiveRules(model, values);
   const submission = useSubmission({
@@ -101,10 +115,23 @@ export function useTanStackConstrueForm(
       resolution !== previousResolutionRef.current
     ) {
       previousResolutionRef.current = resolution;
-      form.update({ defaultValues: resolution.values });
+      form.update({ defaultValues: seed });
       form.reset();
     }
-  }, [status, resolution, form]);
+  }, [status, resolution, form, seed]);
+
+  const { clearErrors } = submission;
+  const reset = useCallback(() => {
+    clearErrors();
+    resetBase();
+  }, [clearErrors, resetBase]);
+  const resolve = useCallback(
+    (prompt: string, resolveOptions?: ResolveOptions) => {
+      clearErrors();
+      return resolveBase(prompt, resolveOptions);
+    },
+    [clearErrors, resolveBase]
+  );
 
   return {
     clearFieldError: submission.clearFieldError,

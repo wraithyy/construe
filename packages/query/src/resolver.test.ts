@@ -90,7 +90,7 @@ describe("createConstrueQuery whitelist validation", () => {
     ]);
   });
 
-  it("clamps confidence and passes through facets object", async () => {
+  it("clamps confidence and drops model-supplied facets", async () => {
     const provider = mockProvider(
       { filters: [], facets: { status: { kind: "terms" } } },
       0.42
@@ -98,7 +98,7 @@ describe("createConstrueQuery whitelist validation", () => {
     const engine = createConstrueQuery({ provider, model: ordersModel });
     const spec = await engine.parse("q");
     expect(spec.confidence).toBe(0.42);
-    expect(spec.facets).toEqual({ status: { kind: "terms" } });
+    expect("facets" in spec).toBe(false);
   });
 
   it("injects a default query task when the model has none", async () => {
@@ -265,5 +265,57 @@ describe("createConstrueQuery whitelist validation", () => {
         provider: mockProvider({ filters: [] }),
       }).parse("q", { signal: ctl.signal })
     ).rejects.toMatchObject({ code: "ABORTED" });
+  });
+
+  it("caps filters and sort, and requires strict ISO dates", async () => {
+    const many = Array.from({ length: 30 }, () => ({
+      field: "total",
+      operator: "gt",
+      value: 1,
+    }));
+    const sorts = Array.from({ length: 9 }, () => ({
+      field: "createdAt",
+      direction: "asc",
+    }));
+    const engine = createConstrueQuery({
+      provider: mockProvider({ filters: many, sort: sorts }),
+      model: ordersModel,
+    });
+    const spec = await engine.parse("q");
+    expect(spec.filters).toHaveLength(20);
+    expect(spec.sort).toHaveLength(5);
+
+    const dates = await createConstrueQuery({
+      provider: mockProvider({
+        filters: ["1", "March 7", "2024-03-07", "2024-03-07T10:00:00Z"].map(
+          (value) => ({ field: "createdAt", operator: "eq", value })
+        ),
+      }),
+      model: ordersModel,
+    }).parse("q");
+    expect(dates.filters.map((f) => f.value)).toEqual([
+      "2024-03-07",
+      "2024-03-07T10:00:00Z",
+    ]);
+  });
+
+  it("uses the lower of provider and envelope confidence", async () => {
+    const provider: AiProvider = {
+      generateStructured: () =>
+        Promise.resolve({
+          confidence: 0.2,
+          data: {
+            model: "orders",
+            values: {},
+            fieldRelevance: {},
+            confidence: 0.9,
+          },
+        }),
+    };
+    const spec = await createConstrueQuery({
+      provider,
+      model: ordersModel,
+    }).parse("q");
+    expect(spec.confidence).toBe(0.2);
   });
 });

@@ -21,27 +21,27 @@ import { TextInput, NumberInput, Select, Textarea } from '@mantine/core'
 import type { FieldComponents } from '@construe/form'
 
 export const mantineComponents: FieldComponents = {
-  text: ({ field, value, onChange }) => (
+  text: ({ field, id, value, onChange }) => (
     <TextInput
-      id={field.id}
+      id={id}
       label={field.label}
       value={value ?? ''}
       onChange={(e) => onChange(e.currentTarget.value)}
     />
   ),
 
-  number: ({ field, value, onChange }) => (
+  number: ({ field, id, value, onChange }) => (
     <NumberInput
-      id={field.id}
+      id={id}
       label={field.label}
-      value={value ?? ''}
-      onChange={(val) => onChange(val)}
+      value={typeof value === 'number' ? value : ''}
+      onChange={(val) => onChange(val === '' ? undefined : val)}
     />
   ),
 
-  select: ({ field, value, onChange }) => (
+  select: ({ field, id, value, onChange }) => (
     <Select
-      id={field.id}
+      id={id}
       label={field.label}
       value={value ?? null}
       onChange={(val) => onChange(val ?? '')}
@@ -49,9 +49,9 @@ export const mantineComponents: FieldComponents = {
     />
   ),
 
-  textarea: ({ field, value, onChange }) => (
+  textarea: ({ field, id, value, onChange }) => (
     <Textarea
-      id={field.id}
+      id={id}
       label={field.label}
       value={value ?? ''}
       onChange={(e) => onChange(e.currentTarget.value)}
@@ -88,5 +88,8 @@ export default function App() {
 ```
 
 :::tip
-Mantine's `NumberInput` returns `string | number` depending on user input — the `onChange={(val) => onChange(val)}` above passes through whatever Mantine provides, which is fine since Construe Form coerces via Zod at submit time.
+Mantine's `NumberInput` reports an empty input as `''`. The example maps that to
+`undefined`, so an empty optional number is absent from the values. The model
+schema receives a number or nothing, so declare number fields as `z.number()` and
+mark them optional where the field is optional.
 :::

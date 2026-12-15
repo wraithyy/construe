@@ -1,29 +1,5 @@
-import { validateFilter, validateSort } from "./resolver.js";
-import type {
-  QueryField,
-  QueryFilter,
-  QueryModel,
-  QueryOperator,
-  QuerySort,
-  QuerySpec,
-} from "./types.js";
-
-const KNOWN_OPERATORS: readonly QueryOperator[] = [
-  "eq",
-  "neq",
-  "gt",
-  "gte",
-  "lt",
-  "lte",
-  "in",
-  "contains",
-  "startsWith",
-  "between",
-];
-
-function isQueryOperator(value: string): value is QueryOperator {
-  return (KNOWN_OPERATORS as readonly string[]).includes(value);
-}
+import { validateFilters, validateSorts } from "./resolver.js";
+import type { QueryModel, QuerySpec } from "./types.js";
 
 /**
  * URL encoding for a {@link QuerySpec} (framework-agnostic, shareable links).
@@ -31,7 +7,7 @@ function isQueryOperator(value: string): value is QueryOperator {
  * Each filter is a repeated `f` param encoded as `field:operator:<json-value>`,
  * and each sort is a repeated `s` param encoded as `field:direction`. The value
  * part is `JSON.stringify`-d so string/number/boolean/array/tuple round-trip
- * losslessly. `confidence` and `facets` are intentionally NOT encoded — a
+ * losslessly. `confidence` is intentionally NOT encoded — a
  * shared URL only carries the filter/sort intent, and round-tripping sets
  * `confidence` to `1` (deterministic, no AI involved).
  *
@@ -91,60 +67,21 @@ function splitSortParam(
   return { field: raw.slice(0, idx), direction: raw.slice(idx + 1) };
 }
 
-type FieldMap = Map<string, QueryField>;
-
-/** Decode one `f` param into a typed filter, or `undefined` to drop it. */
-function decodeFilter(
-  raw: string,
-  byId: FieldMap | undefined
-): QueryFilter | undefined {
+/** Decode one `f` param into an unvalidated candidate (`undefined` if malformed). */
+function decodeFilter(raw: string): unknown {
   const parts = splitFilterParam(raw);
-  if (!parts) {
-    return;
-  }
-  const candidate = {
-    field: parts.field,
-    operator: parts.operator,
-    value: parseValue(parts.value),
-  };
-  if (byId) {
-    return validateFilter(candidate, byId);
-  }
-  // No model → no field/type whitelist, but still narrow the operator to a
-  // known QueryOperator so the returned clause is well-typed (no cast).
-  if (isQueryOperator(parts.operator)) {
-    return {
+  return (
+    parts && {
       field: parts.field,
       operator: parts.operator,
-      value: candidate.value,
-    };
-  }
-  return;
+      value: parseValue(parts.value),
+    }
+  );
 }
 
-/** Decode one `s` param into a typed sort directive, or `undefined` to drop it. */
-function decodeSort(
-  raw: string,
-  byId: FieldMap | undefined
-): QuerySort | undefined {
-  const parts = splitSortParam(raw);
-  if (!parts) {
-    return;
-  }
-  if (byId) {
-    return validateSort(
-      { field: parts.field, direction: parts.direction },
-      byId
-    );
-  }
-  if (parts.direction === "asc" || parts.direction === "desc") {
-    return { field: parts.field, direction: parts.direction };
-  }
-  return;
-}
-
-function isDefined<T>(value: T | undefined): value is T {
-  return value !== undefined;
+/** Decode one `s` param into an unvalidated candidate (`undefined` if malformed). */
+function decodeSort(raw: string): unknown {
+  return splitSortParam(raw);
 }
 
 /**
@@ -152,30 +89,20 @@ function isDefined<T>(value: T | undefined): value is T {
  * {@link toURLSearchParams}. Accepts either a `URLSearchParams` or a raw query
  * string. `confidence` is set to `1` (deterministic round-trip).
  *
- * When `model` is provided, every clause is whitelist-validated EXACTLY like
- * the resolver does (known/filterable field, allowed operator, type check) by
- * reusing the resolver's `validateFilter`/`validateSort`; invalid clauses are
- * dropped. Without a `model`, clauses are decoded structurally without
- * field/operator validation.
+ * The URL is attacker-controlled, so `model` is required: every clause is
+ * whitelist-validated EXACTLY like the resolver does (known/filterable field,
+ * allowed operator, value type, count caps) by reusing the resolver's
+ * validators; invalid clauses are dropped.
  */
 export function fromURLSearchParams(
   input: URLSearchParams | string,
-  model?: QueryModel
+  model: QueryModel
 ): QuerySpec {
   const params = typeof input === "string" ? new URLSearchParams(input) : input;
-  const byId: FieldMap | undefined = model
-    ? new Map(model.fields.map((f) => [f.id, f]))
-    : undefined;
+  const byId = new Map(model.fields.map((f) => [f.id, f]));
 
-  const filters = params
-    .getAll("f")
-    .map((raw) => decodeFilter(raw, byId))
-    .filter(isDefined);
-
-  const sort = params
-    .getAll("s")
-    .map((raw) => decodeSort(raw, byId))
-    .filter(isDefined);
+  const filters = validateFilters(params.getAll("f").map(decodeFilter), byId);
+  const sort = validateSorts(params.getAll("s").map(decodeSort), byId);
 
   const spec: QuerySpec = { filters, confidence: 1 };
   if (sort.length > 0) {

@@ -23,9 +23,9 @@ import MenuItem from '@mui/material/MenuItem'
 import type { FieldComponents } from '@construe/form'
 
 export const muiComponents: FieldComponents = {
-  text: ({ field, value, onChange }) => (
+  text: ({ field, id, value, onChange }) => (
     <TextField
-      id={field.id}
+      id={id}
       label={field.label}
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value)}
@@ -34,23 +34,23 @@ export const muiComponents: FieldComponents = {
     />
   ),
 
-  number: ({ field, value, onChange }) => (
+  number: ({ field, id, value, onChange }) => (
     <TextField
-      id={field.id}
+      id={id}
       label={field.label}
       type="number"
       value={value ?? ''}
-      onChange={(e) => onChange(Number(e.target.value))}
+      onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
       fullWidth
       size="small"
     />
   ),
 
-  select: ({ field, value, onChange }) => (
+  select: ({ field, id, value, onChange }) => (
     <FormControl fullWidth size="small">
-      <InputLabel id={`${field.id}-label`}>{field.label}</InputLabel>
+      <InputLabel id={`${id}-label`}>{field.label}</InputLabel>
       <Select
-        labelId={`${field.id}-label`}
+        labelId={`${id}-label`}
         value={value ?? ''}
         label={field.label}
         onChange={(e) => onChange(e.target.value)}
@@ -64,9 +64,9 @@ export const muiComponents: FieldComponents = {
     </FormControl>
   ),
 
-  textarea: ({ field, value, onChange }) => (
+  textarea: ({ field, id, value, onChange }) => (
     <TextField
-      id={field.id}
+      id={id}
       label={field.label}
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value)}

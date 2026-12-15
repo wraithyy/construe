@@ -8,7 +8,7 @@ Use the Next.js App Router route handler to run Construe's engine on the server.
 ## Install
 
 ```bash
-pnpm add @construe/server @construe/client
+pnpm add @construe/engine @construe/provider-openai @construe/server @construe/client @construe/form
 ```
 
 ## Server route handler
@@ -25,8 +25,15 @@ const engine = createConstrueForm({
   models: myModels,
 })
 
-export const { POST } = createConstrueFormNextHandler(engine)
+export const { POST } = createConstrueFormNextHandler(engine, {
+  // The route is unauthenticated by default. Check the caller here.
+  authorize: async (request) => (await isSignedIn(request)) === true,
+  onError: (error) => console.error('[construe]', error),
+})
 ```
+
+`isSignedIn` stands for your session check. Add rate limiting here too, because
+every accepted request calls the AI provider.
 
 ## Browser client
 

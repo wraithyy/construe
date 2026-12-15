@@ -59,20 +59,59 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
+const UNSAFE_KEYS: ReadonlySet<string> = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+]);
+
+/**
+ * Builds the payload from declared, visible field ids only. The values come
+ * from model output and may carry arbitrary keys; NaN (a cleared number input)
+ * counts as absent.
+ */
+export function pickFieldValues(
+  model: FormModel,
+  values: Record<string, unknown>,
+  hiddenFields: ReadonlySet<string> = new Set()
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const field of model.fields) {
+    const value = Object.hasOwn(values, field.id)
+      ? values[field.id]
+      : undefined;
+    if (
+      hiddenFields.has(field.id) ||
+      UNSAFE_KEYS.has(field.id) ||
+      value === undefined ||
+      (typeof value === "number" && Number.isNaN(value))
+    ) {
+      continue;
+    }
+    out[field.id] = value;
+  }
+  return out;
+}
+
 function collectIssues(
   issues: readonly {
     message: string;
     path?: ReadonlyArray<PropertyKey | { key: PropertyKey }> | undefined;
   }[],
   hiddenFields: ReadonlySet<string>,
+  visibleIds: ReadonlySet<string>,
   fieldErrors: Record<string, string>,
   formErrors: string[]
 ): void {
   for (const issue of issues) {
     const key = issueKey(issue.path);
-    if (key === undefined) {
+    if (key !== undefined && hiddenFields.has(key)) {
+      continue;
+    }
+    if (key === undefined || !visibleIds.has(key)) {
+      // Nothing is rendered for an undeclared key, so surface it form-wide.
       formErrors.push(issue.message);
-    } else if (!(hiddenFields.has(key) || key in fieldErrors)) {
+    } else if (!(key in fieldErrors)) {
       fieldErrors[key] = issue.message;
     }
   }
@@ -91,8 +130,9 @@ export async function validateSubmission(
   requiredFields: ReadonlySet<string>,
   labels: ConstrueFormLabels
 ): Promise<SubmissionResult> {
-  const visible = Object.fromEntries(
-    Object.entries(values).filter(([key]) => !hiddenFields.has(key))
+  const visible = pickFieldValues(model, values, hiddenFields);
+  const visibleIds = new Set(
+    model.fields.map((f) => f.id).filter((id) => !hiddenFields.has(id))
   );
   const fieldErrors = requiredErrors(
     model,
@@ -107,9 +147,22 @@ export async function validateSubmission(
   if (model.schema) {
     const result = await validateStandard(model.schema, visible);
     if (result.success) {
-      parsed = asRecord(result.value) ?? visible;
+      // The schema's output (transforms, defaults, coercion) is the payload.
+      parsed = Object.fromEntries(
+        Object.entries(asRecord(result.value) ?? visible).filter(
+          ([key]) => !hiddenFields.has(key)
+        )
+      );
     } else {
-      collectIssues(result.issues, hiddenFields, fieldErrors, formErrors);
+      // When every issue belongs to a hidden field, the raw visible values are
+      // submitted (the only path that skips the schema's parsed output).
+      collectIssues(
+        result.issues,
+        hiddenFields,
+        visibleIds,
+        fieldErrors,
+        formErrors
+      );
     }
   }
 

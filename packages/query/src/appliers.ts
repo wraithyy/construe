@@ -259,7 +259,8 @@ function filterToAgGrid(filter: QueryFilter): AgGridFilter | undefined {
  * sort directive to `{ colId, sort }`.
  */
 export function toAgGridFilterModel(spec: QuerySpec): AgGridState {
-  const filterModel: Record<string, AgGridFilter> = {};
+  // Null prototype: a field named "__proto__" must stay a plain key, not reach Object.prototype.
+  const filterModel: Record<string, AgGridFilter> = Object.create(null);
   for (const filter of spec.filters) {
     const entry = filterToAgGrid(filter);
     if (entry !== undefined) {
@@ -316,6 +317,14 @@ export function toSQL(spec: QuerySpec, opts?: ToSQLOptions): ToSQLResult {
   const params: unknown[] = [];
 
   const placeholder = (value: unknown): string => {
+    if (
+      value !== null &&
+      typeof value !== "string" &&
+      typeof value !== "number" &&
+      typeof value !== "boolean"
+    ) {
+      throw new Error("@construe/query: SQL parameters must be scalar values");
+    }
     params.push(value);
     return dialect === "postgres" ? `$${params.length}` : "?";
   };

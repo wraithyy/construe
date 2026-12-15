@@ -11,20 +11,20 @@ The **engine** is the reusable kernel. Both products — **Construe Form** and *
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/engine` | `createConstrueForm`, `createConstrueQuery`, engine runtime, model registry, rule evaluator, tier routing | Always — the shared kernel |
-| `@construe/shared` | Shared TypeScript types (`FormModel`, `FieldDefinition`, `Rule`, `AiProvider`, etc.) | When defining models in a separate file or package |
+| `@construe/engine` | `createConstrueForm`, `defineModel`, `when`, `rules`, `evaluateRules`, `ModelRegistry`, `routeThroughTiers`, provider helpers (`runProviderCall`, `buildSystemPrompt`, `ENVELOPE_JSON_SCHEMA`, `isTransientError`, `redactSecrets`) | Always — the shared kernel |
+| `@construe/shared` | `ConstrueFormError` and its code type, `IntentResolution`, `TierAttempt`, `StandardSchemaV1`, `serializeResolution` / `deserializeResolution` | You catch errors or define models in a separate package |
 
 ## Form
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/form` | `<ConstrueForm />`, `useConstrueForm`, `useConstrueFormEngine` | Any React app that renders the intent input + form (Construe Form) |
+| `@construe/form` | `ConstrueForm`, `useConstrueForm`, `FormModel`, `FieldDefinition`, `FieldComponents`, `FieldRenderer`, `FieldFrame`, `validateSubmission`, `DEFAULT_LABELS` | Any React app that renders the intent input + form (Construe Form) |
 
 ## Query
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/query` | `createConstrueQuery`, `applyToArray`, `toSQL`, `toTanStackTableState`, `toAgGridFilterModel`, `toURLSearchParams`, `QueryModel`, `QuerySpec` types | Turning natural language into a safe, structured query (Construe Query) — see [Construe Query](/query/overview/) |
+| `@construe/query` | `createConstrueQuery`, `applyToArray`, `toPredicate`, `toSorter`, `toSQL`, `toTanStackTableState`, `toAgGridFilterModel`, `toURLSearchParams`, `fromURLSearchParams`, `QueryModel`, `QuerySpec` types | Turning natural language into a safe, structured query (Construe Query) — see [Construe Query](/query/overview/) |
 
 ## Form adapters
 
@@ -33,26 +33,27 @@ The **engine** is the reusable kernel. Both products — **Construe Form** and *
 | `@construe/adapter-tanstack-form` | `TanStackConstrueForm`, `useTanStackConstrueForm` | `@tanstack/react-form` | Greenfield — recommended for new projects |
 | `@construe/adapter-react-hook-form` | `RHFConstrueForm`, `useRHFConstrueForm` | `react-hook-form` | Migrating an existing RHF codebase |
 
-Both adapters are optional. Without one, Construe Form uses its built-in uncontrolled renderer.
+Both adapters are optional. `ConstrueForm` on its own renders with built-in
+field renderers. See [Form Adapters](/form/adapters/).
 
 ## AI providers
 
 | Package | Exports | Model default | Install when |
 |---------|---------|---------------|--------------|
-| `@construe/provider-openai` | `openaiProvider()` | `gpt-4o-mini` | Using OpenAI (most common) |
+| `@construe/provider-openai` | `openaiProvider()` | `gpt-4.1-mini` | Using OpenAI (most common) |
 | `@construe/provider-anthropic` | `anthropicProvider()` | `claude-3-5-haiku-20241022` | Using Anthropic |
-| `@construe/provider-google` | `googleProvider()` | `gemini-1.5-flash` | Using Google (cheapest fast tier) |
+| `@construe/provider-google` | `googleProvider()` | `gemini-1.5-flash` | Using Google Gemini |
 | `@construe/provider-ollama` | `ollamaProvider()` | required (no default) | Local/offline inference (dev/testing) |
-| `@construe/provider-vercel` | `vercelProvider()` | (per model) | Routing through the Vercel AI SDK (20+ models) |
+| `@construe/provider-vercel` | `vercelProvider()` | required (`model` is an AI SDK model object) | Routing through the Vercel AI SDK (many model providers) |
 
-See [AI Providers](/engine/providers/) for per-provider guidance.
+See [AI Providers](/engine/providers/) for per-provider options.
 
 ## Server-side
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/server` | `createConstrueFormHonoRoute`, `createConstrueFormNextHandler`, `createConstrueFormServerFn`, `createConstrueFormRoute` | Your backend is Node.js (Hono, Next.js, TanStack Start, or generic Web Fetch) |
-| `@construe/server-http` | Standalone HTTP server (CLI + Docker image) | Your backend is non-Node (Spring, .NET, Python, etc.) |
+| `@construe/server` | `createConstrueFormRoute` (Web Fetch), `createConstrueFormNextHandler`, `createConstrueFormHonoRoute`, `createConstrueFormServerFn` (TanStack Start) | Your backend is Node.js (Hono, Next.js, TanStack Start, or any Web Fetch runtime) |
+| `@construe/server-http` | `createServer`, `loadConfig`, `loadModels` (plus the `construe-server` CLI) | Your backend is non-Node (Spring, .NET, Python, etc.) |
 | `@construe/client` | `createClientConstrueForm()` | Browser client that talks to an `@construe/server` or `@construe/server-http` endpoint |
 
 See [Server-Side Architecture](/deploy/server-side/) for when to use each pattern.
@@ -61,5 +62,5 @@ See [Server-Side Architecture](/deploy/server-side/) for when to use each patter
 
 | Package | Exports | Install when |
 |---------|---------|--------------|
-| `@construe/debug-ui` | `<ConstrueFormDebugPanel />` | Development — inspect confidence, model selection, field relevance |
-| `@construe/test` | Test helpers and vitest matchers | Writing unit/integration tests for your models and rules |
+| `@construe/debug-ui` | `ConstrueFormDebugPanel` | Development — inspect status, model, confidence, field state, tokens |
+| `@construe/test` | `mockProvider`, `mockErrorProvider` | Unit and integration tests that need a provider without network calls |

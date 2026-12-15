@@ -130,6 +130,35 @@ describe("ConstrueForm submit validation", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it("clears previous errors on reset and on a new resolve (F4)", async () => {
+    const engine = makeEngine(
+      vi.fn().mockResolvedValue(resolution({ kind: "car" }))
+    );
+    const { result } = renderHook(() => useConstrueForm(engine));
+    await act(async () => {
+      await result.current.resolve("p");
+    });
+    await act(async () => {
+      await result.current.submit();
+    });
+    expect(result.current.fieldErrors.email).toBe("Email is required");
+    act(() => result.current.reset());
+    expect(result.current.fieldErrors).toEqual({});
+
+    await act(async () => {
+      await result.current.resolve("p");
+    });
+    await act(async () => {
+      await result.current.submit();
+    });
+    expect(result.current.fieldErrors.email).toBe("Email is required");
+    const pending = result.current.resolve("p");
+    await act(async () => {
+      await pending;
+    });
+    expect(result.current.fieldErrors).toEqual({});
+  });
+
   it("strips hidden values and does not require hidden fields", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();

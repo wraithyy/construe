@@ -99,8 +99,6 @@ export interface QuerySort {
 export interface QuerySpec {
   /** Resolver confidence in the produced spec, 0..1. Drives tier escalation. */
   confidence: number;
-  /** Optional faceting / aggregation hints keyed by field id. */
-  facets?: Record<string, unknown>;
   /** Conjunctive filter clauses (implicitly AND-ed). */
   filters: QueryFilter[];
   /** Optional ordered sort directives. */

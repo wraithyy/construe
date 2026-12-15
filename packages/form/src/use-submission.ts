@@ -27,6 +27,7 @@ export interface UseSubmissionInput {
 }
 
 export interface UseSubmissionReturn extends SubmissionErrors {
+  clearErrors: () => void;
   clearFieldError: (fieldId: string) => void;
   isSubmitting: boolean;
   submit: (values: Record<string, unknown>) => Promise<void>;
@@ -88,6 +89,8 @@ export function useSubmission(input: UseSubmissionInput): UseSubmissionReturn {
     }
   }, []);
 
+  const clearErrors = useCallback(() => setErrors(NO_ERRORS), []);
+
   const clearFieldError = useCallback((fieldId: string) => {
     setErrors((prev) => {
       if (!(fieldId in prev.fieldErrors)) {
@@ -98,5 +101,5 @@ export function useSubmission(input: UseSubmissionInput): UseSubmissionReturn {
     });
   }, []);
 
-  return { ...errors, clearFieldError, isSubmitting, submit };
+  return { ...errors, clearErrors, clearFieldError, isSubmitting, submit };
 }

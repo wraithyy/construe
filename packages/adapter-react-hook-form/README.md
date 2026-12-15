@@ -1,8 +1,8 @@
 # @construe/adapter-react-hook-form
 
-> React Hook Form integration for Construe intent resolution.
+> React Hook Form integration for Construe Form.
 
-Prefill and manage a React Hook Form instance from intent-resolved values.
+Keeps the form values in a React Hook Form instance. The component is a drop-in for `<ConstrueForm />`; the hook gives you the state for your own layout.
 
 ## Install
 
@@ -13,39 +13,38 @@ pnpm add @construe/adapter-react-hook-form react-hook-form @construe/engine @con
 ## Usage
 
 ```tsx
-import { useRHFConstrueForm } from "@construe/adapter-react-hook-form";
-import { useForm } from "react-hook-form";
-import { createConstrueForm } from "@construe/engine";
+import { RHFConstrueForm } from "@construe/adapter-react-hook-form";
 
-const engine = createConstrueForm({ /* ... */ });
-
-export function MyForm() {
-  const methods = useForm({});
-  const { setFormValues, isLoading } = useRHFConstrueForm(
-    engine,
-    methods,
-    "myModel"
-  );
-
-  return <form>{/* ... */}</form>;
+export function MyForm({ engine }) {
+  return <RHFConstrueForm engine={engine} onSubmit={(values) => save(values)} />;
 }
+```
+
+For a custom layout use the hook, which returns the React Hook Form `form` instance, an `onSubmit` handler and the Construe state:
+
+```tsx
+import { useRHFConstrueForm } from "@construe/adapter-react-hook-form";
+
+const { form, onSubmit, model, hiddenFields, fieldErrors } = useRHFConstrueForm(engine, {
+  onSubmit: save,
+});
 ```
 
 ## API
 
 | Export | Purpose |
 | --- | --- |
-| `RHFConstrueForm` | Component wrapper |
-| `useRHFConstrueForm` | Hook; syncs engine results to React Hook Form |
+| `RHFConstrueForm` | Component. Props: `engine`, `components?`, `labels?`, `onSubmit?`, `onSubmitError?`, `prompt?` |
+| `useRHFConstrueForm(engine, options?)` | Hook. Options: `labels?`, `onSubmit?`, `onSubmitError?` |
 
 ## Peer dependencies
 
-- `react-hook-form` ^7.0.0+
+- `react-hook-form`
 
 ## See also
 
-- [Adapters](https://wraithyy.github.io/construe/form/adapters/) — Adapter patterns
-- [React Hook Form Docs](https://react-hook-form.com/)
+- [React Hook Form adapter guide](https://wraithyy.github.io/construe/form/adapter-react-hook-form/)
+- [Form adapters](https://wraithyy.github.io/construe/form/adapters/)
 
 ## License
 

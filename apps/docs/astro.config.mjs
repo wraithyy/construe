@@ -108,6 +108,7 @@ export default defineConfig({
             { label: "Models & registry", link: "/engine/models/" },
             { label: "Providers", link: "/engine/providers/" },
             { label: "Confidence tiers", link: "/engine/confidence-tiers/" },
+            { label: "Errors & timeouts", link: "/engine/errors/" },
             { label: "Packages", link: "/engine/packages/" },
           ],
         },

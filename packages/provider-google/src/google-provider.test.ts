@@ -170,3 +170,48 @@ describe("googleProvider", () => {
     });
   });
 });
+
+describe("googleProvider output limits (review fixes)", () => {
+  beforeEach(() => {
+    mockGenerateContent.mockReset();
+    mockGetGenerativeModel.mockClear();
+  });
+
+  it("sets generationConfig.maxOutputTokens, default 2048", async () => {
+    mockGenerateContent.mockResolvedValue(makeResult(validContent));
+    await googleProvider({ apiKey: "k" }).generateStructured(input);
+    await googleProvider({
+      apiKey: "k",
+      maxOutputTokens: 9,
+    }).generateStructured(input);
+    const configs = mockGetGenerativeModel.mock.calls.map(
+      (c) =>
+        (c as unknown as [{ generationConfig: { maxOutputTokens: number } }])[0]
+          .generationConfig.maxOutputTokens
+    );
+    expect(configs).toEqual([2048, 9]);
+  });
+
+  it("maps MAX_TOKENS to PARSE and SAFETY to PROVIDER", async () => {
+    mockGenerateContent.mockResolvedValue({
+      response: {
+        text: () => "{",
+        candidates: [{ finishReason: "MAX_TOKENS" }],
+      },
+    });
+    await expect(
+      googleProvider({ apiKey: "k" }).generateStructured(input)
+    ).rejects.toMatchObject({ code: "PARSE" });
+    mockGenerateContent.mockResolvedValue({
+      response: {
+        text: () => {
+          throw new Error("blocked");
+        },
+        candidates: [{ finishReason: "SAFETY" }],
+      },
+    });
+    await expect(
+      googleProvider({ apiKey: "k" }).generateStructured(input)
+    ).rejects.toMatchObject({ code: "PROVIDER" });
+  });
+});

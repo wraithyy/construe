@@ -1,66 +1,71 @@
 ---
 title: Conditional Logic
-description: Show, hide, require, or disable fields based on other field values.
+description: Hide, show, require or unrequire fields based on other field values.
 ---
 
 ```typescript
-import { when } from '@construe/engine'
+import { rules, when } from '@construe/engine'
 
 const accidentReportModel = {
   // ...
-  rules: [
-    when('injuryType', 'severe').show('hospitalName'),
+  rules: rules(
+    when('injuryType', 'none').hide('hospitalName'),
+    when('injuryType', 'minor').hide('hospitalName'),
     when('injuryType', 'severe').require('hospitalName'),
     when('consent', false).hide('signatureDate'),
-    when('injuryType', 'none').disable('treatmentReceived'),
-  ],
+  ),
 }
 ```
 
-## Available actions
+`when(field, value)` takes a condition: the rule fires when `values[field]` is
+strictly equal (`===`) to `value`. It returns one builder method per effect. The
+`rules(...)` helper only collects them into an array; a plain array also works.
+
+## Available effects
 
 | Method | Effect |
 |--------|--------|
-| `.show(field)` | Make the field visible (hidden by default if this rule exists) |
-| `.hide(field)` | Hide the field |
-| `.require(field)` | Mark the field as required |
-| `.disable(field)` | Render the field but prevent editing |
+| `.hide(field)` | Hides the field and removes its required state |
+| `.show(field)` | Un-hides the field, if an earlier rule hid it |
+| `.require(field)` | Makes the field required while the rule's condition holds |
+| `.unrequire(field)` | Removes the required state |
 
-## Multiple conditions, multiple effects
+There is no `disable` effect. Fields are either rendered or hidden, and a field
+can be read-only only through a custom component.
 
-Chain multiple rules targeting the same field:
+## Visibility and order
 
-```typescript
-rules: [
-  when('travelClass', 'business').show('loyaltyNumber'),
-  when('travelClass', 'first').show('loyaltyNumber'),
-  when('hasInsurance', true).show('policyNumber'),
-  when('hasInsurance', true).require('policyNumber'),
-]
-```
+- A field is **visible by default**. Only a matching `hide` rule hides it.
+- Rules are applied in array order. A later matching rule overrides an earlier
+  one, so `hide` followed by `show` on the same field leaves it visible.
+- A `show` rule on its own changes nothing, because the field is already visible.
+  To show a field only for some values, hide it for the others, as in the
+  examples above.
+- A rule whose condition field is itself hidden does not fire. A stale value in a
+  hidden field cannot drive other rules.
+- Fields with `required: true` in the model start as required. `hide` removes
+  that, and `require` or `unrequire` can change it.
 
-## Rule evaluation
+## Where rules run
 
-Rules are evaluated by `evaluateRules(rules, values)` from `@construe/engine`. The function returns a map of field names to their current state:
+Rules run in two places with the same result:
 
-```typescript
-import { evaluateRules } from '@construe/engine'
+1. **In the engine**, once per resolution. `resolution.hiddenFields` and
+   `resolution.requiredFields` tell you the state for the AI's values.
+2. **In the form**, on every value change. `<ConstrueForm />`, the adapter hooks
+   and the built-in renderers all re-evaluate the rules as the user types, so
+   fields appear and disappear while the user edits.
 
-const state = evaluateRules(model.rules, currentValues)
-// state.hospitalName → { visible: true, required: true, disabled: false }
-```
+The rules are defined in your code; the AI cannot add or change them. The engine exports
+`evaluateRules(rules, fields, values)` if you need the same computation in your
+own code. It returns `{ hiddenFields, requiredFields }` as sets.
 
-The engine re-runs `evaluateRules` on every field change, so visibility updates instantly as the user fills the form.
-
-## Default visibility
-
-If no `.show()` or `.hide()` rule targets a field, that field is visible by default. A field only becomes hidden by default when at least one `.show()` rule references it — meaning "show only when condition is met."
-
-```typescript
-// hospitalName is hidden unless injuryType === 'severe'
-when('injuryType', 'severe').show('hospitalName')
-```
+Hidden fields are removed from the submitted payload, and they do not block
+submit even when they are required by the schema. See
+[Validation and submission](/form/overview/#validation-and-submission).
 
 :::note
-Rules are evaluated client-side after the form is rendered. They do not affect the AI parsing step — all fields are still present in the schema sent to the AI.
+Rules change what the user sees and must be required. They are not a security
+control: anyone can submit a value for a hidden field to your backend. Check
+authorization and business rules on the server.
 :::

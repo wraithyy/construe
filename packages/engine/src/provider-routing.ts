@@ -35,10 +35,18 @@ export function validateProviderRouting(config: ProviderRouting): void {
   }
 }
 
-/** Parses an output envelope and returns its confidence; throws PARSE on malformed output. */
+/**
+ * Parses an output envelope and returns its confidence; throws PARSE on
+ * malformed output. When the provider reports its own (lower) confidence, e.g.
+ * after a truncated reply, the lower of the two wins so it can trigger escalation.
+ */
 export function confidenceOf(output: AiProviderOutput): number {
   try {
-    return parseStructuredOutput(output.data).confidence;
+    const own = parseStructuredOutput(output.data).confidence;
+    return typeof output.confidence === "number" &&
+      Number.isFinite(output.confidence)
+      ? Math.min(own, output.confidence)
+      : own;
   } catch (err) {
     throw new ConstrueFormError(
       "PARSE",
@@ -56,7 +64,7 @@ export function resolveWithProviders<TChecked = undefined>(
   config: ProviderRouting,
   input: AiProviderInput,
   check?: (output: AiProviderOutput) => Promise<TierCheck<TChecked>>
-): Promise<TierResult<TChecked> & { tiered: boolean }> {
+): Promise<TierResult<TChecked> & { confidence: number; tiered: boolean }> {
   const tiered = config.tiers !== undefined && config.tiers.length > 0;
   let tiers = config.tiers;
   if (!tiered && config.provider) {
@@ -75,6 +83,7 @@ export function resolveWithProviders<TChecked = undefined>(
   return abortable(
     routeThroughTiers(tiers, input, confidenceOf, check).then((r) => ({
       ...r,
+      confidence: confidenceOf(r.output),
       tiered,
     })),
     input.signal,

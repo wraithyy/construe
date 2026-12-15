@@ -39,14 +39,13 @@ export type {
   ProviderCallResult,
 } from "./provider-call.js";
 export {
-  abortable,
+  DEFAULT_MAX_OUTPUT_TOKENS,
   isTransientError,
   redactSecrets,
   runProviderCall,
 } from "./provider-call.js";
 export type { ProviderRouting } from "./provider-routing.js";
 export {
-  confidenceOf,
   resolveWithProviders,
   validateProviderRouting,
 } from "./provider-routing.js";

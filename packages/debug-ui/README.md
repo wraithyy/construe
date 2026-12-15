@@ -1,40 +1,57 @@
 # @construe/debug-ui
 
-> React component for inspecting intent resolution, rules evaluation, and confidence scores.
-
-Embed a debug panel in your app to visualize the engine's decision-making.
+> React panel for inspecting a Construe resolution: status, model, confidence, field state and token usage.
 
 ## Install
 
 ```bash
-pnpm add @construe/debug-ui @construe/engine @construe/form
+pnpm add -D @construe/debug-ui
 ```
 
 ## Usage
+
+Pass the values you already have from `useConstrueForm` (or from your own resolution handling):
 
 ```tsx
 import { ConstrueFormDebugPanel } from "@construe/debug-ui";
 import { useConstrueForm } from "@construe/form";
 
-export function MyForm() {
+export function MyForm({ engine }) {
+  const { status, resolution, error, hiddenFields, requiredFields, values } =
+    useConstrueForm(engine);
+
   return (
     <>
-      <ConstrueForm engine={engine} />
-      <ConstrueFormDebugPanel />
+      {/* ...your form... */}
+      <ConstrueFormDebugPanel
+        error={error}
+        hiddenFields={hiddenFields}
+        requiredFields={requiredFields}
+        resolution={resolution}
+        status={status}
+        values={values}
+      />
     </>
   );
 }
 ```
 
-## API
+## Props
 
-| Export | Purpose |
-| --- | --- |
-| `ConstrueFormDebugPanel` | React component; shows parse results, rules, confidence |
+All props are optional.
 
-## See also
+| Prop | Type | Shows |
+| --- | --- | --- |
+| `status` | `"idle" \| "loading" \| "resolved" \| "error"` | Current state |
+| `resolution` | `IntentResolution \| null` | Model, confidence, field relevance, tier and attempts |
+| `prompt` | `string` | The prompt that was resolved |
+| `modelId`, `confidence`, `fieldRelevance`, `latencyMs` | scalars and map | Overrides for the matching resolution fields |
+| `hiddenFields`, `requiredFields`, `values` | sets and record | Rule state and current values |
+| `tierSelected`, `providerUsed` | `string` | Labels for the tier and provider |
+| `tokensIn`, `tokensOut` | `number` | Token counts |
+| `error` | `string \| null` | Error message to display |
 
-- [Form Overview](https://wraithyy.github.io/construe/form/overview/) — Integration guide
+Do not ship the panel to end users. It can show prompts and field values.
 
 ## License
 

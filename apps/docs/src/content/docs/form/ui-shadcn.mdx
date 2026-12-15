@@ -29,34 +29,34 @@ import {
 import type { FieldComponents } from '@construe/form'
 
 export const shadcnComponents: FieldComponents = {
-  text: ({ field, value, onChange }) => (
+  text: ({ field, id, value, onChange }) => (
     <div className="space-y-1">
-      <Label htmlFor={field.id}>{field.label}</Label>
+      <Label htmlFor={id}>{field.label}</Label>
       <Input
-        id={field.id}
+        id={id}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
   ),
 
-  number: ({ field, value, onChange }) => (
+  number: ({ field, id, value, onChange }) => (
     <div className="space-y-1">
-      <Label htmlFor={field.id}>{field.label}</Label>
+      <Label htmlFor={id}>{field.label}</Label>
       <Input
-        id={field.id}
+        id={id}
         type="number"
         value={value ?? ''}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
       />
     </div>
   ),
 
-  select: ({ field, value, onChange }) => (
+  select: ({ field, id, value, onChange }) => (
     <div className="space-y-1">
-      <Label>{field.label}</Label>
+      <Label htmlFor={id}>{field.label}</Label>
       <Select value={value ?? ''} onValueChange={onChange}>
-        <SelectTrigger>
+        <SelectTrigger id={id}>
           <SelectValue placeholder="Select…" />
         </SelectTrigger>
         <SelectContent>
@@ -70,11 +70,11 @@ export const shadcnComponents: FieldComponents = {
     </div>
   ),
 
-  textarea: ({ field, value, onChange }) => (
+  textarea: ({ field, id, value, onChange }) => (
     <div className="space-y-1">
-      <Label htmlFor={field.id}>{field.label}</Label>
+      <Label htmlFor={id}>{field.label}</Label>
       <Textarea
-        id={field.id}
+        id={id}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
       />

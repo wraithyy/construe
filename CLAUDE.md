@@ -68,13 +68,13 @@ pnpm changeset        # create a changeset for release
 ### AI Provider interface
 ```typescript
 interface AiProvider {
-  generateStructured(input): Promise<{
-    data: unknown
-    confidence: number
-    usage?: { tokensIn: number; tokensOut: number; cost?: number }
-  }>
+  generateStructured(input: AiProviderInput): Promise<AiProviderOutput>
 }
+// AiProviderInput: { prompt, models, context?, signal? }
+// AiProviderOutput: { data: unknown, confidence: number, usage?: { tokensIn, tokensOut, cost? } }
 ```
+First-party providers build on `runProviderCall` (`@construe/engine`), which owns the
+retry, timeout and abort behaviour.
 
 ### Model definition
 ```typescript
@@ -83,9 +83,10 @@ interface AiProvider {
   label: string
   description: string
   useCases: string[]
-  schema: ZodSchema
+  schema?: StandardSchemaV1   // any Standard Schema library, not only Zod
   fields: FieldDefinition[]
   rules: Rule[]
+  task?: ModelTask            // optional re-framing for non-form domains
 }
 ```
 
@@ -133,13 +134,15 @@ const engine = createConstrueForm({
 
 ```typescript
 tiers: [
-  { id: "fast",    threshold: 0.72 },
-  { id: "smart",   threshold: 0.88 },
-  { id: "premium" }                   // fallback, no threshold
+  { id: "fast",    provider: fastProvider,    threshold: 0.72 },
+  { id: "smart",   provider: smartProvider,   threshold: 0.88 },
+  { id: "premium", provider: premiumProvider }   // final tier, no threshold
 ]
 ```
 
-Escalation triggers: low confidence, parse failure, missing required fields, rule conflict.
+Escalation triggers: provider error, parse failure, unknown model id, schema
+validation failure, low confidence (below the tier's `threshold`). A caller abort
+is never escalated. The last tier's result is final.
 
 ## Anti-Goals
 

@@ -30,6 +30,7 @@ export type {
   FieldRendererProps,
   FieldType,
   FormModel,
+  ResolveOptions,
   UseConstrueFormOptions,
   UseConstrueFormReturn,
 } from "./types.js";
@@ -42,4 +43,4 @@ export type {
 } from "./use-submission.js";
 export { useSubmission } from "./use-submission.js";
 export type { SubmissionResult } from "./validate-submission.js";
-export { validateSubmission } from "./validate-submission.js";
+export { pickFieldValues, validateSubmission } from "./validate-submission.js";

@@ -10,7 +10,6 @@ data, never code:
 interface QuerySpec {
   filters: QueryFilter[]      // { field, operator, value }
   sort?: QuerySort[]          // { field, direction }
-  facets?: Record<string, unknown>
   confidence: number          // 0..1
 }
 ```
@@ -83,6 +82,6 @@ worked example.
 
 ## See it run
 
-Try every applier live in the [Query Playground](/query-playground/) — Mock
+Try every applier live in the [Query Playground](/query/playground/) — Mock
 mode runs fully offline, no API key required. For an end-to-end walkthrough see
 [Example: Product Search](/query/product-search/).

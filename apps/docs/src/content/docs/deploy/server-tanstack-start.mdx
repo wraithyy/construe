@@ -1,52 +1,114 @@
 ---
 title: TanStack Start Integration
-description: Keep your OpenAI key server-side using TanStack Start server functions.
+description: Keep your OpenAI key server-side in TanStack Start, with a server function for loaders and an API route for the browser.
 ---
 
-Use `createConstrueFormServerFn` to run the engine inside a TanStack Start server function. The function executes on the server; the client calls it like a normal async function.
+TanStack Start gives you two ways to reach the engine on the server:
+
+- `createConstrueFormServerFn(engine)` creates a server function. Call it from a
+  route loader or from other server code. It returns a serialized resolution.
+- `createConstrueFormRoute(engine)` creates a Web Fetch handler. Mount it as an API
+  route, and the browser calls it through `@construe/client`.
+
+Use the API route for the form in the browser. The server function fits
+server-rendered pages where the resolution is needed before the page is sent.
 
 ## Install
 
 ```bash
-pnpm add @construe/server @tanstack/react-start
+pnpm add @construe/engine @construe/provider-openai @construe/server @construe/client @construe/form @tanstack/react-start
 ```
 
-## Server function
+## Engine on the server
 
 ```typescript
-// app/server/intent.ts
-import { createConstrueFormServerFn } from '@construe/server'
+// app/server/intent.ts (server only)
 import { createConstrueForm } from '@construe/engine'
 import { openaiProvider } from '@construe/provider-openai'
+import {
+  createConstrueFormRoute,
+  createConstrueFormServerFn,
+} from '@construe/server'
 import { myModels } from '../models'
 
+const apiKey = process.env.OPENAI_API_KEY
+if (!apiKey) {
+  throw new Error('OPENAI_API_KEY is not set')
+}
+
 const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  provider: openaiProvider({ apiKey, timeoutMs: 20_000 }),
   models: myModels,
 })
 
-export const resolveIntent = createConstrueFormServerFn(engine)
+/** For loaders and other server code. */
+export const resolveIntent = createConstrueFormServerFn(engine, {
+  onError: (error) => console.error('[construe]', error),
+})
+
+/** For the browser, mounted at /api/intent. */
+export const intentRouteHandler = createConstrueFormRoute(engine, {
+  onError: (error) => console.error('[construe]', error),
+})
 ```
 
-## Client component
+## API route for the browser
 
 ```typescript
+// app/routes/api/intent.ts
+import { createAPIFileRoute } from '@tanstack/react-start/api'
+import { intentRouteHandler } from '../../server/intent'
+
+export const APIRoute = createAPIFileRoute('/api/intent')({
+  POST: ({ request }) => intentRouteHandler(request),
+})
+```
+
+Add authentication to this route. The route accepts requests from anyone by
+default. The handler takes an `authorize` option, which you can pass to
+`createConstrueFormRoute` in `app/server/intent.ts`. Rate limiting belongs in the
+same place. See [Security](/deploy/security/#production-checklist).
+
+## Browser client
+
+```tsx
 // app/routes/index.tsx
-import { ConstrueForm } from '@construe/form'
 import { createClientConstrueForm } from '@construe/client'
-import { resolveIntent } from '../server/intent'
+import { ConstrueForm } from '@construe/form'
 import { myModels } from '../models'
 
 const engine = createClientConstrueForm({
-  serverFn: resolveIntent,
+  endpoint: '/api/intent',
   models: myModels,
 })
 
 export default function IndexPage() {
-  return <ConstrueForm engine={engine} onSubmit={(v) => console.log(v)} />
+  return <ConstrueForm engine={engine} onSubmit={(values) => console.log(values)} />
 }
 ```
 
-The server function runs in the server bundle. No `fetch` configuration or CORS needed — TanStack Start handles RPC serialization.
+The client sends `{ prompt }` to the route. The provider key is never in the
+browser bundle.
 
-See [Server-Side Architecture](/deploy/server-side/) for a full comparison of patterns.
+## Server function in a loader
+
+```typescript
+// app/routes/report.tsx (loader runs on the server)
+import { resolveIntent } from '../server/intent'
+
+export const loader = async ({ params }: { params: { q: string } }) => {
+  // TanStack Start passes the input as `data`.
+  return resolveIntent({ data: { prompt: params.q } })
+}
+```
+
+The server function takes `{ prompt }` and returns a serialized resolution, so
+the result can be sent to the client as JSON. A `context` value is dropped unless
+`allowClientContext: true` is set in the options. When it is set, the same size
+limit as the route applies.
+
+The server function has no `authorize` option. Put authentication in a TanStack
+Start middleware that wraps it.
+
+See [Server-side architecture](/deploy/server-side/) for a comparison of the
+patterns.

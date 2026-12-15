@@ -1,6 +1,6 @@
 import type { ConstrueFormEngine } from "@construe/engine";
 import type { FormModel } from "@construe/form";
-import type { IntentResolution } from "@construe/shared";
+import type { IntentResolution, StandardSchemaV1 } from "@construe/shared";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -241,5 +241,115 @@ describe("TanStackConstrueForm live rules, validation and a11y", () => {
     );
     const ids = screen.getAllByLabelText("Kind").map((el) => el.id);
     expect(new Set(ids).size).toBe(2);
+  });
+});
+
+describe("TanStackConstrueForm number input, payload and form errors", () => {
+  const numModel: FormModel = {
+    ...mockModel,
+    fields: [
+      { id: "amount", label: "Amount", type: "number" },
+      { id: "name", label: "Name", type: "text" },
+    ],
+    rules: [],
+  };
+  const engineWith = (model: FormModel, values: Record<string, unknown>) =>
+    makeEngine({
+      getModels: vi.fn().mockReturnValue([model]),
+      resolveIntent: vi.fn().mockResolvedValue({
+        ...mockResolution,
+        requiredFields: new Set<string>(),
+        values,
+      }),
+    });
+
+  it("submits no value for a cleared optional number, never 0 (F1)", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <TanStackConstrueForm
+        engine={engineWith(numModel, { amount: 5, name: "n" })}
+        onSubmit={onSubmit}
+        prompt="p"
+      />
+    );
+    await waitFor(() => screen.getByTestId("tanstack-construe-form"));
+    await user.clear(screen.getByLabelText("Amount"));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]?.[0]).toEqual({ name: "n" });
+  });
+
+  it("blocks submit when a required number is cleared (F1)", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const required: FormModel = {
+      ...numModel,
+      fields: [
+        { id: "amount", label: "Amount", required: true, type: "number" },
+      ],
+    };
+    render(
+      <TanStackConstrueForm
+        engine={makeEngine({
+          getModels: vi.fn().mockReturnValue([required]),
+          resolveIntent: vi.fn().mockResolvedValue({
+            ...mockResolution,
+            requiredFields: new Set<string>(["amount"]),
+            values: { amount: 5 },
+          }),
+        })}
+        onSubmit={onSubmit}
+        prompt="p"
+      />
+    );
+    await waitFor(() => screen.getByTestId("tanstack-construe-form"));
+    await user.clear(screen.getByLabelText("Amount"));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText("Amount is required");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("drops undeclared keys from the payload (F5)", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <TanStackConstrueForm
+        engine={engineWith(numModel, { evil: 1, name: "n" })}
+        onSubmit={onSubmit}
+        prompt="p"
+      />
+    );
+    await waitFor(() => screen.getByTestId("tanstack-construe-form"));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]?.[0]).toEqual({ name: "n" });
+  });
+
+  it("renders a schema issue on an undeclared key as a form error (F2)", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const schema: StandardSchemaV1 = {
+      "~standard": {
+        validate: () => ({
+          issues: [{ message: "Totals differ", path: ["total"] }],
+        }),
+        vendor: "test",
+        version: 1,
+      },
+    };
+    render(
+      <TanStackConstrueForm
+        engine={engineWith({ ...numModel, schema }, { name: "n" })}
+        onSubmit={onSubmit}
+        prompt="p"
+      />
+    );
+    await waitFor(() => screen.getByTestId("tanstack-construe-form"));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect(
+      (await screen.findByTestId("form-validation-error")).textContent
+    ).toBe("Totals differ");
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

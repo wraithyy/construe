@@ -1,23 +1,23 @@
 # @construe/engine
 
-> The kernel: transforms natural language intent into structured output via pluggable AI providers and a reusable rule engine.
+> The kernel: turns natural language into validated, structured output through pluggable AI providers, confidence-tier routing and a rule engine.
 
-[Construe](https://wraithyy.github.io/construe/) — AI-powered structured output. The `@construe/engine` is the domain-agnostic kernel shared by both products: [`@construe/form`](../form) (intent→validated form) and [`@construe/query`](../query) (intent→query spec).
+The domain-agnostic kernel shared by both products: [`@construe/form`](../form) (intent to validated form) and [`@construe/query`](../query) (intent to query spec). Full documentation: <https://wraithyy.github.io/construe/engine/intent-flow/>.
 
-**Golden rule:** The AI emits only structured JSON. Never JSX, HTML, SQL, imperative actions, or side effects. Models validate and route the output; adapters render it.
+**Golden rule:** the AI emits only structured JSON. Models validate and route the output; adapters and appliers render or execute it.
 
 ## Install
 
 ```bash
-pnpm add @construe/engine
+pnpm add @construe/engine @construe/provider-openai
 ```
 
 ## Usage
 
 ```ts
-import { createConstrueForm, defineModel } from "@construe/engine";
+import { createConstrueForm, defineModel, rules, when } from "@construe/engine";
 import { openaiProvider } from "@construe/provider-openai";
-import { z } from "zod";
+import { z } from "zod"; // any Standard Schema library works
 
 const accidentModel = defineModel({
   id: "accidentReport",
@@ -25,103 +25,94 @@ const accidentModel = defineModel({
   description: "Report a vehicle accident",
   useCases: ["document accident details for insurance"],
   schema: z.object({
-    dateTime: z.string().datetime(),
+    incidentDate: z.string(),
     location: z.string(),
-    description: z.string(),
     severity: z.enum(["minor", "moderate", "severe"]),
   }),
   fields: [
-    { id: "dateTime", label: "Date & Time", required: true },
-    { id: "location", label: "Location", required: true },
-    { id: "description", label: "What happened?", required: true },
-    {
-      id: "severity",
-      label: "Severity",
-      description: "minor, moderate, or severe",
-    },
+    { id: "incidentDate", label: "Date", type: "date", required: true },
+    { id: "location", label: "Location", type: "text", required: true },
+    { id: "severity", label: "Severity", type: "select",
+      options: [
+        { value: "minor", label: "Minor" },
+        { value: "moderate", label: "Moderate" },
+        { value: "severe", label: "Severe" },
+      ] },
+    { id: "policeReportNumber", label: "Police report", type: "text" },
   ],
-  rules: [
-    when("severity", "severe")
-      .show("emergencyContact")
-      .disable("submitLater"),
-    when("location")
-      .has("highway")
-      .require("policeReportNumber"),
-  ],
+  rules: rules(
+    when("severity", "minor").hide("policeReportNumber"),
+    when("severity", "severe").require("policeReportNumber"),
+  ),
 });
 
 const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
+  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
   models: [accidentModel],
 });
 
-// Parse natural language
-const result = await engine.parse(
-  "I had a fender bender this morning at 9am near main street"
+const resolution = await engine.resolveIntent(
+  "I had a fender bender this morning near main street",
+  { signal: AbortSignal.timeout(20_000) },
 );
-
-// result.data.values:
-//   { dateTime: "2025-06-24T09:00:00", location: "main street", severity: "minor" }
-// result.data.model: "accidentReport"
-// result.data.confidence: 0.87
+// resolution.modelId, resolution.values, resolution.confidence,
+// resolution.hiddenFields, resolution.requiredFields, resolution.validationIssues
 ```
+
+`resolveIntent` rejects with a `ConstrueFormError` (from `@construe/shared`) whose `code` is one of `ABORTED`, `CONFIG`, `PARSE`, `PROMPT_TOO_LONG`, `PROVIDER`, `TIMEOUT`, `UNKNOWN_MODEL`. Schema mismatches are reported in `validationIssues`, not thrown.
 
 ### Confidence-tier routing
 
-Escalate from cheap to premium LLMs based on confidence:
+Use `tiers` instead of `provider` to escalate from cheap to stronger providers. A tier is skipped when its provider fails, its reply does not parse, its model is unknown, its values fail the schema, or its confidence is below `threshold`. The last tier's result is final.
 
 ```ts
 const engine = createConstrueForm({
-  tiers: [
-    { id: "fast", threshold: 0.72, provider: fastProvider },
-    { id: "smart", threshold: 0.88, provider: smartProvider },
-    { id: "premium", provider: premiumProvider }, // fallback
-  ],
   models: [accidentModel],
+  tiers: [
+    { id: "fast", provider: fastProvider, threshold: 0.72 },
+    { id: "smart", provider: smartProvider, threshold: 0.88 },
+    { id: "premium", provider: premiumProvider }, // final tier
+  ],
 });
 ```
 
-### Conditional logic engine
+`resolution.attempts` lists the tiers tried, with reasons; `resolution.usage` sums tokens over all tiers.
 
-Define rules that show/hide/disable fields or require others based on values:
+### Writing a provider
 
 ```ts
-import { when } from "@construe/engine";
+import { ENVELOPE_JSON_SCHEMA, runProviderCall, type AiProvider } from "@construe/engine";
 
-when("field", "value")
-  .show("otherField")
-  .require("requiredField")
-  .disable("disabledField");
-
-when("field").has("substring").require("field2");
+export function myProvider(apiKey: string): AiProvider {
+  return {
+    generateStructured: (input) =>
+      runProviderCall({ name: "MyLLM", retries: 2, timeoutMs: 15_000, secrets: [apiKey] }, input,
+        async ({ signal, systemPrompt }) => {
+          // call your SDK with `systemPrompt`, `input.prompt` and `signal`
+          // return { text } or { data }
+        }),
+  };
+}
 ```
+
+`runProviderCall` enforces the prompt-length limit, retries transient failures, applies the timeout and parses the envelope. See the provider guide for details.
 
 ## API
 
 | Export | Purpose |
 | --- | --- |
-| `createConstrueForm(config)` | Engine factory; returns resolver that parses intent → `ParseResult` |
-| `defineModel(spec)` | Type-safe model definition helper |
-| `when(field, value)` | Start a conditional rule builder |
-| `rules: { evaluate }` | Rule evaluation; used internally and in tests |
-| `parseStructuredOutput` | Parse AI envelope; used by providers |
-| `routeThroughTiers` | Confidence-based tier escalation logic |
-| `ModelRegistry` | Registry of models; used by engine |
+| `createConstrueForm(config)` | Creates the engine: `resolveIntent(prompt, { signal?, context? })` |
+| `defineModel(model)` | Type-safe model helper |
+| `when(field, value)`, `rules(...)` | Rule builder: `hide`, `show`, `require`, `unrequire` |
+| `evaluateRules(rules, fields, values)` | Computes `{ hiddenFields, requiredFields }` |
+| `ModelRegistry` | Model registry used by the engine |
+| `routeThroughTiers` | Tier routing primitive used by the engine |
+| `parseStructuredOutput`, `parseModelText` | Envelope and JSON parsing |
+| `runProviderCall`, `isTransientError`, `redactSecrets` | Provider authoring helpers |
+| `buildSystemPrompt`, `sanitizePromptString`, `ENVELOPE_JSON_SCHEMA` | Prompt and schema helpers for providers |
+| `resolveWithProviders`, `validateProviderRouting` | Routing helpers shared with `@construe/query` |
 
-### Core types
-
-- `Model<TSchema, TField>` — domain-agnostic model contract
-- `BaseField` — minimal field shape; extended by domain (e.g., `FormField`, `QueryField`)
-- `Rule` — conditional rule (builder pattern via `when()`)
-- `AiProvider` — async interface for structured output generation
-- `ParseResult<T>` — `{ data, error, usage }`
-
-## See also
-
-- [Engine Docs](https://wraithyy.github.io/construe/engine/intent-flow/) — full architecture, intent flow, rule system
-- [Providers](https://wraithyy.github.io/construe/engine/providers/) — OpenAI, Anthropic, Google, Ollama, Vercel
-- [Form](../form) — React renderer for `@construe/form`
-- [Query](../query) — Intent resolver for query specs
+Types: `Model`, `BaseField`, `Rule`, `AiProvider`, `AiProviderInput`, `AiProviderOutput`, `ConfidenceTier`, `ConstrueFormConfig`, `ConstrueFormEngine`, `ResolveIntentOptions` and `TierAttempt`. `IntentResolution` comes from `@construe/shared`.
 
 ## License
 

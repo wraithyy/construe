@@ -133,11 +133,14 @@ function FieldInput({
       <input
         {...inputA11y}
         onBlur={onBlur}
-        onChange={(e) => onChange(Number(e.target.value))}
+        // NaN, not undefined: TanStack Form restores the default value of a field
+        // whose value is undefined, so an emptied input would snap back. The
+        // submit pipeline treats NaN as absent.
+        onChange={(e) => onChange(e.target.valueAsNumber)}
         placeholder={fieldDef.placeholder}
         required={required}
         type="number"
-        value={typeof value === "number" ? value : ""}
+        value={typeof value === "number" && !Number.isNaN(value) ? value : ""}
       />
     );
   }

@@ -27,7 +27,11 @@ export interface ProviderCallResult {
   /** Overrides the envelope's own confidence (used when the SDK derives one). */
   confidence?: number;
   data?: unknown;
+  /** The model declined to answer; surfaces as a non-retried PROVIDER error. */
+  refused?: boolean;
   text?: string;
+  /** The reply hit the output-token limit; surfaces as a non-retried PARSE error. */
+  truncated?: boolean;
   usage?: AiProviderOutput["usage"];
 }
 
@@ -35,6 +39,9 @@ export interface ProviderCallContext {
   signal: AbortSignal;
   systemPrompt: string;
 }
+
+/** Output-token cap providers apply when `maxOutputTokens` is not set. */
+export const DEFAULT_MAX_OUTPUT_TOKENS = 2048;
 
 const MAX_BACKOFF_MS = 8000;
 const TRANSIENT_CODES = new Set([
@@ -47,7 +54,7 @@ const TRANSIENT_CODES = new Set([
   "UND_ERR_CONNECT_TIMEOUT",
 ]);
 const KEY_PATTERN =
-  /(sk-[\w-]{8,}|AIza[\w-]{16,}|Bearer\s+[\w.~+/-]{8,}|(?:api[_-]?key|key)=[^\s&"']+)/gi;
+  /(sk-[\w-]{8,}|AIza[\w-]{16,}|Bearer\s+[\w.~+/-]{8,}|(?:api[_-]?key|key)=[^\s&"']+|(?:x-api-key|authorization)["']?\s*[:=]\s*["']?(?:bearer\s+)?[^\s,;"'}]+)/gi;
 
 function statusOf(err: unknown): number | undefined {
   if (typeof err !== "object" || err === null) {
@@ -92,13 +99,15 @@ export function isTransientError(err: unknown): boolean {
 
 /** Removes API keys from text that may end up in an error message. */
 export function redactSecrets(text: string, secrets: string[] = []): string {
-  let out = text.replace(KEY_PATTERN, "[redacted]");
+  // Literal secrets first so a partial pattern match cannot leave a fragment behind.
+  let out = text;
   for (const secret of secrets) {
     if (secret) {
       out = out.split(secret).join("[redacted]");
+      out = out.split(encodeURIComponent(secret)).join("[redacted]");
     }
   }
-  return out;
+  return out.replace(KEY_PATTERN, "[redacted]");
 }
 
 /**
@@ -259,6 +268,18 @@ function parseResult(
   name: string,
   result: ProviderCallResult
 ): AiProviderOutput {
+  if (result.refused) {
+    throw new ConstrueFormError(
+      "PROVIDER",
+      `${name} provider refused the request`
+    );
+  }
+  if (result.truncated) {
+    throw new ConstrueFormError(
+      "PARSE",
+      `${name} provider output was truncated (raise maxOutputTokens)`
+    );
+  }
   let raw: unknown = result.data;
   if (result.text !== undefined) {
     try {

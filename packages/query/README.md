@@ -18,8 +18,8 @@ parameterized SQL query.
 ## Status
 
 **Implemented.** `createConstrueQuery` resolves natural language into a validated
-`QuerySpec` by reusing `@construe/engine` end-to-end, and the three pure
-appliers (`applyToArray`, `toTanStackTableState`, `toAgGridFilterModel`,
+`QuerySpec` by reusing `@construe/engine` end-to-end. The pure appliers
+(`applyToArray`, `toPredicate`, `toSorter`, `toTanStackTableState`, `toAgGridFilterModel`,
 `toSQL`, `toURLSearchParams`) are fully functional.
 
 ### How it reuses the engine
@@ -59,12 +59,12 @@ clause must pass a whitelist:
   array, `between` expects a 2-tuple, `contains`/`startsWith` expect a string).
 - **sort** — kept only when the field is `sortable !== false` and `direction`
   is `asc`/`desc`.
-- **facets** — passed through only if a plain object.
+- **limits** — at most 20 filters and 5 sort directives are kept; `date` values must be strict ISO 8601.
 - **confidence** — carried through from the parsed envelope, clamped to `0..1`.
 
 Invalid clauses are **dropped silently** (best-effort), never thrown on.
 `toSQL` adds defense-in-depth: values always go into `params` (never
-interpolated), and identifiers are validated against
+interpolated), every parameter must be a scalar, and identifiers are validated against
 `/^[A-Za-z_][A-Za-z0-9_]*$/` and quoted, throwing on anything else.
 
 ## Proof of reuse
@@ -89,7 +89,7 @@ contract, two domains.
 
 ```ts
 // engine factory — mirrors createConstrueForm, emits a QuerySpec instead of values
-createConstrueQuery(config): ConstrueQueryEngine            // engine.parse(input) → Promise<QuerySpec>
+createConstrueQuery(config): ConstrueQueryEngine            // parse(input, { signal?, context? }) → Promise<QuerySpec>
 
 // pure appliers — turn a validated spec into an executable artifact
 applyToArray<T>(rows: T[], spec: QuerySpec): T[]         // immutable filter + sort
@@ -97,7 +97,7 @@ toTanStackTableState(spec: QuerySpec): TanStackTableState // { columnFilters, so
 toAgGridFilterModel(spec: QuerySpec): AgGridState        // { filterModel, sortModel }
 toSQL(spec: QuerySpec, opts?): { text, params }          // parameterized, injection-safe
 toURLSearchParams(spec: QuerySpec): URLSearchParams      // shareable filter URLs
-fromURLSearchParams(input, model?): QuerySpec            // parse back, whitelist-validated
+fromURLSearchParams(input, model): QuerySpec             // parse back, whitelist-validated; model required
 ```
 
 ### Core types
@@ -107,7 +107,7 @@ fromURLSearchParams(input, model?): QuerySpec            // parse back, whitelis
 - `QueryModel<TSchema> = Model<TSchema, QueryField>`.
 - `QueryFilter` — `{ field, operator, value }`.
 - `QuerySort` — `{ field, direction }`.
-- `QuerySpec` — `{ filters, sort?, facets?, confidence }`.
+- `QuerySpec` — `{ filters, sort?, confidence }`.
 
 ## Usage
 

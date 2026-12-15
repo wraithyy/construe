@@ -1,5 +1,9 @@
 import type { AiProvider, AiProviderInput, Model } from "@construe/engine";
-import { ENVELOPE_JSON_SCHEMA, runProviderCall } from "@construe/engine";
+import {
+  DEFAULT_MAX_OUTPUT_TOKENS,
+  ENVELOPE_JSON_SCHEMA,
+  runProviderCall,
+} from "@construe/engine";
 import type { StandardSchemaV1 } from "@construe/shared";
 import { isStandardSchema } from "@construe/shared";
 import {
@@ -22,6 +26,8 @@ export interface VercelProviderOptions {
    * clean parse. See the confidence heuristic note below.
    */
   defaultConfidence?: number;
+  /** Output-token cap sent as the AI SDK's `maxTokens`. Default 2048. */
+  maxOutputTokens?: number;
   maxPromptLength?: number;
   /**
    * A Vercel AI SDK language model instance, e.g. `openai("gpt-4o-mini")` from
@@ -122,12 +128,15 @@ export function vercelProvider(options: VercelProviderOptions): AiProvider {
             system: systemPrompt,
             prompt: input.prompt,
             abortSignal: signal,
+            maxTokens: options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
           });
           const parsed = result.object as StructuredOutput;
           // AI SDK v4 exposes usage as { promptTokens, completionTokens }.
           const tokensIn = result.usage?.promptTokens;
           const tokensOut = result.usage?.completionTokens;
           return {
+            refused: result.finishReason === "content-filter",
+            truncated: result.finishReason === "length",
             data: parsed,
             confidence: deriveConfidence(
               parsed,

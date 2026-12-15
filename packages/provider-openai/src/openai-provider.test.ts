@@ -227,3 +227,59 @@ describe("openaiProvider", () => {
     });
   });
 });
+
+describe("openaiProvider output limits and defaults (review fixes)", () => {
+  beforeEach(() => {
+    mockCreate.mockReset();
+  });
+
+  it("sends max_completion_tokens, default 2048 and overridable", async () => {
+    mockCreate.mockResolvedValue(makeCompletion(validContent));
+    await openaiProvider({ apiKey: "k" }).generateStructured(input);
+    expect(mockCreate.mock.calls[0]?.[0]).toMatchObject({
+      max_completion_tokens: 2048,
+    });
+    await openaiProvider({
+      apiKey: "k",
+      maxOutputTokens: 7,
+    }).generateStructured(input);
+    expect(mockCreate.mock.calls[1]?.[0]).toMatchObject({
+      max_completion_tokens: 7,
+    });
+  });
+
+  it("maps a refusal to PROVIDER and finish_reason length to PARSE, without retry", async () => {
+    mockCreate.mockResolvedValue({
+      choices: [
+        { message: { content: null, refusal: "no" }, finish_reason: "stop" },
+      ],
+    });
+    await expect(
+      openaiProvider({ apiKey: "k" }).generateStructured(input)
+    ).rejects.toMatchObject({
+      code: "PROVIDER",
+      message: expect.stringContaining("refused"),
+    });
+    mockCreate.mockResolvedValue({
+      choices: [{ message: { content: "{" }, finish_reason: "length" }],
+    });
+    await expect(
+      openaiProvider({ apiKey: "k" }).generateStructured(input)
+    ).rejects.toMatchObject({
+      code: "PARSE",
+      message: expect.stringContaining("truncated"),
+    });
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it("explicit retries: undefined still retries by default", async () => {
+    mockCreate
+      .mockRejectedValueOnce(transient())
+      .mockResolvedValue(makeCompletion(validContent));
+    const result = await openaiProvider({
+      apiKey: "k",
+      retries: undefined as unknown as number, // simulates a caller passing undefined at runtime
+    }).generateStructured(input);
+    expect(result.confidence).toBe(0.9);
+  });
+});

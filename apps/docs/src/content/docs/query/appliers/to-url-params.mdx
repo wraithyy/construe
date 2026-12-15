@@ -11,7 +11,7 @@ linkable URL. Both are framework-agnostic — they use the standard
 
 ```ts
 toURLSearchParams(spec: QuerySpec): URLSearchParams
-fromURLSearchParams(input: URLSearchParams | string, model?: QueryModel): QuerySpec
+fromURLSearchParams(input: URLSearchParams | string, model: QueryModel): QuerySpec
 ```
 
 ## Encoding
@@ -23,7 +23,7 @@ The value part is `JSON.stringify`-d, so strings, numbers, booleans, arrays, and
 `between` tuples round-trip losslessly. Because the JSON value may itself contain
 `:`, decoding splits on the **first two** colons only.
 
-`confidence` and `facets` are intentionally **not** encoded — a shared URL only
+`confidence` is intentionally **not** encoded — a shared URL only
 carries filter/sort intent. A round-trip sets `confidence` to `1` (deterministic;
 no AI involved).
 
@@ -34,8 +34,8 @@ validation as the resolver** (known + filterable field, allowed operator, type
 check), dropping any invalid clause. That makes it **safe to parse untrusted
 URLs** — a hand-crafted `?f=...` cannot inject an unknown field or operator.
 
-Without a `model`, clauses are decoded structurally (the operator is still
-narrowed to a known `QueryOperator`) but field/type are not whitelisted.
+The `model` argument is required. A URL is always checked against the model's
+fields, operators and value types, so there is no unchecked parse path.
 
 ## Worked example
 
@@ -91,4 +91,4 @@ from a shared link back to live results.
 - [`toAgGridFilterModel`](/query/appliers/to-ag-grid/) — drive an AG Grid table.
 - [`applyToArray`](/query/appliers/apply-to-array/) — apply the spec to an array.
 - [`toSQL`](/query/appliers/to-sql/) — push the spec to a database.
-- [Query Playground](/query-playground/) — try it live, offline.
+- [Query Playground](/query/playground/) — try it live, offline.

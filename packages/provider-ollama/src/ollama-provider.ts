@@ -1,9 +1,15 @@
 import type { AiProvider, AiProviderInput } from "@construe/engine";
-import { ENVELOPE_JSON_SCHEMA, runProviderCall } from "@construe/engine";
+import {
+  DEFAULT_MAX_OUTPUT_TOKENS,
+  ENVELOPE_JSON_SCHEMA,
+  runProviderCall,
+} from "@construe/engine";
 import { ConstrueFormError } from "@construe/shared";
 
 export interface OllamaProviderOptions {
   baseUrl?: string;
+  /** Output-token cap sent as `options.num_predict`. Default 2048. */
+  maxOutputTokens?: number;
   maxPromptLength?: number;
   model: string;
   /** Extra attempts for transient failures (network, 408/409/429/5xx). Default 0. */
@@ -15,6 +21,7 @@ export interface OllamaProviderOptions {
 const DEFAULT_BASE_URL = "http://localhost:11434";
 
 interface OllamaResponse {
+  done_reason?: string;
   eval_count?: number;
   message: { content: string };
   prompt_eval_count?: number;
@@ -38,6 +45,10 @@ export function ollamaProvider(options: OllamaProviderOptions): AiProvider {
                 { role: "user", content: input.prompt },
               ],
               model: options.model,
+              options: {
+                num_predict:
+                  options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+              },
               stream: false,
             }),
             headers: { "Content-Type": "application/json" },
@@ -63,6 +74,7 @@ export function ollamaProvider(options: OllamaProviderOptions): AiProvider {
           const tokensIn = body.prompt_eval_count;
           const tokensOut = body.eval_count;
           return {
+            truncated: body.done_reason === "length",
             text: body.message.content,
             ...(tokensIn !== undefined &&
               tokensIn > 0 &&

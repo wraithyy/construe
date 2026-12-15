@@ -29,11 +29,18 @@ CONSTRUE_MODELS_PATH=/app/models.js \
 npx @construe/server-http
 ```
 
-Or with Docker:
+Or with Docker. The image is built from the monorepo root (pnpm workspace, frozen lockfile):
+
+```bash
+docker build -f packages/server-http/Dockerfile -t construe/server-http .
+```
+
+The image bundles the OpenAI provider only; base images are referenced by tag, so pin them by digest in your own pipeline. Then:
 
 ```bash
 docker run --rm \
   -e OPENAI_API_KEY=sk-... \
+  -e CONSTRUE_AUTH_TOKEN=<random-32+-chars> \
   -e CONSTRUE_MODELS_PATH=/app/models.js \
   -v $(pwd)/models.js:/app/models.js \
   -p 3001:3001 \
@@ -54,8 +61,10 @@ docker run --rm \
 | `CONSTRUE_PORT` | no | `3001` | Listen port |
 | `CONSTRUE_HOST` | no | `127.0.0.1` | Listen host. Use `0.0.0.0` only behind auth/network controls (the Docker image sets it) |
 | `CONSTRUE_PATH` | no | `/api/intent` | Route path for intent resolution |
-| `CONSTRUE_AUTH_TOKEN` | yes | — | Bearer token, min 16 chars. Server refuses to start without it |
-| `CONSTRUE_ALLOW_NO_AUTH` | no | — | `true` explicitly allows running without a token (loud warning) |
+| `CONSTRUE_AUTH_TOKEN` | yes | — | Bearer token, random, min 32 chars. Server refuses to start without it |
+| `CONSTRUE_ALLOW_NO_AUTH` | no | — | `true` explicitly allows running without a token (loud warning); loopback host only |
+| `CONSTRUE_ALLOW_PUBLIC_NO_AUTH` | no | — | Must be exactly `i-understand-the-risk` to also allow no-auth on a non-loopback `CONSTRUE_HOST`; otherwise the server refuses to start |
+| `CONSTRUE_MAX_CONCURRENT` | no | `16` | Max in-flight resolve requests; excess get `503` + `Retry-After: 1` (`OVERLOADED`). `/health` and `OPTIONS` are not counted |
 | `CONSTRUE_CORS_ORIGIN` | no | — | Comma-separated allowed origins, e.g. `http://localhost:8080,https://app.example.com` |
 | `CONSTRUE_LOG_LEVEL` | no | `info` | `debug` / `info` / `warn` / `error` |
 
@@ -95,13 +104,13 @@ await server.listen()
 ## Security
 
 - **Auth:** `CONSTRUE_AUTH_TOKEN` is required; `/api/intent` needs `Authorization: Bearer <token>`, compared in constant time (SHA-256 digests + `timingSafeEqual`). Opt out only with `CONSTRUE_ALLOW_NO_AUTH=true`. Load the token from a secret store or env, never from a committed file; secrets are never logged and are redacted from CLI error output.
-- **Network:** binds to `127.0.0.1` by default. Programmatic `createServer` with `auth: false` on a non-loopback host emits a process warning. Terminate TLS in front of it (the token travels in a header).
+- **Network:** binds to `127.0.0.1` by default. Programmatic `createServer` with `auth: false` on a non-loopback host throws unless `allowUnauthenticatedNonLoopback: true` (it then emits a process warning). Terminate TLS in front of it (the token travels in a header).
 - **CORS:** off by default. `CONSTRUE_CORS_ORIGIN` is an exact-match allowlist (never reflected blindly, `null` origin never allowed, `Vary: Origin` always set, credentials never allowed). `*` allows any origin without credentials.
 - **Limits:** body (16 KiB), prompt (2000 chars) and context caps via `createServer({ route })`, enforced on the stream before buffering; `requestTimeoutMs` (30s) and `headersTimeoutMs` (10s); the upstream call is aborted when the client disconnects.
 - **Models file:** `CONSTRUE_MODELS_PATH` is `import()`ed, i.e. it **executes code with this process's privileges and environment (including API keys)**. It comes only from env/CLI, never from a request, must be an absolute file path, and should be a read-only, trusted file.
 - **Health:** returns only `{ "status": "ok" }`.
 - **Shutdown:** SIGTERM/SIGINT stop accepting connections, close idle ones, and force-close after 10s.
-- **Rate limiting** is not built in; enforce it in the calling backend or a gateway.
+- **Rate limiting** is not built in; enforce it in the calling backend or a gateway. `maxConcurrent` only bounds simultaneous LLM calls. There is no throttle on failed bearer attempts: brute-force protection belongs to the reverse proxy, and the token must be random with 32+ characters.
 
 ## Spring integration example
 

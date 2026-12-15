@@ -32,7 +32,7 @@ describe("toURLSearchParams / fromURLSearchParams", () => {
       ],
       confidence: 1,
     };
-    const round = fromURLSearchParams(toURLSearchParams(spec));
+    const round = fromURLSearchParams(toURLSearchParams(spec), model);
     expect(round).toEqual({ ...spec, confidence: 1 });
   });
 
@@ -41,7 +41,7 @@ describe("toURLSearchParams / fromURLSearchParams", () => {
       filters: [{ field: "status", operator: "eq", value: "a:b:c" }],
       confidence: 1,
     };
-    expect(fromURLSearchParams(toURLSearchParams(spec))).toEqual(spec);
+    expect(fromURLSearchParams(toURLSearchParams(spec), model)).toEqual(spec);
   });
 
   it("accepts a raw query string", () => {
@@ -49,13 +49,13 @@ describe("toURLSearchParams / fromURLSearchParams", () => {
       filters: [{ field: "total", operator: "gt", value: 5 }],
       confidence: 1,
     });
-    expect(fromURLSearchParams(params.toString())).toEqual({
+    expect(fromURLSearchParams(params.toString(), model)).toEqual({
       filters: [{ field: "total", operator: "gt", value: 5 }],
       confidence: 1,
     });
   });
 
-  it("whitelist-drops an unknown field when a model is passed", () => {
+  it("whitelist-drops an unknown field ", () => {
     const params = toURLSearchParams({
       filters: [
         { field: "total", operator: "gt", value: 5 },
@@ -69,7 +69,7 @@ describe("toURLSearchParams / fromURLSearchParams", () => {
     });
   });
 
-  it("whitelist-drops a disallowed operator for the field type when a model is passed", () => {
+  it("whitelist-drops a disallowed operator for the field type ", () => {
     // `contains` is not a default operator for a number field.
     const params = toURLSearchParams({
       filters: [{ field: "total", operator: "contains", value: "5" }],
@@ -87,6 +87,17 @@ describe("toURLSearchParams / fromURLSearchParams", () => {
       confidence: 0.42,
     });
     expect(params.toString()).toBe("");
-    expect(fromURLSearchParams(params).confidence).toBe(1);
+    expect(fromURLSearchParams(params, model).confidence).toBe(1);
+  });
+
+  it("probes against unexposed columns, bad values and excess clauses are dropped", () => {
+    const many = Array.from({ length: 30 }, () => "f=total:gt:1").join("&");
+    const spec = fromURLSearchParams(
+      `f=password_hash:startsWith:"a"&f=status:eq:{"a":1}&f=total:in:[{"x":1}]&f=createdAt:eq:"1"&${many}&s=a:asc&${Array.from({ length: 8 }, () => "s=total:asc").join("&")}`,
+      model
+    );
+    expect(spec.filters).toHaveLength(20);
+    expect(spec.filters.every((f) => f.field === "total")).toBe(true);
+    expect(spec.sort).toHaveLength(5);
   });
 });

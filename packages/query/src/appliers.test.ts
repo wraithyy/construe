@@ -559,3 +559,30 @@ describe("toSQL", () => {
     expect(text).toBe("WHERE 1 = 0");
   });
 });
+
+describe("hostile input (review fixes)", () => {
+  it("toAgGridFilterModel keeps a __proto__ field as a plain key", () => {
+    const { filterModel } = toAgGridFilterModel({
+      filters: [{ field: "__proto__", operator: "eq", value: "x" }],
+      confidence: 1,
+    });
+    expect(Object.getPrototypeOf(filterModel)).toBeNull();
+    expect(({} as Record<string, unknown>).filterType).toBeUndefined();
+    expect(Object.keys(filterModel)).toEqual(["__proto__"]);
+  });
+
+  it("toSQL rejects non-scalar parameters", () => {
+    for (const value of [{ a: 1 }, [{ a: 1 }], ["a", { b: 1 }]]) {
+      const operator = Array.isArray(value) ? "in" : "eq";
+      expect(() =>
+        toSQL({ filters: [{ field: "a", operator, value }], confidence: 1 })
+      ).toThrow("scalar");
+    }
+    expect(() =>
+      toSQL({
+        filters: [{ field: "a", operator: "eq", value: [1] }],
+        confidence: 1,
+      })
+    ).toThrow("scalar");
+  });
+});

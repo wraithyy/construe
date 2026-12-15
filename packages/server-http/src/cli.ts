@@ -70,6 +70,8 @@ async function main(): Promise<void> {
     host: config.host,
     path: config.path,
     auth,
+    allowUnauthenticatedNonLoopback: config.allowPublicNoAuth,
+    maxConcurrent: config.maxConcurrent,
     ...(cors === undefined ? {} : { cors }),
   });
 

@@ -3,11 +3,14 @@ import { z } from "zod";
 export interface ServerConfig {
   /** True only when CONSTRUE_ALLOW_NO_AUTH=true: explicit opt-out of bearer auth. */
   allowNoAuth: boolean;
+  /** True only when CONSTRUE_ALLOW_PUBLIC_NO_AUTH=i-understand-the-risk. */
+  allowPublicNoAuth: boolean;
   apiKey: string;
   authToken: string | undefined;
   corsOrigins: string[] | undefined;
   host: string;
   logLevel: "debug" | "info" | "warn" | "error";
+  maxConcurrent: number;
   modelsPath: string;
   ollamaBaseUrl: string | undefined;
   path: string;
@@ -61,9 +64,12 @@ const envSchema = z.object({
   // An empty or short value (e.g. an unset compose variable) must fail closed.
   CONSTRUE_AUTH_TOKEN: z
     .string()
-    .min(16, "CONSTRUE_AUTH_TOKEN must be at least 16 characters")
+    .min(32, "CONSTRUE_AUTH_TOKEN must be at least 32 characters")
     .optional(),
   CONSTRUE_ALLOW_NO_AUTH: z.enum(["true", "false"]).optional(),
+  // Second, deliberately awkward confirmation for no-auth on a non-loopback host.
+  CONSTRUE_ALLOW_PUBLIC_NO_AUTH: z.literal("i-understand-the-risk").optional(),
+  CONSTRUE_MAX_CONCURRENT: z.coerce.number().int().min(1).default(16),
   CONSTRUE_CORS_ORIGIN: z.string().optional(),
   CONSTRUE_OLLAMA_BASE_URL: z.string().url().optional(),
   CONSTRUE_LOG_LEVEL: z
@@ -105,6 +111,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
 
   return {
     allowNoAuth: data.CONSTRUE_ALLOW_NO_AUTH === "true",
+    allowPublicNoAuth: data.CONSTRUE_ALLOW_PUBLIC_NO_AUTH !== undefined,
+    maxConcurrent: data.CONSTRUE_MAX_CONCURRENT,
     provider,
     apiKey,
     ollamaBaseUrl: data.CONSTRUE_OLLAMA_BASE_URL,

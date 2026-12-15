@@ -94,12 +94,16 @@ function clamp01(n: number): number {
   return Math.min(1, Math.max(0, n));
 }
 
+// Date.parse alone accepts things like "1" or "March 7"; require real ISO 8601.
+const ISO_DATE_RE =
+  /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
+
 function isIsoDateString(value: unknown): boolean {
-  if (typeof value !== "string") {
-    return false;
-  }
-  const ms = Date.parse(value);
-  return !Number.isNaN(ms);
+  return (
+    typeof value === "string" &&
+    ISO_DATE_RE.test(value) &&
+    !Number.isNaN(Date.parse(value))
+  );
 }
 
 /** Type check for a scalar value against the field's primitive type. */
@@ -123,8 +127,10 @@ function isValidScalar(value: unknown, field: QueryField): boolean {
   }
 }
 
-// Bounds the placeholder count a hostile model reply can force into SQL.
+// Bounds what a hostile model reply or URL can force into SQL.
 const MAX_IN_VALUES = 100;
+const MAX_FILTERS = 20;
+const MAX_SORTS = 5;
 
 /** Validates the value shape for a given operator + field. */
 function isValidFilterValue(
@@ -224,6 +230,28 @@ export function validateSort(
   return { field: fieldId, direction };
 }
 
+/** Validates a raw clause list, dropping bad clauses and capping the count. */
+export function validateFilters(
+  raw: unknown,
+  byId: Map<string, QueryField>
+): QueryFilter[] {
+  return (Array.isArray(raw) ? raw : [])
+    .map((r) => validateFilter(r, byId))
+    .filter((f): f is QueryFilter => f !== undefined)
+    .slice(0, MAX_FILTERS);
+}
+
+/** Validates a raw sort list, dropping bad entries and capping the count. */
+export function validateSorts(
+  raw: unknown,
+  byId: Map<string, QueryField>
+): QuerySort[] {
+  return (Array.isArray(raw) ? raw : [])
+    .map((r) => validateSort(r, byId))
+    .filter((s): s is QuerySort => s !== undefined)
+    .slice(0, MAX_SORTS);
+}
+
 /**
  * Build a validated {@link QuerySpec} from the raw, untrusted `values` the LLM
  * produced. THIS is the safety guarantee: nothing from the model reaches the
@@ -236,22 +264,12 @@ function buildQuerySpec(
 ): QuerySpec {
   const byId = new Map(model.fields.map((f) => [f.id, f]));
 
-  const rawFilters = Array.isArray(values.filters) ? values.filters : [];
-  const filters = rawFilters
-    .map((raw) => validateFilter(raw, byId))
-    .filter((f): f is QueryFilter => f !== undefined);
-
-  const rawSort = Array.isArray(values.sort) ? values.sort : [];
-  const sort = rawSort
-    .map((raw) => validateSort(raw, byId))
-    .filter((s): s is QuerySort => s !== undefined);
+  const filters = validateFilters(values.filters, byId);
+  const sort = validateSorts(values.sort, byId);
 
   const spec: QuerySpec = { filters, confidence: clamp01(confidence) };
   if (sort.length > 0) {
     spec.sort = sort;
-  }
-  if (isPlainObject(values.facets)) {
-    spec.facets = values.facets;
   }
   return spec;
 }
@@ -281,9 +299,12 @@ export function createConstrueQuery(
       };
       // Same escalation path as the form engine: errors and malformed output
       // on a non-final tier move on to the next tier.
-      const { output } = await resolveWithProviders(config, aiInput);
+      const { output, confidence } = await resolveWithProviders(
+        config,
+        aiInput
+      );
       const parsed = parseStructuredOutput(output.data);
-      return buildQuerySpec(parsed.values, parsed.confidence, config.model);
+      return buildQuerySpec(parsed.values, confidence, config.model);
     },
   };
 }

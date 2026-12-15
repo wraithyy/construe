@@ -266,3 +266,63 @@ describe("createServer integration", () => {
     expect(ok.headers.get("access-control-allow-credentials")).toBeNull();
   });
 });
+
+describe("createServer guards", () => {
+  let server: ConstrueFormServer | undefined;
+  afterEach(async () => {
+    await server?.close();
+    server = undefined;
+  });
+
+  it("refuses unauthenticated non-loopback hosts unless explicitly allowed", () => {
+    expect(() =>
+      createServer({ engine: makeEngine(), host: "0.0.0.0", port: 0 })
+    ).toThrow("without authentication");
+    expect(() =>
+      createServer({
+        allowUnauthenticatedNonLoopback: true,
+        engine: makeEngine(),
+        host: "0.0.0.0",
+        port: 0,
+      })
+    ).not.toThrow();
+  });
+
+  it("answers 503 OVERLOADED with Retry-After beyond maxConcurrent, not counting health", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const engine = makeEngine({
+      resolveIntent: vi.fn().mockImplementation(async () => {
+        await gate;
+        return makeResolution();
+      }),
+    });
+    server = createServer({ engine, maxConcurrent: 1, port: 0 });
+    await server.listen();
+    const url = `http://127.0.0.1:${server.port}`;
+    const post = () =>
+      fetch(`${url}/api/intent`, {
+        body: JSON.stringify({ prompt: "x" }),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      });
+
+    const first = post();
+    await vi.waitFor(() =>
+      expect(engine.resolveIntent).toHaveBeenCalledTimes(1)
+    );
+    const second = await post();
+    expect(second.status).toBe(503);
+    expect(second.headers.get("retry-after")).toBe("1");
+    expect(
+      ((await second.json()) as { error: { code: string } }).error.code
+    ).toBe("OVERLOADED");
+    expect((await fetch(`${url}/health`)).status).toBe(200);
+
+    release();
+    expect((await first).status).toBe(200);
+    expect((await post()).status).toBe(200);
+  });
+});

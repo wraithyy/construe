@@ -5,11 +5,13 @@ import { resolveLabels } from "./labels.js";
 import type {
   ConstrueFormStatus,
   FormModel,
+  ResolveOptions,
   UseConstrueFormOptions,
   UseConstrueFormReturn,
 } from "./types.js";
 import { useLiveRules } from "./use-live-rules.js";
 import { useSubmission } from "./use-submission.js";
+import { pickFieldValues } from "./validate-submission.js";
 
 export function useConstrueForm(
   engine: ConstrueFormEngine,
@@ -21,6 +23,7 @@ export function useConstrueForm(
   const [error, setError] = useState<string | null>(null);
   const inflight = useRef<AbortController | null>(null);
   const labels = resolveLabels(options?.labels);
+  const clearErrorsRef = useRef<() => void>(() => undefined);
   const labelsRef = useRef(labels);
   labelsRef.current = labels;
 
@@ -32,22 +35,30 @@ export function useConstrueForm(
   );
 
   const resolve = useCallback(
-    async (prompt: string) => {
+    async (prompt: string, resolveOptions?: ResolveOptions) => {
       inflight.current?.abort();
       const controller = new AbortController();
       inflight.current = controller;
       setStatus("loading");
       setError(null);
+      clearErrorsRef.current();
       try {
         const result = await engine.resolveIntent(prompt, {
           signal: controller.signal,
+          ...(resolveOptions?.context && { context: resolveOptions.context }),
         });
         // Superseded or unmounted: a stale response must not overwrite newer state.
         if (inflight.current !== controller || controller.signal.aborted) {
           return;
         }
         setResolution(result);
-        setValues(result.values);
+        const resolvedModel = engine
+          .getModels()
+          .find((m) => m.id === result.modelId) as FormModel | undefined;
+        // Seed only declared fields: resolutions may arrive over the network.
+        setValues(
+          resolvedModel ? pickFieldValues(resolvedModel, result.values) : {}
+        );
         setStatus("resolved");
       } catch (err) {
         if (inflight.current !== controller || controller.signal.aborted) {
@@ -73,6 +84,7 @@ export function useConstrueForm(
     setResolution(null);
     setValues({});
     setError(null);
+    clearErrorsRef.current();
   }, []);
 
   const model =
@@ -90,6 +102,7 @@ export function useConstrueForm(
     onSubmitError: options?.onSubmitError,
     requiredFields,
   });
+  clearErrorsRef.current = submission.clearErrors;
   const { submit: submitValues, ...submissionState } = submission;
   const submit = useCallback(
     () => submitValues(values),

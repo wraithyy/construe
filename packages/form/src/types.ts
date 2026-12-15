@@ -43,6 +43,11 @@ export type FormModel<TSchema extends StandardSchemaV1 = StandardSchemaV1> =
 
 export type ConstrueFormStatus = "idle" | "loading" | "resolved" | "error";
 
+/** Per-call options for the hook's `resolve`; forwarded to the engine. */
+export interface ResolveOptions {
+  context?: Record<string, unknown> | undefined;
+}
+
 export interface UseConstrueFormOptions {
   labels?: Partial<ConstrueFormLabels> | undefined;
   onSubmit?:
@@ -65,7 +70,7 @@ export interface UseConstrueFormReturn {
   reset: () => void;
   resolution: IntentResolution | null;
   /** Aborts any in-flight resolve; only the latest call may update state. */
-  resolve: (prompt: string) => Promise<void>;
+  resolve: (prompt: string, options?: ResolveOptions) => Promise<void>;
   status: ConstrueFormStatus;
   /** Validates and submits the current values; hidden fields are stripped. */
   submit: () => Promise<void>;

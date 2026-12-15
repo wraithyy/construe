@@ -39,7 +39,9 @@ export function DefaultNumberRenderer({
       aria-invalid={invalid || undefined}
       aria-required={required || undefined}
       id={id ?? field.id}
-      onChange={(e) => onChange(e.target.valueAsNumber)}
+      onChange={(e) =>
+        onChange(e.target.value === "" ? undefined : e.target.valueAsNumber)
+      }
       placeholder={field.placeholder}
       required={required}
       type="number"

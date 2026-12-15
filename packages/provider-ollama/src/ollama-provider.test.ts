@@ -195,3 +195,42 @@ describe("ollamaProvider", () => {
     });
   });
 });
+
+describe("ollamaProvider output limits (review fixes)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("sends options.num_predict, default 2048", async () => {
+    vi.mocked(fetch).mockImplementation(() =>
+      Promise.resolve(makeOkResponse(validContent))
+    );
+    await ollamaProvider({ model: "m" }).generateStructured(input);
+    await ollamaProvider({ model: "m", maxOutputTokens: 3 }).generateStructured(
+      input
+    );
+    const sent = vi
+      .mocked(fetch)
+      .mock.calls.map(
+        (c) =>
+          JSON.parse(String((c[1] as RequestInit).body)).options.num_predict
+      );
+    expect(sent).toEqual([2048, 3]);
+  });
+
+  it("maps done_reason length to PARSE", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(
+        JSON.stringify({ message: { content: "{" }, done_reason: "length" }),
+        { status: 200 }
+      )
+    );
+    await expect(
+      ollamaProvider({ model: "m" }).generateStructured(input)
+    ).rejects.toMatchObject({ code: "PARSE" });
+  });
+});

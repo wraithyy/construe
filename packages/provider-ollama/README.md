@@ -1,25 +1,16 @@
 # @construe/provider-ollama
 
-> Ollama provider for Construe intent resolution.
+> Ollama provider for Construe.
 
-Run intent resolution locally using Ollama and open-source LLMs (no API key required).
+Runs intent resolution against a local Ollama server. No API key is needed. The envelope schema is sent as `format`, which requires Ollama 0.5 or newer.
 
 ## Install
 
 ```bash
-pnpm add @construe/provider-ollama
+pnpm add @construe/provider-ollama @construe/engine
 ```
 
 ## Usage
-
-First, start an Ollama server:
-
-```bash
-ollama serve
-ollama pull mistral  # or your preferred model
-```
-
-Then use in Construe:
 
 ```ts
 import { createConstrueForm } from "@construe/engine";
@@ -27,42 +18,38 @@ import { ollamaProvider } from "@construe/provider-ollama";
 
 const engine = createConstrueForm({
   provider: ollamaProvider({
-    model: "mistral", // required
-    baseUrl: "http://localhost:11434", // optional
+    model: "llama3.2",
+    baseUrl: "http://localhost:11434",
   }),
-  models: [
-    {
-      id: "example",
-      label: "Example",
-      description: "...",
-      schema: z.object({}),
-      fields: [],
-    },
-  ],
+  models: [/* your models */],
 });
 
-const result = await engine.parse("user intent");
+const resolution = await engine.resolveIntent("user intent");
 ```
+
+## Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `model` | `string` | — (required) | Model name, for example `llama3.2` |
+| `baseUrl` | `string` | `"http://localhost:11434"` | Ollama server URL |
+| `maxPromptLength` | `number` | `2000` | Prompts longer than this are rejected with `PROMPT_TOO_LONG` |
+| `maxOutputTokens` | `number` | `2048` | Cap on the reply length. A truncated reply fails with `PARSE`; a refusal fails with `PROVIDER` |
+| `retries` | `number` | 0 | Extra attempts for transient failures only (network, HTTP 408/409/429/5xx) |
+| `timeoutMs` | `number` | none | Total time budget across attempts; the in-flight request is aborted and fails with `TIMEOUT` |
+
+
 
 ## API
 
 | Export | Purpose |
 | --- | --- |
-| `ollamaProvider(options)` | Create Ollama provider instance |
-
-### Options
-
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `model` | `string` | — | Model name (e.g. `mistral`, `llama2`, `neural-chat`) - required |
-| `baseUrl` | `string` | `"http://localhost:11434"` | Ollama server URL |
-| `maxPromptLength` | `number` | `2000` | Reject prompts longer than this |
-| `defaultConfidence` | `number` | `0.7` | Base confidence when model emits none |
+| `ollamaProvider(options)` | Creates the Ollama provider |
 
 ## See also
 
-- [Providers](https://wraithyy.github.io/construe/engine/providers/) — All provider options
-- [Ollama](https://ollama.ai/) — Local LLM runtime
+- [Providers guide](https://wraithyy.github.io/construe/engine/providers/)
+- [Ollama documentation](https://ollama.com/)
 
 ## License
 

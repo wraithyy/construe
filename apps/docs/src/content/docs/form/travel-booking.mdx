@@ -78,8 +78,7 @@ export const travelBookingModel: FormModel = {
     },
   ],
   rules: [
-    when('travelClass', 'business').show('loyaltyNumber'),
-    when('travelClass', 'first').show('loyaltyNumber'),
+    when('travelClass', 'economy').hide('loyaltyNumber'),
   ],
 }
 ```
@@ -114,4 +113,4 @@ export default function TravelBookingPage() {
 - `"one way to New York economy, departing April 3, just me"`
 - `"first class to Dubai for my anniversary, March 1 to March 8, 2 passengers, need vegetarian meals"`
 
-The `loyaltyNumber` field appears only when `travelClass` is `business` or `first`.
+The `loyaltyNumber` field is hidden when `travelClass` is `economy`. For business and first class it is shown.

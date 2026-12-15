@@ -69,9 +69,9 @@ export const accidentReportModel: FormModel = {
     },
   ],
   rules: [
-    when('injuryType', 'severe').show('hospitalName'),
+    when('injuryType', 'none').hide('hospitalName'),
+    when('injuryType', 'minor').hide('hospitalName'),
     when('injuryType', 'severe').require('hospitalName'),
-    when('injuryType', 'moderate').show('hospitalName'),
   ],
 }
 ```
@@ -122,4 +122,4 @@ export default function AccidentReportPage() {
 - `"car hit me in the parking lot, moderate injury, taken to City Hospital"`
 - `"slipped on wet floor in the office kitchen, no injury"`
 
-The `hospitalName` field appears automatically when `injuryType` is `moderate` or `severe`.
+The `hospitalName` field is hidden when `injuryType` is `none` or `minor`, and it is required when `injuryType` is `severe`. For `moderate` it is shown and optional.

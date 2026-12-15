@@ -1,9 +1,9 @@
 ---
 title: "Construe Form"
-description: "Natural language → the right form, pre-filled and Zod-validated. Your backend receives the exact JSON it already expects."
+description: "Natural language → the right form, pre-filled and schema-validated. Your backend receives the exact JSON it already expects."
 ---
 
-**Construe Form** is the primary product in the Construe family. It turns a plain-language description of what a user wants into the correct form — pre-filled with extracted values and validated against your Zod schema — so your backend receives the exact structured JSON it already expects.
+**Construe Form** is the primary product in the Construe family. It turns a plain-language description of what a user wants into the correct form — pre-filled with extracted values and validated against your model's schema — so your backend receives the exact structured JSON it already expects.
 
 ## The golden rule still holds
 
@@ -14,17 +14,17 @@ Just like the query domain, the AI emits **only structured JSON** (a model ident
 1. The user types a natural-language description of their intent.
 2. The engine sends it to the configured AI provider.
 3. The provider returns `{ model, values, fieldRelevance, confidence }` — structured JSON only.
-4. The engine selects the matching `FormModel` from the registry and validates `values` against its Zod schema.
-5. The rule engine evaluates `when` / `rules` conditions to show, hide, require, or unrequire fields.
-6. The form adapter (TanStack Form or React Hook Form) mounts the pre-filled, validated form for the user to review and submit.
-7. On submit, your backend receives the same JSON it always expected — no new endpoints, no new storage format.
+4. The engine selects the matching `FormModel` by its `model` id and validates `values` against the model's schema.
+5. The rule engine evaluates the rules to show, hide, require or unrequire fields.
+6. The form (the built-in renderer, or a [form adapter](/form/adapters/)) mounts the pre-filled form for the user to review. Rules are re-evaluated on every change.
+7. On submit, the form validates the visible fields and calls `onSubmit` with the visible values. Your backend receives the same JSON it always expected — no new endpoints, no new storage format.
 
 ```mermaid
 flowchart LR
-  A["User intent"] -->|"engine.parse()"| B["AI provider"]
+  A["User intent"] -->|"engine.resolveIntent()"| B["AI provider"]
   B -->|"{ model, values, confidence }"| C{"Model registry"}
-  C -->|"Zod-validated"| D["Rule engine"]
-  D -->|"show/hide/require"| E["Form adapter"]
+  C -->|"schema-validated"| D["Rule engine"]
+  D -->|"hide/show/require"| E["Form"]
   E -.->|"POST /api/..."| F[("Your backend")]
 ```
 
@@ -35,18 +35,18 @@ Construe Form is the right choice when:
 - Users must fill structured data but the correct form or the correct field values are hard to know upfront (insurance claims, HR requests, government intake, support tickets).
 - Your backend already owns a fixed JSON shape and you cannot change it.
 - You want to reduce form abandonment by letting users describe intent in plain language rather than navigating a menu of form types.
-- You need conditional field logic (show `hospitalName` only when `injuryType` is `moderate` or `severe`) driven by AI-extracted values.
+- You need conditional field logic (hide `hospitalName` unless `injuryType` is `moderate` or `severe`) driven by AI-extracted values.
 
 ## Example
 
-```ts
-import { createConstrueForm, defineModel, when, rules } from '@construe/engine'
-import { ConstrueForm } from '@construe/form'
+```tsx
+import { createConstrueForm } from '@construe/engine'
+import { ConstrueForm, type FormModel } from '@construe/form'
 import { openaiProvider } from '@construe/provider-openai'
 import { z } from 'zod'
-import type { FormModel } from '@construe/form'
+import { rules, when } from '@construe/engine'
 
-const claimModel: FormModel = defineModel({
+const claimModel: FormModel = {
   id: 'claim',
   label: 'Insurance Claim',
   description: 'Personal injury or property damage claim',
@@ -65,9 +65,9 @@ const claimModel: FormModel = defineModel({
     { id: 'hospitalName', type: 'text',     label: 'Hospital name' },
   ],
   rules: rules(
-    when('claimType', 'injury').show('hospitalName'),
+    when('claimType', 'property').hide('hospitalName'),
   ),
-})
+}
 
 const engine = createConstrueForm({
   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
@@ -75,17 +75,76 @@ const engine = createConstrueForm({
 })
 
 export default function App() {
-  return <ConstrueForm engine={engine} />
+  return (
+    <ConstrueForm
+      engine={engine}
+      onSubmit={(values) => saveClaim(values)} // hidden fields are already removed
+    />
+  )
 }
 ```
 
-Try it live in the [Form Playground](/form/playground/) — Mock mode runs fully offline, no API key required.
+Try it live in the [Form Playground](/form/playground/). Mock mode runs fully offline, no API key required.
+
+## Validation and submission
+
+On submit, the form:
+
+1. Drops values of hidden fields and of keys that are not declared in `fields`.
+2. Reports every required visible field that is empty. Empty means missing, `''`,
+   an empty array, `NaN`, or an unchecked required checkbox.
+3. Validates the remaining values against the model schema. Issues that belong to
+   a hidden field are ignored, because the user cannot fix them.
+4. If there are errors, shows them next to the fields (`fieldErrors`) or at the
+   top of the form (`formErrors`) and does not call `onSubmit`.
+5. Otherwise calls `onSubmit` with the schema's output for the visible fields.
+
+If `onSubmit` throws or rejects, the form shows the generic `labels.submitFailed`
+message and calls `onSubmitError` with the original error. Do not render that
+error's message in the UI, because it can contain internal details.
+
+Submitting is blocked while a submit is in progress, so a double click calls
+`onSubmit` once.
+
+## Live rules
+
+Rules are evaluated on every value change, not only at submit. A field that
+becomes hidden is removed from the layout, and a field that becomes required shows
+the required marker at once. See [Conditional logic](/form/rules/).
+
+## Accessibility
+
+The built-in renderers and the adapter components follow these rules, and custom
+components should do the same:
+
+- Every control has a label bound with `htmlFor` (or `aria-labelledby` for groups)
+  using the `id` the form passes in.
+- A required field has `aria-required` and a visual asterisk marked
+  `aria-hidden`.
+- An invalid control has `aria-invalid`, and `aria-describedby` points at its error
+  message only while there is one.
+- Each error message has `role="alert"`.
+- The loading state has `role="status"` and `aria-busy`, and the error state has
+  `role="alert"`.
+
+## Localization
+
+Pass a partial `labels` object to change the built-in strings. The keys are
+`loading`, `required(fieldLabel)`, `resolveFailed`, `selectPlaceholder`, `submit`,
+`submitFailed` and `submitting`. The defaults are in English.
+
+```tsx
+<ConstrueForm
+  engine={engine}
+  labels={{ submit: 'Send', required: (label) => `${label} is mandatory` }}
+/>
+```
 
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 <CardGrid>
   <LinkCard title="Models and registry" href="/engine/models/" description="How to define FormModel objects and register multiple models." />
-  <LinkCard title="Conditional rules" href="/form/rules/" description="when() and rules() — show, hide, require, unrequire." />
+  <LinkCard title="Conditional rules" href="/form/rules/" description="when() and the hide, show, require and unrequire effects." />
   <LinkCard title="Form adapters" href="/form/adapters/" description="TanStack Form and React Hook Form integration." />
   <LinkCard title="Accident report recipe" href="/form/accident-report/" description="Full working example with conditional fields." />
 </CardGrid>

@@ -49,21 +49,21 @@ Users describe what they need in plain language. Construe resolves that intent i
 | Package | Description |
 |---------|-------------|
 | `@construe/engine` | Core kernel: `createConstrueForm`, `defineModel`, `when`, `rules`, `ModelRegistry` — shared by both products |
-| `@construe/form` | **Construe Form**: `<ConstrueForm />`, `useConstrueForm`, `useConstrueFormStatus`, React renderer |
+| `@construe/form` | **Construe Form**: `<ConstrueForm />`, `useConstrueForm`, `FormModel`, built-in React renderers |
 | `@construe/query` | **Construe Query**: `createConstrueQuery`, `applyToArray`, `toPredicate`, `toSorter`, `toSQL`, `toTanStackTableState`, `toAgGridFilterModel`, `toURLSearchParams`, `fromURLSearchParams` |
 | `@construe/adapter-tanstack-form` | TanStack Form adapter — `TanStackConstrueForm`, `useTanStackConstrueForm` |
 | `@construe/adapter-react-hook-form` | React Hook Form adapter — `RHFConstrueForm`, `useRHFConstrueForm` |
-| `@construe/provider-openai` | OpenAI — default model `gpt-4o-mini` |
+| `@construe/provider-openai` | OpenAI — default model `gpt-4.1-mini` |
 | `@construe/provider-anthropic` | Anthropic — default model `claude-3-5-haiku-20241022` |
 | `@construe/provider-google` | Google AI — default model `gemini-1.5-flash` |
 | `@construe/provider-ollama` | Ollama — model required, runs locally |
 | `@construe/provider-vercel` | Vercel AI SDK adapter (supports 20+ LLM providers) |
-| `@construe/debug-ui` | `<ConstrueFormDebugPanel />` |
+| `@construe/debug-ui` | `<ConstrueFormDebugPanel />` — inspects a resolution |
 | `@construe/server` | Web Fetch API route handler — `createConstrueFormRoute` for Next.js, Hono, Cloudflare Workers |
 | `@construe/client` | Client-side engine — `createClientConstrueForm` POSTs to a server endpoint; keeps API keys server-side |
 | `@construe/server-http` | Standalone HTTP sidecar — for Spring/Java/.NET/Go backends |
 | `@construe/test` | `mockProvider` / `mockErrorProvider` for testing |
-| `@construe/shared` | Shared TypeScript types (`ModelDefinition`, etc.) |
+| `@construe/shared` | Shared types and `ConstrueFormError` (with its `code`) |
 
 ## Quick start — Construe Form
 
@@ -78,9 +78,9 @@ npm install @construe/adapter-tanstack-form @tanstack/react-form
 ```tsx
 import { z } from "zod"
 import { when } from "@construe/engine"
-import type { ModelDefinition } from "@construe/shared"
+import type { FormModel } from "@construe/form"
 
-const accidentReport: ModelDefinition = {
+const accidentReport: FormModel = {
   id: "accidentReport",
   label: "Accident Report",
   description: "Vehicle accident and incident reporting form",
@@ -213,7 +213,7 @@ schema: v.object({ name: v.string(), email: v.pipe(v.string(), v.email()) })
 schema: type({ name: "string > 0", "email?": "string.email" })
 ```
 
-The schema validates AI-returned values (with coercion) and blocks form submission if values are invalid.
+The schema validates the values the AI returns; a failed check escalates to the next tier, or is reported in `validationIssues` on the last tier. The form also blocks submission while visible values are invalid.
 
 ## Confidence tier routing
 
@@ -223,9 +223,9 @@ Use a cheap model for most requests, escalate to smarter models only when confid
 const engine = createConstrueForm({
   models: [...],
   tiers: [
-    { id: "fast",    provider: openaiProvider({ model: "gpt-4o-mini" }), threshold: 0.72 },
-    { id: "smart",   provider: openaiProvider({ model: "gpt-4o" }),      threshold: 0.88 },
-    { id: "premium", provider: anthropicProvider({ model: "claude-sonnet-4-6" }) },
+    { id: "fast",    provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY!, model: "gpt-4o-mini" }), threshold: 0.72 },
+    { id: "smart",   provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY!, model: "gpt-4o" }),      threshold: 0.88 },
+    { id: "premium", provider: anthropicProvider({ apiKey: process.env.ANTHROPIC_API_KEY! }) },
   ],
 })
 ```
@@ -252,7 +252,7 @@ import { ConstrueFormDebugPanel } from "@construe/debug-ui"
 )}
 ```
 
-Shows: model selection · confidence bar · field relevance · applied rules · provider stats · raw prompt.
+Shows what you pass in: status, model, confidence, field relevance, hidden and required fields, tokens, latency, and the prompt. Keep it out of production builds.
 
 ## Lifecycle hooks
 
@@ -285,10 +285,10 @@ export { handler as POST }
 // Hono / Cloudflare Workers
 import { createConstrueFormRoute } from "@construe/server"
 
-app.post("/api/intent", (c) => {
-  const handler = createConstrueFormRoute(engine)
-  return handler(c.req.raw)
+const intentRoute = createConstrueFormRoute(engine, {
+  authorize: async (request) => (await isSignedIn(request)) === true,
 })
+app.post("/api/intent", (c) => intentRoute(c.req.raw))
 ```
 
 The handler accepts `POST` with body `{ "prompt": "..." }` and returns JSON `IntentResolution`.
@@ -301,7 +301,7 @@ If your backend is not Node.js, run `@construe/server-http` as a sidecar. Your b
 # Start the Construe sidecar
 OPENAI_API_KEY=sk-... \
 CONSTRUE_MODELS_PATH=/app/models.js \
-CONSTRUE_AUTH_TOKEN=your-shared-secret \
+CONSTRUE_AUTH_TOKEN=your-shared-secret-of-32-chars-min \
 npx @construe/server-http
 ```
 
@@ -342,7 +342,7 @@ Both products share the same engine pipeline. Only the output artifact differs.
 user intent (text)
   → AI provider (structured JSON)
   → envelope parse
-  → Standard Schema validation + coercion
+  → Standard Schema validation
   → rule engine (show/hide/require)
   → IntentResolution
        ├─ Construe Form → form adapter (TanStack Form / RHF)

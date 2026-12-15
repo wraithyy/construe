@@ -14,6 +14,8 @@ import {
 } from "./node-fetch-adapter.js";
 
 export interface CreateServerOptions {
+  /** Permit `auth: false` on a non-loopback host; otherwise createServer throws. */
+  allowUnauthenticatedNonLoopback?: boolean;
   auth?: AuthConfig;
   cors?: CorsConfig;
   engine: ConstrueFormEngine;
@@ -21,6 +23,8 @@ export interface CreateServerOptions {
   headersTimeoutMs?: number;
   /** Listen address. Default "127.0.0.1"; use "0.0.0.0" only behind auth/network controls. */
   host?: string;
+  /** Max in-flight resolve requests; excess get 503 OVERLOADED. Default 16. */
+  maxConcurrent?: number;
   /** Receives the real error behind a 5xx; it is never sent to the client. */
   onError?: (error: unknown) => void;
   path?: string;
@@ -74,6 +78,8 @@ export function createServer(options: CreateServerOptions): ConstrueFormServer {
     host = "127.0.0.1",
     path: intentPath = "/api/intent",
     auth = false,
+    allowUnauthenticatedNonLoopback = false,
+    maxConcurrent = 16,
     cors,
     onError,
     route,
@@ -82,10 +88,17 @@ export function createServer(options: CreateServerOptions): ConstrueFormServer {
   } = options;
 
   if (auth === false && !isLoopback(host)) {
+    if (!allowUnauthenticatedNonLoopback) {
+      throw new Error(
+        `Refusing to listen on ${host} without authentication: anyone who can reach it can spend your LLM tokens. Configure auth, or set allowUnauthenticatedNonLoopback explicitly.`
+      );
+    }
     process.emitWarning(
       `@construe/server-http is listening on ${host} without authentication: anyone who can reach it can spend your LLM tokens.`
     );
   }
+
+  let inFlight = 0;
 
   const routeHandler = createConstrueFormRoute(engine, {
     ...route,
@@ -113,7 +126,22 @@ export function createServer(options: CreateServerOptions): ConstrueFormServer {
           corsHeaders
         );
       }
-      return applyHeaders(await routeHandler(request), corsHeaders);
+      // Cheap cost-amplification guard; counted after auth so anonymous
+      // traffic cannot exhaust the slots.
+      if (inFlight >= maxConcurrent) {
+        return applyHeaders(
+          errorResponse(503, "OVERLOADED", "Server is busy", {
+            "Retry-After": "1",
+          }),
+          corsHeaders
+        );
+      }
+      inFlight += 1;
+      try {
+        return applyHeaders(await routeHandler(request), corsHeaders);
+      } finally {
+        inFlight -= 1;
+      }
     }
 
     return applyHeaders(

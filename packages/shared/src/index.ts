@@ -1,4 +1,7 @@
-export type { ConstrueFormErrorCode } from "./errors.js";
+export type {
+  ConstrueFormErrorCode,
+  ConstrueFormErrorOptions,
+} from "./errors.js";
 export { ConstrueFormError } from "./errors.js";
 export type { SerializableResolution } from "./serialization.js";
 export {

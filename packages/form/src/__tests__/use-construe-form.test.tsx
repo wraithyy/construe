@@ -21,7 +21,17 @@ function makeEngine(
       models: [],
       provider: { generateStructured: vi.fn() },
     },
-    getModels: vi.fn().mockReturnValue([]),
+    // Seeding keeps declared fields only, so the model must declare "name".
+    getModels: vi.fn().mockReturnValue([
+      {
+        description: "d",
+        fields: [{ id: "name", label: "Name", type: "text" }],
+        id: "test",
+        label: "T",
+        rules: [],
+        useCases: [],
+      },
+    ]),
     getComponents: vi.fn().mockReturnValue({}),
     resolveIntent: vi.fn().mockResolvedValue(mockResolution),
     ...overrides,
@@ -29,6 +39,24 @@ function makeEngine(
 }
 
 describe("useConstrueForm", () => {
+  it("forwards context to the engine and seeds only declared fields", async () => {
+    const engine = makeEngine({
+      resolveIntent: vi.fn().mockResolvedValue({
+        ...mockResolution,
+        values: { name: "A", evil: 1 },
+      }),
+    });
+    const { result } = renderHook(() => useConstrueForm(engine));
+    await act(async () => {
+      await result.current.resolve("p", { context: { locale: "cs" } });
+    });
+    expect(engine.resolveIntent).toHaveBeenCalledWith(
+      "p",
+      expect.objectContaining({ context: { locale: "cs" } })
+    );
+    expect(result.current.values).toEqual({ name: "A" });
+  });
+
   it("starts idle", () => {
     const { result } = renderHook(() => useConstrueForm(makeEngine()));
     expect(result.current.status).toBe("idle");

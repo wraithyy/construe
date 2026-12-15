@@ -14,21 +14,22 @@ pnpm add @construe/server @construe/engine @construe/provider-openai
 
 ```ts
 // app/api/intent/route.ts
-import { createConstrueFormRoute } from "@construe/server";
+import { createConstrueForm } from "@construe/engine";
 import { openaiProvider } from "@construe/provider-openai";
+import { createConstrueFormNextHandler } from "@construe/server";
+import { models } from "@/lib/models";
 
-export const POST = createConstrueFormRoute({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
-  models: [
-    {
-      id: "report",
-      label: "Report",
-      description: "...",
-      schema: z.object({}),
-      fields: [],
-    },
-  ],
+const apiKey = process.env.OPENAI_API_KEY;
+if (!apiKey) {
+  throw new Error("OPENAI_API_KEY is not configured");
+}
+
+const engine = createConstrueForm({
+  provider: openaiProvider({ apiKey }),
+  models,
 });
+
+export const { POST } = createConstrueFormNextHandler(engine);
 ```
 
 ## Security: read this first

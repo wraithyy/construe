@@ -1,9 +1,11 @@
 import type { AiProvider, AiProviderInput } from "@construe/engine";
-import { runProviderCall } from "@construe/engine";
+import { DEFAULT_MAX_OUTPUT_TOKENS, runProviderCall } from "@construe/engine";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 export interface GoogleProviderOptions {
   apiKey: string;
+  /** Output-token cap sent as `generationConfig.maxOutputTokens`. Default 2048. */
+  maxOutputTokens?: number;
   maxPromptLength?: number;
   model?: string;
   /** Extra attempts for transient failures (network, 408/409/429/5xx). Default 0. */
@@ -30,15 +32,23 @@ export function googleProvider(options: GoogleProviderOptions): AiProvider {
           const model = genAI.getGenerativeModel({
             model: modelName,
             systemInstruction: systemPrompt,
-            generationConfig: { responseMimeType: "application/json" },
+            generationConfig: {
+              responseMimeType: "application/json",
+              maxOutputTokens:
+                options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+            },
           });
           const { response } = await model.generateContent(input.prompt, {
             signal,
           });
           const tokensIn = response.usageMetadata?.promptTokenCount ?? 0;
           const tokensOut = response.usageMetadata?.candidatesTokenCount ?? 0;
+          const finish = String(response.candidates?.[0]?.finishReason);
           return {
-            text: response.text(),
+            refused: finish === "SAFETY",
+            truncated: finish === "MAX_TOKENS",
+            // text() throws on a blocked reply; the flags above report it instead.
+            text: finish === "SAFETY" ? "" : response.text(),
             ...((tokensIn !== 0 || tokensOut !== 0) && {
               usage: { tokensIn, tokensOut },
             }),

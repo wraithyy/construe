@@ -1,10 +1,16 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { AiProvider, AiProviderInput } from "@construe/engine";
-import { ENVELOPE_JSON_SCHEMA, runProviderCall } from "@construe/engine";
+import {
+  DEFAULT_MAX_OUTPUT_TOKENS,
+  ENVELOPE_JSON_SCHEMA,
+  runProviderCall,
+} from "@construe/engine";
 import { ConstrueFormError } from "@construe/shared";
 
 export interface AnthropicProviderOptions {
   apiKey: string;
+  /** Output-token cap sent as `max_tokens`. Default 2048. */
+  maxOutputTokens?: number;
   maxPromptLength?: number;
   model?: string;
   /** Extra attempts for transient failures (network, 408/409/429/5xx). Default 2, as the SDK's own default was. */
@@ -28,8 +34,8 @@ export function anthropicProvider(
     generateStructured: (input: AiProviderInput) =>
       runProviderCall(
         {
-          retries: 2,
           ...options,
+          retries: options.retries ?? 2,
           name: "Anthropic",
           secrets: [options.apiKey],
         },
@@ -38,7 +44,7 @@ export function anthropicProvider(
           const response = await client.messages.create(
             {
               model,
-              max_tokens: 1024,
+              max_tokens: options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
               system: systemPrompt,
               messages: [{ role: "user", content: input.prompt }],
               // Forced tool use makes the API return schema-shaped JSON instead of free text.
@@ -57,12 +63,14 @@ export function anthropicProvider(
             tokensIn: response.usage.input_tokens,
             tokensOut: response.usage.output_tokens,
           };
+          // A truncated tool_use input is cut JSON, so the stop reason decides first.
+          const truncated = response.stop_reason === "max_tokens";
           for (const block of response.content) {
             if (block.type === "tool_use") {
-              return { data: block.input, usage };
+              return { data: block.input, usage, truncated };
             }
             if (block.type === "text") {
-              return { text: block.text, usage };
+              return { text: block.text, usage, truncated };
             }
           }
           throw new ConstrueFormError(

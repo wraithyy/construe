@@ -34,8 +34,10 @@ export function parseStructuredOutput(raw: unknown): ParsedIntentOutput {
     return fail("output is not an object");
   }
   const { model, confidence } = raw;
-  const values = raw.values ?? {};
-  const fieldRelevance = raw.fieldRelevance ?? {};
+  // Only `undefined` defaults; `null` is malformed and must be rejected.
+  const values = raw.values === undefined ? {} : raw.values;
+  const fieldRelevance =
+    raw.fieldRelevance === undefined ? {} : raw.fieldRelevance;
   if (typeof model !== "string" || model.length === 0) {
     return fail("model must be a non-empty string");
   }

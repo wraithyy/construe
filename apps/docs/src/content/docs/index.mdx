@@ -41,7 +41,7 @@ Construe is a **family** built on a reusable kernel, `@construe/engine`. The sam
   <LinkCard
     title="Construe Form →"
     href="./form/overview/"
-    description="Natural language → the right form, pre-filled and Zod-validated. Your backend receives the exact JSON it already expects. Built on @construe/form."
+    description="Natural language → the right form, pre-filled and schema-validated. Your backend receives the exact JSON it already expects. Built on @construe/form."
   />
 
   <LinkCard
@@ -55,7 +55,7 @@ Construe is a **family** built on a reusable kernel, `@construe/engine`. The sam
 
 ```mermaid
 flowchart LR
-  A["User intent\n(natural language)"] -->|"engine.parse()"| B["AI provider"]
+  A["User intent\n(natural language)"] -->|"engine.resolveIntent()"| B["AI provider"]
   B -->|"structured JSON only"| C{"Model registry\n+ validation"}
   C --> D["Form output\n(pre-filled form)"]
   C --> E["Query output\n(QuerySpec appliers)"]
@@ -87,7 +87,7 @@ flowchart LR
   <TabItem label="Install">
     ```bash
     # Construe Form
-    pnpm add @construe/engine @construe/form @construe/provider-openai zod
+    pnpm add @construe/engine @construe/form @construe/provider-openai zod # any Standard Schema library
 
     # Construe Query
     pnpm add @construe/engine @construe/query @construe/provider-openai
@@ -150,11 +150,11 @@ flowchart LR
   </Card>
 
   <Card title="Server-side key safety" icon="setting">
-    API key never in the browser. Node.js handler or Docker sidecar — your choice, both covered for both products.
+    The API key stays on the server. Use a Node.js route or the Docker sidecar for non-Node backends.
   </Card>
 
   <Card title="Debug panel" icon="information">
-    `<ConstrueFormDebugPanel />` surfaces model selection, field scores, confidence, and provider usage at a glance.
+    `<ConstrueFormDebugPanel />` shows the status, model, confidence, field state and token counts of a resolution.
   </Card>
 </CardGrid>
 

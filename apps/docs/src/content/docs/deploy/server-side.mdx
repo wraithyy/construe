@@ -31,7 +31,7 @@ The engine runs on your server. The browser uses `@construe/client` to POST a pr
 ```mermaid
 flowchart LR
   B[Browser] -->|POST /api/intent| S["@construe/server\nNode.js handler"]
-  S --> E["engine.parse()"]
+  S --> E["engine.resolveIntent()"]
   E --> AI[(AI provider)]
   AI --> R["IntentResolution\nJSON response"]
   R --> B
@@ -51,14 +51,23 @@ Supported server frameworks:
 | TanStack Start | `createConstrueFormServerFn(engine)` | [TanStack Start guide](/deploy/server-tanstack-start/) |
 | Generic Web Fetch | `createConstrueFormRoute(engine)` | see below |
 
-**Generic handler** (Cloudflare Workers, Bun.serve, Deno.serve, etc.):
+**Generic handler** (Cloudflare Workers, Bun.serve, Deno.serve, etc.). The
+handler takes a `Request` and returns a `Response`. It is created once, not per
+request:
 
 ```typescript
 import { createConstrueFormRoute } from '@construe/server'
 
-const handler = createConstrueFormRoute(engine)
+const handler = createConstrueFormRoute(engine, {
+  authorize: (request) => hasValidSession(request), // see below
+})
 
-export default { fetch: handler }
+export default {
+  fetch: (request: Request) =>
+    new URL(request.url).pathname === '/api/intent'
+      ? handler(request)
+      : new Response('Not found', { status: 404 }),
+}
 ```
 
 **Browser client:**
@@ -71,6 +80,9 @@ const engine = createClientConstrueForm({
   models: myModels, // needed client-side for field rendering only
 })
 ```
+
+The client sends `{ "prompt": "..." }` and gets back a serialized
+`IntentResolution`. It never sends the provider key, and it does not run the model.
 
 ## Pattern B — Non-Node backend (`@construe/server-http`)
 
@@ -99,9 +111,22 @@ See the [HTTP Sidecar guide](/deploy/server-http-sidecar/) for Docker Compose se
 | Serverless / edge (Cloudflare, Vercel Edge) | A (generic Web Fetch handler) |
 | Non-Node backend (Spring, .NET, Python) | B (`@construe/server-http` sidecar) |
 
-## Auth and CORS
+## Auth, limits and CORS
 
-When Pattern A or B is exposed to the browser, protect the endpoint:
+The Node handlers are unauthenticated and not rate limited by default. When
+Pattern A or B is reachable from a browser, protect the endpoint:
 
-- **Auth:** set `CONSTRUE_AUTH_TOKEN` (sidecar) or validate a bearer token in your Node handler before calling the engine.
-- **CORS:** set `CONSTRUE_CORS_ORIGIN` (sidecar) or configure CORS middleware in your Node framework.
+- **Auth (Node):** pass `authorize` to the route. It returns `true` to continue,
+  `false` for a 401, or a `Response`, such as a 429 from your rate limiter, which
+  is sent as is. The Next.js and Hono wrappers accept the same option. TanStack Start
+  server functions do not: put the check in a TanStack Start middleware.
+- **Auth (sidecar):** set `CONSTRUE_AUTH_TOKEN`. The sidecar refuses to start
+  without it unless you set `CONSTRUE_ALLOW_NO_AUTH=true`.
+- **Limits:** `maxPromptLength`, `maxBodyBytes` and `maxContextBytes` on the
+  route. See [Security](/deploy/security/#production-checklist).
+- **CORS (Node):** configure your framework's CORS middleware with your
+  application's origin. **CORS (sidecar):** set `CONSTRUE_CORS_ORIGIN` to an
+  exact origin list.
+
+Error responses carry `{ "error": { "code", "message" } }`. The codes and their
+status codes are listed in [Errors](/engine/errors/#errors-across-the-http-boundary).

@@ -2,6 +2,8 @@ import type { IntentResolution } from "@construe/shared";
 
 export interface ConstrueFormDebugPanelProps {
   confidence?: number;
+  /** Render in production builds; off by default because the panel shows prompts and model metadata. */
+  enableInProduction?: boolean;
   error?: string | null;
   fieldRelevance?: Record<string, number>;
   hiddenFields?: ReadonlySet<string>;

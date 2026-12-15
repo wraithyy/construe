@@ -192,3 +192,45 @@ describe("anthropicProvider", () => {
     });
   });
 });
+
+describe("anthropicProvider output limits and defaults (review fixes)", () => {
+  beforeEach(() => {
+    mockCreate.mockReset();
+  });
+
+  it("uses maxOutputTokens for max_tokens, default 2048", async () => {
+    mockCreate.mockResolvedValue(makeMessage(validContent));
+    await anthropicProvider({ apiKey: "k" }).generateStructured(input);
+    expect(mockCreate.mock.calls[0]?.[0]).toMatchObject({ max_tokens: 2048 });
+    await anthropicProvider({
+      apiKey: "k",
+      maxOutputTokens: 5,
+    }).generateStructured(input);
+    expect(mockCreate.mock.calls[1]?.[0]).toMatchObject({ max_tokens: 5 });
+  });
+
+  it("maps stop_reason max_tokens to PARSE without retry", async () => {
+    mockCreate.mockResolvedValue({
+      ...makeMessage("{"),
+      stop_reason: "max_tokens",
+    });
+    await expect(
+      anthropicProvider({ apiKey: "k" }).generateStructured(input)
+    ).rejects.toMatchObject({
+      code: "PARSE",
+      message: expect.stringContaining("truncated"),
+    });
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it("explicit retries: undefined still retries by default", async () => {
+    mockCreate
+      .mockRejectedValueOnce(transient())
+      .mockResolvedValue(makeMessage(validContent));
+    const result = await anthropicProvider({
+      apiKey: "k",
+      retries: undefined as unknown as number, // simulates a caller passing undefined at runtime
+    }).generateStructured(input);
+    expect(result.confidence).toBe(0.9);
+  });
+});

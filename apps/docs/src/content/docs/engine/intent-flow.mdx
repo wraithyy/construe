@@ -20,7 +20,7 @@ flowchart TD
   A["User types intent"] --> B["AI provider<br/>generateStructured() (+ tier routing)"]
   B --> C["Structured JSON envelope<br/>{ model, values, fieldRelevance, confidence }"]
   C --> D["parseStructuredOutput(data)"]
-  D --> E["Model selection from registry"]
+  D --> E["Model lookup in registry"]
   E --> F["Validate against model.schema"]
   F --> G["Construe Form"]
   F --> H["Construe Query"]
@@ -42,6 +42,25 @@ flowchart TD
   style H2 fill:#313244,stroke:#a6e3a1,color:#cdd6f4
 ```
 
+## Calling the engine
+
+```typescript
+const resolution = await engine.resolveIntent('my login is broken', {
+  signal: controller.signal, // optional: cancels the call
+  context: { locale: 'en-GB' }, // optional: extra data for the model
+})
+```
+
+`resolveIntent` returns an `IntentResolution`: `modelId`, `values`,
+`fieldRelevance`, `confidence`, `hiddenFields`, `requiredFields`, `latencyMs`,
+and, when tiers are configured, `tierId` and `attempts`. `usage` is present when
+the provider reports token counts. `validationIssues` is present when the values
+did not match the model schema (see step 6).
+
+`context` is forwarded into the prompt as untrusted reference data. Do not put
+secrets in it. Calls that pass neither `signal` nor `context` and use an identical
+prompt while the first call is still pending share one promise.
+
 ## The shared trunk
 
 These steps are identical for both products — they live in `@construe/engine`.
@@ -51,23 +70,39 @@ renders a text input; Construe Query takes a search string. Either way it is a
 free-form sentence.
 
 **2. AI call** — The engine calls `provider.generateStructured()` with a prompt
-that includes the selected model(s) and field metadata. The provider returns raw
-JSON plus a confidence score. With tiers configured, `routeThroughTiers`
-escalates cheap → smart → premium on low confidence or parse failure.
+that includes the registered model(s) and their field metadata. The provider
+returns the envelope plus a confidence score. With tiers configured, the tier
+router runs the tiers in order and escalates when a tier fails. See
+[Confidence Tiers](/engine/confidence-tiers/) and [Errors](/engine/errors/).
 
 **3. Structured JSON envelope** — Every provider returns the same shape:
 `{ model, values, fieldRelevance, confidence }`. The AI never returns anything
 but this JSON.
 
 **4. Parse output** — `parseStructuredOutput(data)` validates the envelope shape
-and surfaces `values`, `fieldRelevance`, and `confidence`.
+(`model` is a string, `values` an object, `fieldRelevance` numbers, `confidence`
+between 0 and 1). A failure is a `PARSE` error.
 
-**5. Model selection** — The `model` field is matched against registered model
-IDs. If absent, the engine scores each model by comparing `useCases` to the
-intent and picks the best match.
+**5. Model selection** — The `model` field must match a registered model `id`.
+An unknown id is an `UNKNOWN_MODEL` error. The engine does not guess a model from
+`useCases`; `useCases` are only part of the prompt the model reads.
+
+**5b. Restrict to declared fields** — For a model with fields, `values` and
+`fieldRelevance` are rebuilt from the model's declared field ids. Keys the model
+invented are dropped, and a value that does not fit its field's type or options is
+dropped too. Models that define a `task` (such as query models) are not restricted
+here; their own validation applies.
 
 **6. Schema validation** — Parsed `values` are validated against the selected
-model's `schema`. Invalid output triggers escalation to the next tier.
+model's `schema` (any [Standard Schema](https://standardschema.dev) library). On
+success the schema's output replaces the raw values, so transforms and defaults
+apply. On failure a non-final tier escalates. On the final tier the resolution
+is still returned, with the raw values and `validationIssues` set. Check
+`validationIssues` before trusting the values.
+
+**7. Rule evaluation** — `evaluateRules(model.rules, values)` computes
+`hiddenFields` and `requiredFields` for the resolved values. Rules are the same
+ones the form uses, so the form starts in the state the engine computed.
 
 ## Where the products diverge
 
@@ -76,38 +111,27 @@ differently:
 
 ### Construe Form
 
-The validated values flow into the renderer:
-
-**7a. Rule evaluation** — `evaluateRules(model.rules, values)` runs conditional
-rules against the values, producing per-field visibility and required state.
-
-**8a. Rendered form** — `<ConstrueForm />` (optionally via a TanStack Form or
-React Hook Form adapter) initializes with the pre-filled values. Rules
-re-evaluate on every field change. The `fieldRelevance` map lets the UI
-highlight inferred vs. empty fields.
+**8a. Rendered form** — `<ConstrueForm />` (or a [form adapter](/form/adapters/))
+initializes with the pre-filled values. Rules are re-evaluated on every value
+change, and submit validates the visible fields again. The `fieldRelevance` map
+is returned with the resolution so your UI can highlight inferred versus empty
+fields.
 
 ### Construe Query
 
-The validated output is mapped into a query specification:
-
-**7b. Build the QuerySpec** — Values become a `QuerySpec` (filters + sort). Each
+**8b. Build the QuerySpec** — Values become a `QuerySpec` (filters + sort). Each
 clause is whitelist-validated against the `QueryModel`'s field metadata
 (filterable, allowed operators, sortable, type). Invalid clauses are dropped.
 
-**8b. Apply the spec** — The appliers turn the data-only `QuerySpec` into an
+**9b. Apply the spec** — The appliers turn the data-only `QuerySpec` into an
 executable artifact: `applyToArray(rows, spec)` for in-memory arrays,
 `toTanStackTableState(spec)` for TanStack Table, or `toSQL(spec, opts)` for
-parameterized, injection-safe SQL. See [Construe Query](/query/overview/).
+parameterized SQL. See [Construe Query](/query/overview/).
 
-## Confidence and escalation
+## Engine hooks
 
-The AI returns a confidence score between 0 and 1. If it falls below a tier's
-threshold, the engine retries with the next provider. This routing is shared by
-both products — see [Confidence Tiers](/engine/confidence-tiers/).
-
-```typescript
-// Simplified escalation logic
-if (confidence < tier.threshold) {
-  return routeThroughTiers(remainingTiers, providers, input)
-}
-```
+`createConstrueForm` accepts optional callbacks: `onResolutionStart(prompt)`,
+`onResolutionEnd(resolution)` and `onError(error)`. `onError` receives every
+failure, including aborts, so filter by `error.code` if you only want to alert on
+real problems. A callback that throws cannot change the outcome: the resolution
+still resolves, or the original error still rejects.

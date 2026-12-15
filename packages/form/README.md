@@ -2,7 +2,7 @@
 
 > React renderer for natural language → validated, dynamic forms.
 
-[Construe Form](https://wraithyy.github.io/construe/form/overview/) transforms a user's intent into a prefilled, conditionally-visible, validated form — powered by [`@construe/engine`](../engine).
+[Construe Form](https://wraithyy.github.io/construe/form/overview/) turns a user's intent into a pre-filled form with conditional fields and schema validation, powered by [`@construe/engine`](../engine).
 
 ## Install
 
@@ -10,74 +10,83 @@
 pnpm add @construe/form @construe/engine @construe/provider-openai
 ```
 
-See [adapters](https://wraithyy.github.io/construe/form/adapters/) for TanStack Form or React Hook Form integration.
+Form adapters for TanStack Form and React Hook Form are separate packages: see [Form adapters](https://wraithyy.github.io/construe/form/adapters/).
 
 ## Usage
 
 ```tsx
-import { createConstrueForm, defineModel } from "@construe/engine";
-import { ConstrueForm } from "@construe/form";
+import { createConstrueForm, rules, when } from "@construe/engine";
+import { ConstrueForm, type FormModel } from "@construe/form";
 import { openaiProvider } from "@construe/provider-openai";
 import { z } from "zod";
 
-const travelModel = defineModel({
+const tripModel: FormModel = {
   id: "tripDetails",
   label: "Trip Details",
   description: "Plan a trip",
-  useCases: ["Book a flight and hotel"],
+  useCases: ["book a flight and hotel"],
   schema: z.object({
     destination: z.string(),
-    startDate: z.string().date(),
-    duration: z.number().int().min(1).max(30),
-    travelers: z.number().int().min(1),
-    budget: z.enum(["budget", "standard", "luxury"]),
+    startDate: z.string(),
+    nights: z.number().int().min(1).max(30),
+    travelClass: z.enum(["economy", "business"]),
+    loyaltyNumber: z.string().optional(),
   }),
   fields: [
-    { id: "destination", label: "Where?", required: true },
-    { id: "startDate", label: "When?", required: true },
-    { id: "duration", label: "Nights", required: true },
-    { id: "travelers", label: "How many?", required: true },
-    { id: "budget", label: "Budget tier" },
+    { id: "destination", type: "text", label: "Where?", required: true },
+    { id: "startDate", type: "date", label: "When?", required: true },
+    { id: "nights", type: "number", label: "Nights", required: true },
+    { id: "travelClass", type: "select", label: "Class",
+      options: [
+        { value: "economy", label: "Economy" },
+        { value: "business", label: "Business" },
+      ] },
+    { id: "loyaltyNumber", type: "text", label: "Loyalty number" },
   ],
-});
+  rules: rules(when("travelClass", "economy").hide("loyaltyNumber")),
+};
 
 const engine = createConstrueForm({
-  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY }),
-  models: [travelModel],
+  provider: openaiProvider({ apiKey: process.env.OPENAI_API_KEY! }),
+  models: [tripModel],
 });
 
-export function TravelForm() {
-  return <ConstrueForm engine={engine} onSubmit={(data) => console.log(data)} />;
+export function TripForm() {
+  return (
+    <ConstrueForm
+      engine={engine}
+      onSubmit={(values) => saveTrip(values)} // hidden fields are removed
+    />
+  );
 }
 ```
 
-## API
+## Components and hooks
 
 | Export | Purpose |
 | --- | --- |
-| `ConstrueForm` | React component; renders form, handles submission |
-| `useConstrueForm` | Hook; access engine state, parse results, errors |
-| `useConstrueFormStatus` | Hook; query loading/error state |
-| `FormModel` | Type alias for form-domain Model |
+| `ConstrueForm` | Renders the form for a resolved intent. Props: `engine`, `prompt?`, `components?`, `labels?`, `onSubmit?`, `onSubmitError?` |
+| `useConstrueForm(engine, options?)` | Hook with the full state: `resolve(prompt, { context? })`, `submit()`, `updateValue()`, `reset()`, `values`, `status`, `resolution`, `model`, `hiddenFields`, `requiredFields`, `fieldErrors`, `formErrors`, `submitError` |
+| `useLiveRules`, `useSubmission` | Building blocks used by `ConstrueForm` and the adapters |
+| `validateSubmission`, `pickFieldValues` | Pure validation and payload helpers |
+| `FieldRenderer`, `FieldFrame`, `Default*Renderer` | Built-in field rendering, reusable in custom components |
+| `DEFAULT_LABELS`, `resolveLabels` | Built-in English strings and the merge helper |
 
-### Props
+Custom field components (the `components` map, keyed by field type) receive
+`field`, `id`, `value`, `onChange`, `required`, `invalid` and `errorId`. Use `id`
+for the DOM id and `htmlFor`, not `field.id`, because `id` is unique per form on a
+page.
 
-- `engine: ConstrueFormEngine` — created via `createConstrueForm()`
-- `onSubmit?: (values: Record<string, unknown>) => void` — callback on valid submit
-- `className?: string` — container styling
-
-### Hooks
-
-```ts
-const { engine, result, error, isLoading } = useConstrueForm();
-const { loading, submitting } = useConstrueFormStatus();
-```
+Submission validates required visible fields and the model schema, shows per-field
+errors, and strips hidden fields from the payload. Rules are re-evaluated on every
+change. See the [form overview](https://wraithyy.github.io/construe/form/overview/)
+for the accessibility attributes and labels.
 
 ## See also
 
-- [Form Docs](https://wraithyy.github.io/construe/form/overview/) — UI, UX, conditional logic
-- [Adapters](https://wraithyy.github.io/construe/form/adapters/) — TanStack Form, React Hook Form
-- [Engine](../engine) — kernel (models, rules, providers)
+- [Form docs](https://wraithyy.github.io/construe/form/overview/): UI, UX, conditional logic
+- [Adapters](https://wraithyy.github.io/construe/form/adapters/): TanStack Form, React Hook Form
+- [Engine](../engine): kernel (models, rules, providers)
 
 ## License
 

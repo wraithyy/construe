@@ -1,8 +1,8 @@
 # @construe/adapter-tanstack-form
 
-> TanStack Form integration for Construe intent resolution.
+> TanStack Form integration for Construe Form.
 
-Prefill and manage a TanStack Form instance from intent-resolved values.
+Keeps the form values in a TanStack Form instance. The component is a drop-in for `<ConstrueForm />`; the hook gives you the state for your own layout.
 
 ## Install
 
@@ -13,39 +13,38 @@ pnpm add @construe/adapter-tanstack-form @tanstack/react-form @construe/engine @
 ## Usage
 
 ```tsx
-import { useTanStackConstrueForm } from "@construe/adapter-tanstack-form";
-import { useForm } from "@tanstack/react-form";
-import { createConstrueForm } from "@construe/engine";
+import { TanStackConstrueForm } from "@construe/adapter-tanstack-form";
 
-const engine = createConstrueForm({ /* ... */ });
-
-export function MyForm() {
-  const form = useForm({ defaultValues: {} });
-  const { setFormValues, isLoading } = useTanStackConstrueForm(
-    engine,
-    form,
-    "myModel"
-  );
-
-  return <form>{/* ... */}</form>;
+export function MyForm({ engine }) {
+  return <TanStackConstrueForm engine={engine} onSubmit={(values) => save(values)} />;
 }
+```
+
+For a custom layout use the hook, which returns the TanStack `form` instance and the Construe state:
+
+```tsx
+import { useTanStackConstrueForm } from "@construe/adapter-tanstack-form";
+
+const { form, model, hiddenFields, fieldErrors, resolve } = useTanStackConstrueForm(engine, {
+  onSubmit: save,
+});
 ```
 
 ## API
 
 | Export | Purpose |
 | --- | --- |
-| `TanStackConstrueForm` | Component wrapper |
-| `useTanStackConstrueForm` | Hook; syncs engine results to TanStack Form |
+| `TanStackConstrueForm` | Component. Props: `engine`, `components?`, `labels?`, `onSubmit?`, `onSubmitError?`, `prompt?` |
+| `useTanStackConstrueForm(engine, options?)` | Hook. Options: `labels?`, `onSubmit?`, `onSubmitError?` |
 
 ## Peer dependencies
 
-- `@tanstack/react-form` ^0.4.0+
+- `@tanstack/react-form`
 
 ## See also
 
-- [Adapters](https://wraithyy.github.io/construe/form/adapters/) — Adapter patterns
-- [TanStack Form Docs](https://tanstack.com/form/latest)
+- [TanStack Form adapter guide](https://wraithyy.github.io/construe/form/adapter-tanstack-form/)
+- [Form adapters](https://wraithyy.github.io/construe/form/adapters/)
 
 ## License
 

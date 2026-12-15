@@ -30,6 +30,31 @@ describe("loadConfig security defaults", () => {
   it("rejects a short or empty token (fails closed)", () => {
     expect(load({ CONSTRUE_AUTH_TOKEN: "" }).exit).toHaveBeenCalledWith(1);
     expect(load({ CONSTRUE_AUTH_TOKEN: "short" }).exit).toHaveBeenCalledWith(1);
+    expect(
+      load({ CONSTRUE_AUTH_TOKEN: "x".repeat(31) }).exit
+    ).toHaveBeenCalledWith(1);
+    expect(
+      load({ CONSTRUE_AUTH_TOKEN: "x".repeat(32) }).config?.authToken
+    ).toHaveLength(32);
+  });
+
+  it("parses the public no-auth confirmation and max concurrency", () => {
+    const def = load({ CONSTRUE_ALLOW_NO_AUTH: "true" }).config;
+    expect(def?.allowPublicNoAuth).toBe(false);
+    expect(def?.maxConcurrent).toBe(16);
+    const set = load({
+      CONSTRUE_ALLOW_NO_AUTH: "true",
+      CONSTRUE_ALLOW_PUBLIC_NO_AUTH: "i-understand-the-risk",
+      CONSTRUE_MAX_CONCURRENT: "4",
+    }).config;
+    expect(set?.allowPublicNoAuth).toBe(true);
+    expect(set?.maxConcurrent).toBe(4);
+    expect(
+      load({
+        CONSTRUE_ALLOW_NO_AUTH: "true",
+        CONSTRUE_ALLOW_PUBLIC_NO_AUTH: "true",
+      }).exit
+    ).toHaveBeenCalledWith(1);
   });
 
   it("binds to 127.0.0.1 by default", () => {

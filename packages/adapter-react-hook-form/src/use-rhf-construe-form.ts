@@ -3,9 +3,11 @@ import type {
   ConstrueFormLabels,
   ConstrueFormStatus,
   FormModel,
+  ResolveOptions,
   UseSubmissionReturn,
 } from "@construe/form";
 import {
+  pickFieldValues,
   resolveLabels,
   useConstrueForm,
   useLiveRules,
@@ -13,7 +15,7 @@ import {
 } from "@construe/form";
 import type { IntentResolution } from "@construe/shared";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type {
   DefaultValues,
   FieldValues,
@@ -48,7 +50,7 @@ export interface UseRHFConstrueFormReturn
   requiredFields: ReadonlySet<string>;
   reset: () => void;
   resolution: IntentResolution | null;
-  resolve: (prompt: string) => Promise<void>;
+  resolve: (prompt: string, options?: ResolveOptions) => Promise<void>;
   status: ConstrueFormStatus;
 }
 
@@ -56,10 +58,14 @@ export function useRHFConstrueForm(
   engine: ConstrueFormEngine,
   options?: UseRHFConstrueFormOptions
 ): UseRHFConstrueFormReturn {
-  const { error, model, resolution, reset, resolve, status } = useConstrueForm(
-    engine,
-    { labels: options?.labels }
-  );
+  const {
+    error,
+    model,
+    resolution,
+    reset: resetBase,
+    resolve: resolveBase,
+    status,
+  } = useConstrueForm(engine, { labels: options?.labels });
 
   const form = useForm<Record<string, unknown>>({
     defaultValues: {} as DefaultValues<FieldValues>,
@@ -71,10 +77,12 @@ export function useRHFConstrueForm(
   // Until the effect below has loaded the new resolution into the form, the
   // form still holds stale values; evaluate rules on the incoming ones to
   // avoid a one-frame flash of wrong fields.
+  const seed =
+    resolution !== null && model !== null
+      ? pickFieldValues(model, resolution.values)
+      : {};
   const values =
-    resolution !== null && loaded !== resolution
-      ? resolution.values
-      : formValues;
+    resolution !== null && loaded !== resolution ? seed : formValues;
   const { hiddenFields, requiredFields } = useLiveRules(model, values);
   const submission = useSubmission({
     hiddenFields,
@@ -87,10 +95,23 @@ export function useRHFConstrueForm(
 
   useEffect(() => {
     if (status === "resolved" && resolution !== null && resolution !== loaded) {
-      form.reset(resolution.values as DefaultValues<FieldValues>);
+      form.reset(seed as DefaultValues<FieldValues>);
       setLoaded(resolution);
     }
-  }, [status, resolution, loaded, form]);
+  }, [status, resolution, loaded, form, seed]);
+
+  const { clearErrors } = submission;
+  const reset = useCallback(() => {
+    clearErrors();
+    resetBase();
+  }, [clearErrors, resetBase]);
+  const resolve = useCallback(
+    (prompt: string, resolveOptions?: ResolveOptions) => {
+      clearErrors();
+      return resolveBase(prompt, resolveOptions);
+    },
+    [clearErrors, resolveBase]
+  );
 
   const onSubmit = form.handleSubmit((v) => submission.submit(v));
 
