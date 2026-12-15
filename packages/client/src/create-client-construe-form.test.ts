@@ -1,6 +1,6 @@
 import type { FormModel } from "@construe/form";
 import type { IntentResolution } from "@construe/shared";
-import { serializeResolution } from "@construe/shared";
+import { ConstrueFormError, serializeResolution } from "@construe/shared";
 import { describe, expect, it, vi } from "vitest";
 import { createClientConstrueForm } from "./create-client-construe-form.js";
 
@@ -121,6 +121,167 @@ describe("createClientConstrueForm", () => {
       await expect(engine.resolveIntent("test")).rejects.toThrow(
         "Provider timeout"
       );
+    });
+  });
+
+  describe("hardening", () => {
+    const make = (fetchMock: unknown, extra: object = {}) =>
+      createClientConstrueForm({
+        endpoint: "/api/intent",
+        models: MODELS,
+        fetch: fetchMock as typeof fetch,
+        ...extra,
+      });
+    const errorOf = (p: Promise<unknown>) =>
+      p.then(
+        () => undefined,
+        (e: unknown) => e as ConstrueFormError
+      );
+    const failing = (status: number, body: unknown) =>
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status,
+        json: vi.fn().mockResolvedValue(body),
+      });
+
+    it("passes the signal through (aborting the in-flight fetch) and maps to ABORTED", async () => {
+      const fetchMock = vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_res, rej) => {
+            init.signal?.addEventListener("abort", () =>
+              rej(new DOMException("aborted", "AbortError"))
+            );
+          })
+      );
+      const ac = new AbortController();
+      const p = errorOf(
+        make(fetchMock).resolveIntent("x", { signal: ac.signal })
+      );
+      ac.abort();
+      const err = await p;
+      expect(err).toBeInstanceOf(ConstrueFormError);
+      expect(err?.code).toBe("ABORTED");
+    });
+
+    it("rejects immediately with ABORTED for an already aborted signal", async () => {
+      const fetchMock = vi.fn();
+      const err = await errorOf(
+        make(fetchMock).resolveIntent("x", { signal: AbortSignal.abort() })
+      );
+      expect(err?.code).toBe("ABORTED");
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("throws TIMEOUT after timeoutMs", async () => {
+      vi.useFakeTimers();
+      const fetchMock = vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_res, rej) => {
+            init.signal?.addEventListener("abort", () => rej(new Error("x")));
+          })
+      );
+      const p = errorOf(make(fetchMock, { timeoutMs: 50 }).resolveIntent("x"));
+      await vi.advanceTimersByTimeAsync(60);
+      expect((await p)?.code).toBe("TIMEOUT");
+      vi.useRealTimers();
+    });
+
+    it("sends context only when provided", async () => {
+      const fetchMock = makeFetch(makeResolution());
+      const engine = make(fetchMock);
+      await engine.resolveIntent("a");
+      await engine.resolveIntent("b", { context: { locale: "cs" } });
+      const bodies = fetchMock.mock.calls.map(
+        (c) => JSON.parse((c[1] as RequestInit).body as string) as object
+      );
+      expect(bodies[0]).toEqual({ prompt: "a" });
+      expect(bodies[1]).toEqual({ prompt: "b", context: { locale: "cs" } });
+    });
+
+    it("maps the code from the server error body", async () => {
+      const err = await errorOf(
+        make(
+          failing(504, { error: { code: "TIMEOUT", message: "Upstream slow" } })
+        ).resolveIntent("x")
+      );
+      expect(err).toBeInstanceOf(ConstrueFormError);
+      expect(err?.code).toBe("TIMEOUT");
+      expect(err?.message).toBe("Upstream slow");
+    });
+
+    it("falls back to PROVIDER for unknown codes and legacy string bodies", async () => {
+      const unknown = await errorOf(
+        make(
+          failing(400, { error: { code: "BAD_REQUEST", message: "no" } })
+        ).resolveIntent("x")
+      );
+      expect(unknown?.code).toBe("PROVIDER");
+      const legacy = await errorOf(
+        make(failing(500, { error: "old style" })).resolveIntent("x")
+      );
+      expect(legacy?.code).toBe("PROVIDER");
+      expect(legacy?.message).toBe("old style");
+    });
+
+    it("never surfaces a non-JSON response body", async () => {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: false,
+        status: 502,
+        json: vi.fn().mockRejectedValue(new SyntaxError("bad")),
+        text: vi.fn().mockResolvedValue("<html>secret proxy page</html>"),
+      });
+      const err = await errorOf(make(fetchMock).resolveIntent("x"));
+      expect(err?.code).toBe("PROVIDER");
+      expect(err?.message).toBe("Intent resolution failed: 502");
+    });
+
+    it("throws PARSE when the success payload has the wrong shape", async () => {
+      for (const payload of [
+        null,
+        {},
+        { ...serializeResolution(makeResolution()), hiddenFields: "nope" },
+        { ...serializeResolution(makeResolution()), confidence: "high" },
+        { ...serializeResolution(makeResolution()), values: [] },
+      ]) {
+        const fetchMock = vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: vi.fn().mockResolvedValue(payload),
+        });
+        const err = await errorOf(make(fetchMock).resolveIntent("x"));
+        expect(err?.code).toBe("PARSE");
+      }
+    });
+
+    it("wraps network failures as PROVIDER without leaking the cause message", async () => {
+      const err = await errorOf(
+        make(
+          vi.fn().mockRejectedValue(new TypeError("fetch failed"))
+        ).resolveIntent("x")
+      );
+      expect(err?.code).toBe("PROVIDER");
+      expect(err?.message).toBe("Network request failed");
+    });
+
+    it("calls a headers function per request and passes credentials", async () => {
+      const fetchMock = makeFetch(makeResolution());
+      let n = 0;
+      const engine = make(fetchMock, {
+        headers: async () => ({ "X-CSRF-Token": `t${String(++n)}` }),
+        credentials: "include",
+      });
+      await engine.resolveIntent("a");
+      await engine.resolveIntent("b");
+      const [first, second] = fetchMock.mock.calls.map(
+        (c) => c[1] as RequestInit
+      );
+      expect((first?.headers as Record<string, string>)["X-CSRF-Token"]).toBe(
+        "t1"
+      );
+      expect((second?.headers as Record<string, string>)["X-CSRF-Token"]).toBe(
+        "t2"
+      );
+      expect(first?.credentials).toBe("include");
     });
   });
 

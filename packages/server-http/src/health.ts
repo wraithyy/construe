@@ -1,13 +1,7 @@
-import type { ConstrueFormEngine } from "@construe/engine";
-
-export function createHealthResponse(engine: ConstrueFormEngine): Response {
-  const body = JSON.stringify({
-    status: "ok",
-    uptime: process.uptime(),
-    models: engine.getModels().map((m) => m.id),
-  });
-
-  return new Response(body, {
+// Unauthenticated by design (orchestrator probes cannot send tokens), so it
+// reveals nothing about configuration: no models, versions, uptime or paths.
+export function createHealthResponse(): Response {
+  return new Response(JSON.stringify({ status: "ok" }), {
     status: 200,
     headers: { "Content-Type": "application/json" },
   });

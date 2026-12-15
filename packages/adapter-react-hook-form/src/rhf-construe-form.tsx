@@ -1,48 +1,116 @@
 import type { ConstrueFormEngine, FieldComponentsMap } from "@construe/engine";
-import type { FieldDefinition, FieldOption, FormModel } from "@construe/form";
+import type {
+  ConstrueFormLabels,
+  FieldDefinition,
+  FieldFrameControlProps,
+  FieldOption,
+} from "@construe/form";
+import { FieldFrame, resolveLabels } from "@construe/form";
 import type { ComponentType, ReactElement } from "react";
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { Controller } from "react-hook-form";
-import type { UseRHFConstrueFormOptions } from "./use-rhf-construe-form.js";
 import { useRHFConstrueForm } from "./use-rhf-construe-form.js";
 
 export interface RHFConstrueFormProps {
   /** Optional component overrides; merged with engine-level components (prop wins). */
   components?: FieldComponentsMap;
   engine: ConstrueFormEngine;
-  onSubmit?: (values: Record<string, unknown>) => void | Promise<void>;
+  /** Overrides for built-in UI strings (English defaults). */
+  labels?: Partial<ConstrueFormLabels> | undefined;
+  /** Receives validated values; hidden fields are stripped. */
+  onSubmit?:
+    | ((values: Record<string, unknown>) => void | Promise<void>)
+    | undefined;
+  /** Called when onSubmit rejects; the form shows a generic message. */
+  onSubmitError?: ((error: unknown) => void) | undefined;
   prompt?: string;
 }
 
 /** Props passed to every custom field component registered via the components map. */
 export interface RHFFieldComponentProps {
+  errorId?: string | undefined;
   field: FieldDefinition;
+  /** Unique DOM id (prefixed per form instance); use it instead of field.id. */
+  id?: string | undefined;
+  invalid?: boolean | undefined;
   onChange: (value: unknown) => void;
   required: boolean;
   value: unknown;
 }
 
+function MultiselectInput({
+  control: { errorId, id, invalid, labelId },
+  field: fieldDef,
+  onBlur,
+  onChange,
+  value,
+}: {
+  control: FieldFrameControlProps;
+  field: FieldDefinition;
+  onBlur: () => void;
+  onChange: (v: unknown) => void;
+  value: unknown;
+}): ReactElement {
+  const opts: FieldOption[] = fieldDef.options ?? [];
+  const selected: string[] = Array.isArray(value) ? (value as string[]) : [];
+  const toggle = (val: string) => {
+    const next = selected.includes(val)
+      ? selected.filter((v) => v !== val)
+      : [...selected, val];
+    onChange(next);
+  };
+  return (
+    <fieldset
+      aria-describedby={errorId}
+      aria-invalid={invalid || undefined}
+      aria-labelledby={labelId}
+      id={id}
+      style={{ border: 0, margin: 0, padding: 0 }}
+    >
+      {opts.map((o) => (
+        <label key={o.value}>
+          <input
+            checked={selected.includes(o.value)}
+            onBlur={onBlur}
+            onChange={() => toggle(o.value)}
+            type="checkbox"
+            value={o.value}
+          />
+          {o.label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 function FieldInput({
-  errorId,
+  control,
   field: fieldDef,
   onChange,
   onBlur,
   value,
   required,
+  selectPlaceholder,
 }: {
-  errorId?: string;
+  control: FieldFrameControlProps;
   field: FieldDefinition;
   onChange: (v: unknown) => void;
   onBlur: () => void;
   value: unknown;
   required: boolean;
+  selectPlaceholder: string;
 }): ReactElement {
+  const inputA11y = {
+    "aria-describedby": control.errorId,
+    "aria-invalid": control.invalid || undefined,
+    "aria-required": required || undefined,
+    id: control.id,
+  };
   if (fieldDef.type === "boolean") {
     return (
       <input
-        aria-describedby={errorId}
+        {...inputA11y}
         checked={typeof value === "boolean" ? value : false}
-        id={fieldDef.id}
         onBlur={onBlur}
         onChange={(e) => onChange(e.target.checked)}
         required={required}
@@ -54,8 +122,7 @@ function FieldInput({
   if (fieldDef.type === "number") {
     return (
       <input
-        aria-describedby={errorId}
-        id={fieldDef.id}
+        {...inputA11y}
         onBlur={onBlur}
         onChange={(e) => onChange(Number(e.target.value))}
         placeholder={fieldDef.placeholder}
@@ -70,14 +137,13 @@ function FieldInput({
     const opts: FieldOption[] = fieldDef.options ?? [];
     return (
       <select
-        aria-describedby={errorId}
-        id={fieldDef.id}
+        {...inputA11y}
         onBlur={onBlur}
         onChange={(e) => onChange(e.target.value)}
         required={required}
         value={typeof value === "string" ? value : ""}
       >
-        <option value="">—</option>
+        <option value="">{selectPlaceholder}</option>
         {opts.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -88,37 +154,21 @@ function FieldInput({
   }
 
   if (fieldDef.type === "multiselect") {
-    const opts: FieldOption[] = fieldDef.options ?? [];
-    const selected: string[] = Array.isArray(value) ? (value as string[]) : [];
-    const toggle = (val: string) => {
-      const next = selected.includes(val)
-        ? selected.filter((v) => v !== val)
-        : [...selected, val];
-      onChange(next);
-    };
     return (
-      <div aria-describedby={errorId} id={fieldDef.id}>
-        {opts.map((o) => (
-          <label key={o.value}>
-            <input
-              checked={selected.includes(o.value)}
-              onBlur={onBlur}
-              onChange={() => toggle(o.value)}
-              type="checkbox"
-              value={o.value}
-            />
-            {o.label}
-          </label>
-        ))}
-      </div>
+      <MultiselectInput
+        control={control}
+        field={fieldDef}
+        onBlur={onBlur}
+        onChange={onChange}
+        value={value}
+      />
     );
   }
 
   if (fieldDef.type === "textarea") {
     return (
       <textarea
-        aria-describedby={errorId}
-        id={fieldDef.id}
+        {...inputA11y}
         onBlur={onBlur}
         onChange={(e) => onChange(e.target.value)}
         placeholder={fieldDef.placeholder}
@@ -137,8 +187,7 @@ function FieldInput({
 
   return (
     <input
-      aria-describedby={errorId}
-      id={fieldDef.id}
+      {...inputA11y}
       onBlur={onBlur}
       onChange={(e) => onChange(e.target.value)}
       placeholder={fieldDef.placeholder}
@@ -149,29 +198,36 @@ function FieldInput({
   );
 }
 
-function buildOptions(
-  onSubmit: RHFConstrueFormProps["onSubmit"]
-): UseRHFConstrueFormOptions {
-  if (onSubmit !== undefined) {
-    return { onSubmit };
-  }
-  return {};
-}
-
 export function RHFConstrueForm({
   components,
   engine,
+  labels: labelOverrides,
   onSubmit,
+  onSubmitError,
   prompt,
 }: RHFConstrueFormProps): ReactElement {
+  const formId = useId();
+  const labels = resolveLabels(labelOverrides);
   const {
+    clearFieldError,
     error,
+    fieldErrors,
     form,
+    formErrors,
+    hiddenFields,
+    isSubmitting,
+    model,
     onSubmit: handleSubmit,
+    requiredFields,
     resolution,
     resolve,
     status,
-  } = useRHFConstrueForm(engine, buildOptions(onSubmit));
+    submitError,
+  } = useRHFConstrueForm(engine, {
+    labels: labelOverrides,
+    onSubmit,
+    onSubmitError,
+  });
 
   useEffect(() => {
     if (prompt) {
@@ -180,22 +236,26 @@ export function RHFConstrueForm({
   }, [prompt, resolve]);
 
   if (status === "loading") {
-    return <div data-testid="rhf-construe-form-loading">Loading…</div>;
+    return (
+      <div
+        aria-busy="true"
+        data-testid="rhf-construe-form-loading"
+        role="status"
+      >
+        {labels.loading}
+      </div>
+    );
   }
 
   if (status === "error") {
-    return <div data-testid="rhf-construe-form-error">{error}</div>;
+    return (
+      <div data-testid="rhf-construe-form-error" role="alert">
+        {error}
+      </div>
+    );
   }
 
-  if (!resolution) {
-    return <div data-testid="rhf-construe-form-idle" />;
-  }
-
-  const model = engine.getModels().find((m) => m.id === resolution.modelId) as
-    | FormModel
-    | undefined;
-
-  if (!model) {
+  if (!(resolution && model)) {
     return <div data-testid="rhf-construe-form-idle" />;
   }
 
@@ -206,92 +266,89 @@ export function RHFConstrueForm({
   };
 
   const visibleFields = model.fields.filter(
-    (f: FieldDefinition) => !resolution.hiddenFields.has(f.id)
+    (f: FieldDefinition) => !hiddenFields.has(f.id)
   );
 
-  const rootError = (
-    form.formState.errors as Record<string, { message?: string }>
-  )._root?.message;
-
   return (
-    <form data-testid="rhf-construe-form" onSubmit={handleSubmit}>
+    // noValidate: our own validation shows accessible, localizable messages.
+    <form
+      aria-busy={isSubmitting}
+      data-testid="rhf-construe-form"
+      noValidate
+      onSubmit={handleSubmit}
+    >
       {visibleFields.map((fieldDef: FieldDefinition) => {
-        const isRequired = resolution.requiredFields.has(fieldDef.id);
-        const fieldError = form.formState.errors[fieldDef.id]?.message;
+        const isRequired = requiredFields.has(fieldDef.id);
 
         // If a custom component is registered for this field type, use it.
         const CustomComponent = resolvedComponents[fieldDef.type] as
           | ComponentType<RHFFieldComponentProps>
           | undefined;
 
-        if (CustomComponent !== undefined) {
-          return (
-            <div key={fieldDef.id}>
-              <label htmlFor={fieldDef.id}>{fieldDef.label}</label>
-              <CustomComponent
-                field={fieldDef}
-                onChange={(val) => form.setValue(fieldDef.id, val)}
-                required={isRequired}
-                value={form.watch(fieldDef.id) ?? ""}
-              />
-            </div>
-          );
-        }
-
         return (
-          <div key={fieldDef.id}>
-            <label htmlFor={fieldDef.id}>{fieldDef.label}</label>
-            {isRequired ? (
+          <FieldFrame
+            error={fieldErrors[fieldDef.id]}
+            field={fieldDef}
+            formId={formId}
+            group={
+              CustomComponent === undefined && fieldDef.type === "multiselect"
+            }
+            key={fieldDef.id}
+            required={isRequired}
+          >
+            {(control) => (
               <Controller
                 control={form.control}
                 name={fieldDef.id}
-                render={({ field }) => (
-                  <FieldInput
-                    {...(fieldError ? { errorId: `${fieldDef.id}-error` } : {})}
-                    field={fieldDef}
-                    onBlur={field.onBlur}
-                    onChange={field.onChange}
-                    required={true}
-                    value={field.value}
-                  />
-                )}
-                rules={{ required: `${fieldDef.label} is required` }}
-              />
-            ) : (
-              <Controller
-                control={form.control}
-                name={fieldDef.id}
-                render={({ field }) => (
-                  <FieldInput
-                    {...(fieldError ? { errorId: `${fieldDef.id}-error` } : {})}
-                    field={fieldDef}
-                    onBlur={field.onBlur}
-                    onChange={field.onChange}
-                    required={false}
-                    value={field.value}
-                  />
-                )}
+                render={({ field }) => {
+                  // Clear the stale error as soon as the user edits; re-validated on next submit.
+                  const onChange = (v: unknown) => {
+                    clearFieldError(fieldDef.id);
+                    field.onChange(v);
+                  };
+                  if (CustomComponent !== undefined) {
+                    return (
+                      <CustomComponent
+                        errorId={control.errorId}
+                        field={fieldDef}
+                        id={control.id}
+                        invalid={control.invalid}
+                        onChange={onChange}
+                        required={isRequired}
+                        value={field.value ?? ""}
+                      />
+                    );
+                  }
+                  return (
+                    <FieldInput
+                      control={control}
+                      field={fieldDef}
+                      onBlur={field.onBlur}
+                      onChange={onChange}
+                      required={isRequired}
+                      selectPlaceholder={labels.selectPlaceholder}
+                      value={field.value}
+                    />
+                  );
+                }}
               />
             )}
-            {fieldError && (
-              <span
-                aria-live="polite"
-                data-testid={`error-${fieldDef.id}`}
-                id={`${fieldDef.id}-error`}
-                role="alert"
-              >
-                {fieldError}
-              </span>
-            )}
-          </div>
+          </FieldFrame>
         );
       })}
-      {rootError && (
+      {formErrors.length > 0 && (
         <div data-testid="form-validation-error" role="alert">
-          {rootError}
+          {formErrors.join(", ")}
         </div>
       )}
-      <button type="submit">Submit</button>
+      {submitError && (
+        <div data-testid="form-submit-error" role="alert">
+          {submitError}
+        </div>
+      )}
+      <button disabled={isSubmitting} type="submit">
+        {isSubmitting ? labels.submitting : labels.submit}
+      </button>
     </form>
   );
 }

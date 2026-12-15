@@ -50,18 +50,21 @@ docker run --rm \
 | `GOOGLE_API_KEY` | yes (google) | — | Google AI API key |
 | `CONSTRUE_API_KEY` | no | — | Generic fallback API key for any provider |
 | `CONSTRUE_OLLAMA_BASE_URL` | no | `http://localhost:11434` | Ollama server URL |
-| `CONSTRUE_MODELS_PATH` | yes | — | Absolute path to JS module exporting `models` array |
+| `CONSTRUE_MODELS_PATH` | yes | — | Absolute path to a trusted JS module exporting `models` (it is executed, see Security) |
 | `CONSTRUE_PORT` | no | `3001` | Listen port |
-| `CONSTRUE_HOST` | no | `0.0.0.0` | Listen host |
+| `CONSTRUE_HOST` | no | `127.0.0.1` | Listen host. Use `0.0.0.0` only behind auth/network controls (the Docker image sets it) |
 | `CONSTRUE_PATH` | no | `/api/intent` | Route path for intent resolution |
-| `CONSTRUE_AUTH_TOKEN` | no | — | Bearer token (if unset, server is unauthenticated — warning logged) |
+| `CONSTRUE_AUTH_TOKEN` | yes | — | Bearer token, min 16 chars. Server refuses to start without it |
+| `CONSTRUE_ALLOW_NO_AUTH` | no | — | `true` explicitly allows running without a token (loud warning) |
 | `CONSTRUE_CORS_ORIGIN` | no | — | Comma-separated allowed origins, e.g. `http://localhost:8080,https://app.example.com` |
 | `CONSTRUE_LOG_LEVEL` | no | `info` | `debug` / `info` / `warn` / `error` |
 
 ## Endpoints
 
 - `POST /api/intent` — body `{ "prompt": "..." }`, returns `IntentResolution` JSON
-- `GET /health` — `{ "status": "ok", "uptime": 42.1, "models": ["accidentReport"] }` — suitable for Kubernetes liveness/readiness probes
+- `GET /health` — `{ "status": "ok" }`, unauthenticated, reveals nothing about config; for Kubernetes probes
+
+Errors use `{ "error": { "code", "message" } }` with generic messages (see `@construe/server` for the status table); no stack traces or provider text.
 
 ## Programmatic API
 
@@ -91,9 +94,14 @@ await server.listen()
 
 ## Security
 
-- **Auth:** pass `CONSTRUE_AUTH_TOKEN` — all `/api/intent` requests require `Authorization: Bearer <token>`. `/health` stays public.
-- **CORS:** set `CONSTRUE_CORS_ORIGIN` to your frontend origin(s). CORS is off by default (suitable for server-to-server calls).
-- Without `CONSTRUE_AUTH_TOKEN`, the server starts with a warning and accepts all requests — only suitable for private/internal networks.
+- **Auth:** `CONSTRUE_AUTH_TOKEN` is required; `/api/intent` needs `Authorization: Bearer <token>`, compared in constant time (SHA-256 digests + `timingSafeEqual`). Opt out only with `CONSTRUE_ALLOW_NO_AUTH=true`. Load the token from a secret store or env, never from a committed file; secrets are never logged and are redacted from CLI error output.
+- **Network:** binds to `127.0.0.1` by default. Programmatic `createServer` with `auth: false` on a non-loopback host emits a process warning. Terminate TLS in front of it (the token travels in a header).
+- **CORS:** off by default. `CONSTRUE_CORS_ORIGIN` is an exact-match allowlist (never reflected blindly, `null` origin never allowed, `Vary: Origin` always set, credentials never allowed). `*` allows any origin without credentials.
+- **Limits:** body (16 KiB), prompt (2000 chars) and context caps via `createServer({ route })`, enforced on the stream before buffering; `requestTimeoutMs` (30s) and `headersTimeoutMs` (10s); the upstream call is aborted when the client disconnects.
+- **Models file:** `CONSTRUE_MODELS_PATH` is `import()`ed, i.e. it **executes code with this process's privileges and environment (including API keys)**. It comes only from env/CLI, never from a request, must be an absolute file path, and should be a read-only, trusted file.
+- **Health:** returns only `{ "status": "ok" }`.
+- **Shutdown:** SIGTERM/SIGINT stop accepting connections, close idle ones, and force-close after 10s.
+- **Rate limiting** is not built in; enforce it in the calling backend or a gateway.
 
 ## Spring integration example
 
@@ -140,6 +148,7 @@ services:
       CONSTRUE_MODELS_PATH: /app/models.js
       CONSTRUE_AUTH_TOKEN: ${CONSTRUE_AUTH_TOKEN}
       CONSTRUE_CORS_ORIGIN: http://localhost:8080
+      CONSTRUE_HOST: 0.0.0.0
     volumes:
       - ./models.js:/app/models.js:ro
     ports:

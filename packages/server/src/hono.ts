@@ -1,14 +1,17 @@
 import type { ConstrueFormEngine } from "@construe/engine";
-import { serializeResolution } from "@construe/shared";
+import {
+  type ConstrueFormRouteHandlerOptions,
+  createConstrueFormRoute,
+} from "./route.js";
 
 /**
  * Minimal structural interface compatible with a Hono Context object.
  * Avoids a hard dependency on the `hono` package.
  */
 export interface HonoContext {
-  json(data: unknown, status?: number): Response;
   readonly req: {
-    json(): Promise<unknown>;
+    /** The underlying Web Request (`c.req.raw` in Hono). */
+    readonly raw: Request;
   };
 }
 
@@ -17,6 +20,7 @@ export type HonoRouteHandler = (c: HonoContext) => Promise<Response>;
 
 /**
  * Creates a Hono-compatible POST handler for intent resolution.
+ * Unauthenticated by default: pass `authorize` or add Hono middleware.
  *
  * Usage:
  * ```ts
@@ -24,38 +28,15 @@ export type HonoRouteHandler = (c: HonoContext) => Promise<Response>;
  * import { createConstrueFormHonoRoute } from "@construe/server";
  *
  * const app = new Hono();
- * app.post("/api/intent", createConstrueFormHonoRoute(engine));
+ * app.post("/api/intent", createConstrueFormHonoRoute(engine, { authorize }));
  * ```
  *
  * Requires `hono` >= 4 as a peer dependency.
  */
 export function createConstrueFormHonoRoute(
-  engine: ConstrueFormEngine
+  engine: ConstrueFormEngine,
+  options?: ConstrueFormRouteHandlerOptions
 ): HonoRouteHandler {
-  return async (c: HonoContext): Promise<Response> => {
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Invalid JSON body" }, 400);
-    }
-
-    if (
-      typeof body !== "object" ||
-      body === null ||
-      typeof (body as Record<string, unknown>).prompt !== "string"
-    ) {
-      return c.json({ error: "prompt must be a string" }, 400);
-    }
-
-    const prompt = (body as { prompt: string }).prompt;
-
-    try {
-      const resolution = await engine.resolveIntent(prompt);
-      return c.json(serializeResolution(resolution));
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Internal error";
-      return c.json({ error: message }, 500);
-    }
-  };
+  const route = createConstrueFormRoute(engine, options);
+  return (c) => route(c.req.raw);
 }

@@ -10,4 +10,9 @@ export type {
   StandardValidateResult,
 } from "./standard-schema.js";
 export { isStandardSchema, validateStandard } from "./standard-schema.js";
-export type { InferSchemaOutput, IntentResolution } from "./types.js";
+export type {
+  InferSchemaOutput,
+  IntentResolution,
+  TierAttempt,
+  TierEscalationReason,
+} from "./types.js";

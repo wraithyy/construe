@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 export interface BearerAuthConfig {
   token: string;
@@ -7,31 +7,30 @@ export interface BearerAuthConfig {
 
 export type AuthConfig = BearerAuthConfig | false;
 
+// Hashing first gives equal-length buffers, so neither the token length nor
+// the matching prefix length leaks through timing.
+const BEARER = /^bearer ([^\s]+)$/i;
+
+function digest(value: string): Buffer {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+
 function safeCompare(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, "utf8");
-  const bufB = Buffer.from(b, "utf8");
-  const len = Math.max(bufA.length, bufB.length);
-  const padA = Buffer.concat([bufA, Buffer.alloc(len - bufA.length)]);
-  const padB = Buffer.concat([bufB, Buffer.alloc(len - bufB.length)]);
-  // Compare padded buffers first (constant-time), then check exact length equality
-  return timingSafeEqual(padA, padB) && bufA.length === bufB.length;
+  return timingSafeEqual(digest(a), digest(b));
 }
 
 export function checkAuth(req: Request, auth: AuthConfig): boolean {
   if (auth === false) {
     return true;
   }
-
-  const authHeader = req.headers.get("authorization");
-  if (!authHeader) {
+  // An empty configured token would otherwise accept "Bearer " style input.
+  if (auth.token.length === 0) {
     return false;
   }
 
-  const parts = authHeader.split(" ");
-  if (parts.length !== 2 || parts[0]?.toLowerCase() !== "bearer") {
+  const match = BEARER.exec(req.headers.get("authorization") ?? "");
+  if (!match) {
     return false;
   }
-
-  const token = parts[1] ?? "";
-  return safeCompare(token, auth.token);
+  return safeCompare(match[1] ?? "", auth.token);
 }

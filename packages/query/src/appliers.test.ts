@@ -474,7 +474,7 @@ describe("toSQL", () => {
     });
     expect(text).toBe(
       'SELECT * FROM "orders" WHERE "total" > $1 AND "status" IN ($2, $3) ' +
-        'AND "createdAt" BETWEEN $4 AND $5 AND "status" LIKE $6 ' +
+        'AND "createdAt" BETWEEN $4 AND $5 AND "status" LIKE $6 ESCAPE \'!\' ' +
         'ORDER BY "createdAt" DESC'
     );
     expect(params).toEqual([100, "open", "shipped", "a", "b", "%hip%"]);
@@ -496,5 +496,66 @@ describe("toSQL", () => {
       confidence: 1,
     };
     expect(() => toSQL(spec)).toThrow(INVALID_IDENTIFIER_RE);
+  });
+
+  it("escapes LIKE wildcards in user values for both dialects and adds ESCAPE", () => {
+    const spec: QuerySpec = {
+      filters: [
+        { field: "name", operator: "contains", value: "50%_off!" },
+        { field: "name", operator: "startsWith", value: "a_b%" },
+      ],
+      confidence: 1,
+    };
+    for (const dialect of ["postgres", "mysql"] as const) {
+      const { text, params } = toSQL(spec, { dialect });
+      expect(text.match(/ESCAPE '!'/g)).toHaveLength(2);
+      expect(params).toEqual(["%50!%!_off!!%", "a!_b!%%"]);
+    }
+  });
+
+  it("never interpolates hostile values or operators into the SQL text", () => {
+    const hostile = "x' OR '1'='1'; DROP TABLE orders; --";
+    const spec: QuerySpec = {
+      filters: [
+        { field: "a", operator: "eq", value: hostile },
+        { field: "b", operator: "in", value: [hostile] },
+        { field: "c", operator: "contains", value: hostile },
+        { field: "d", operator: "'; DROP" as never, value: hostile },
+      ],
+      confidence: 1,
+    };
+    const { text, params } = toSQL(spec);
+    expect(text).not.toContain("DROP");
+    expect(text).not.toContain("OR '1'");
+    expect(params).toContain(hostile);
+  });
+
+  it("rejects hostile identifiers in fields, sort and table", () => {
+    for (const bad of ['a"b', "a b", "a;b", "1a", "a-b", 'x" OR "1"="1']) {
+      expect(() =>
+        toSQL({
+          filters: [{ field: bad, operator: "eq", value: 1 }],
+          confidence: 1,
+        })
+      ).toThrow(INVALID_IDENTIFIER_RE);
+      expect(() =>
+        toSQL({
+          filters: [],
+          sort: [{ field: bad, direction: "asc" }],
+          confidence: 1,
+        })
+      ).toThrow(INVALID_IDENTIFIER_RE);
+      expect(() =>
+        toSQL({ filters: [], confidence: 1 }, { table: bad })
+      ).toThrow(INVALID_IDENTIFIER_RE);
+    }
+  });
+
+  it("compiles an empty IN list to a false predicate instead of invalid SQL", () => {
+    const { text } = toSQL({
+      filters: [{ field: "a", operator: "in", value: [] }],
+      confidence: 1,
+    });
+    expect(text).toBe("WHERE 1 = 0");
   });
 });

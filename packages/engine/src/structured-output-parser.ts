@@ -1,11 +1,8 @@
-import { z } from "zod";
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 
-const intentOutputSchema = z.object({
-  model: z.string().min(1),
-  values: z.record(z.string(), z.unknown()).default({}),
-  fieldRelevance: z.record(z.string(), z.number().min(0).max(1)).default({}),
-  confidence: z.number().min(0).max(1),
-});
+const isUnit = (v: unknown): v is number =>
+  typeof v === "number" && v >= 0 && v <= 1;
 
 export interface ParsedIntentOutput {
   confidence: number;
@@ -24,17 +21,61 @@ export class StructuredOutputParseError extends Error {
   }
 }
 
+/**
+ * Validates the provider's output envelope. Hand-written on purpose: the
+ * envelope has four fields, and a schema library here would be bundled into
+ * every browser package that imports anything from the engine.
+ */
 export function parseStructuredOutput(raw: unknown): ParsedIntentOutput {
-  const result = intentOutputSchema.safeParse(raw);
-
-  if (!result.success) {
-    throw new StructuredOutputParseError(result.error);
-  }
-
-  return {
-    modelId: result.data.model,
-    values: result.data.values,
-    fieldRelevance: result.data.fieldRelevance,
-    confidence: result.data.confidence,
+  const fail = (reason: string): never => {
+    throw new StructuredOutputParseError(reason);
   };
+  if (!isRecord(raw)) {
+    return fail("output is not an object");
+  }
+  const { model, confidence } = raw;
+  const values = raw.values ?? {};
+  const fieldRelevance = raw.fieldRelevance ?? {};
+  if (typeof model !== "string" || model.length === 0) {
+    return fail("model must be a non-empty string");
+  }
+  if (!isUnit(confidence)) {
+    return fail("confidence must be a number between 0 and 1");
+  }
+  if (!isRecord(values)) {
+    return fail("values must be an object");
+  }
+  if (
+    !(isRecord(fieldRelevance) && Object.values(fieldRelevance).every(isUnit))
+  ) {
+    return fail("fieldRelevance must map field ids to numbers between 0 and 1");
+  }
+  return {
+    modelId: model,
+    values,
+    fieldRelevance: fieldRelevance as Record<string, number>,
+    confidence,
+  };
+}
+
+const FENCE_RE = /```(?:json)?\s*([\s\S]*?)```/i;
+
+/**
+ * Parses the raw text of a model reply into JSON, tolerating a markdown code
+ * fence or prose around the object. Throws SyntaxError when nothing parses.
+ */
+export function parseModelText(text: string): unknown {
+  const trimmed = text.trim();
+  const fenced = FENCE_RE.exec(trimmed)?.[1]?.trim();
+  const candidate = fenced ?? trimmed;
+  try {
+    return JSON.parse(candidate);
+  } catch (err) {
+    const start = candidate.indexOf("{");
+    const end = candidate.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      return JSON.parse(candidate.slice(start, end + 1));
+    }
+    throw err;
+  }
 }

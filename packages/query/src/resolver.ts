@@ -1,11 +1,9 @@
-import type {
-  AiProviderInput,
-  AiProviderOutput,
-  Model,
-  ModelTask,
+import type { AiProviderInput, Model, ModelTask } from "@construe/engine";
+import {
+  parseStructuredOutput,
+  resolveWithProviders,
+  validateProviderRouting,
 } from "@construe/engine";
-import { parseStructuredOutput, routeThroughTiers } from "@construe/engine";
-import { ConstrueFormError } from "@construe/shared";
 import type {
   ConstrueQueryConfig,
   ConstrueQueryEngine,
@@ -89,42 +87,6 @@ function augmentModel(model: QueryModel): QueryModel {
   };
 }
 
-function extractConfidence(output: AiProviderOutput): number {
-  return parseStructuredOutput(output.data).confidence;
-}
-
-function validateConfig(config: ConstrueQueryConfig): void {
-  const hasProvider = config.provider !== undefined;
-  const hasTiers = config.tiers !== undefined && config.tiers.length > 0;
-  if (!(hasProvider || hasTiers)) {
-    throw new ConstrueFormError("CONFIG", "provide either provider or tiers");
-  }
-  if (hasProvider && hasTiers) {
-    throw new ConstrueFormError(
-      "CONFIG",
-      "provide either provider or tiers, not both"
-    );
-  }
-}
-
-async function fetchProviderOutput(
-  config: ConstrueQueryConfig,
-  input: AiProviderInput
-): Promise<AiProviderOutput> {
-  if (config.tiers && config.tiers.length > 0) {
-    const result = await routeThroughTiers(
-      config.tiers,
-      input,
-      extractConfidence
-    );
-    return result.output;
-  }
-  if (!config.provider) {
-    throw new ConstrueFormError("PROVIDER", "No provider configured");
-  }
-  return await config.provider.generateStructured(input);
-}
-
 function clamp01(n: number): number {
   if (Number.isNaN(n)) {
     return 0;
@@ -161,6 +123,9 @@ function isValidScalar(value: unknown, field: QueryField): boolean {
   }
 }
 
+// Bounds the placeholder count a hostile model reply can force into SQL.
+const MAX_IN_VALUES = 100;
+
 /** Validates the value shape for a given operator + field. */
 function isValidFilterValue(
   value: unknown,
@@ -171,6 +136,7 @@ function isValidFilterValue(
     return (
       Array.isArray(value) &&
       value.length > 0 &&
+      value.length <= MAX_IN_VALUES &&
       value.every((v) => isValidScalar(v, field))
     );
   }
@@ -301,17 +267,21 @@ function buildQuerySpec(
 export function createConstrueQuery(
   config: ConstrueQueryConfig
 ): ConstrueQueryEngine {
-  validateConfig(config);
+  validateProviderRouting(config);
 
   const augmentedModel: Model = augmentModel(config.model);
 
   return {
-    async parse(input: string): Promise<QuerySpec> {
+    async parse(input, options) {
       const aiInput: AiProviderInput = {
         prompt: input,
         models: [augmentedModel],
+        ...(options?.signal !== undefined && { signal: options.signal }),
+        ...(options?.context !== undefined && { context: options.context }),
       };
-      const output = await fetchProviderOutput(config, aiInput);
+      // Same escalation path as the form engine: errors and malformed output
+      // on a non-final tier move on to the next tier.
+      const { output } = await resolveWithProviders(config, aiInput);
       const parsed = parseStructuredOutput(output.data);
       return buildQuerySpec(parsed.values, parsed.confidence, config.model);
     },

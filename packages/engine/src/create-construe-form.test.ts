@@ -1,3 +1,4 @@
+import type { StandardSchemaV1 } from "@construe/shared";
 import { ConstrueFormError } from "@construe/shared";
 import { describe, expect, it, vi } from "vitest";
 import { createConstrueForm } from "./create-construe-form.js";
@@ -7,7 +8,6 @@ import type {
   BaseField,
   ConfidenceTier,
   Model,
-  StandardSchemaV1,
 } from "./model.js";
 import { StructuredOutputParseError } from "./structured-output-parser.js";
 
@@ -166,12 +166,17 @@ describe("createConstrueForm", () => {
     });
   });
 
-  it("throws StructuredOutputParseError when provider output fails parse", async () => {
+  // Changed: used to expect the raw StructuredOutputParseError; the engine now
+  // wraps it as ConstrueFormError("PARSE") and keeps the original as cause.
+  it("throws ConstrueFormError PARSE (cause StructuredOutputParseError) when provider output fails parse", async () => {
     const engine = createConstrueForm({
       ...baseConfig,
       provider: makeProvider({ broken: true }),
     });
-    await expect(engine.resolveIntent("test")).rejects.toThrow(
+    const err = await engine.resolveIntent("test").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ConstrueFormError);
+    expect((err as ConstrueFormError).code).toBe("PARSE");
+    expect((err as ConstrueFormError).cause).toBeInstanceOf(
       StructuredOutputParseError
     );
   });

@@ -2,6 +2,7 @@ import type { ConstrueFormEngine } from "@construe/engine";
 import type { FormModel } from "@construe/form";
 import type { IntentResolution } from "@construe/shared";
 import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { RHFConstrueForm } from "./rhf-construe-form.js";
 
@@ -63,13 +64,19 @@ describe("RHFConstrueForm", () => {
     expect(nameInput.value).toBe("Jane Doe");
   });
 
-  it("does not render hidden fields", async () => {
-    const resolution: IntentResolution = {
-      ...mockResolution,
-      hiddenFields: new Set<string>(["email"]),
+  it("does not render fields hidden by a rule", async () => {
+    // Visibility is derived live from model.rules, not from the frozen resolution snapshot.
+    const hidingModel: FormModel = {
+      ...mockModel,
+      rules: [
+        {
+          then: { effect: "hide", target: "email" },
+          when: { field: "name", value: "Jane Doe" },
+        },
+      ],
     };
     const engine = makeEngine({
-      resolveIntent: vi.fn().mockResolvedValue(resolution),
+      getModels: vi.fn().mockReturnValue([hidingModel]),
     });
     render(<RHFConstrueForm engine={engine} prompt="I need to file a claim" />);
     await waitFor(() => screen.getByTestId("rhf-construe-form"));
@@ -101,5 +108,128 @@ describe("RHFConstrueForm", () => {
       screen.getByRole("button", { name: "Submit" }).click();
     });
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+  });
+});
+
+describe("RHFConstrueForm live rules, validation and a11y", () => {
+  const liveModel: FormModel = {
+    ...mockModel,
+    fields: [
+      { id: "kind", label: "Kind", type: "text" },
+      { id: "plate", label: "Plate", type: "text" },
+      { id: "email", label: "Email", type: "text" },
+    ],
+    rules: [
+      {
+        then: { effect: "hide", target: "plate" },
+        when: { field: "kind", value: "none" },
+      },
+      {
+        then: { effect: "require", target: "email" },
+        when: { field: "kind", value: "car" },
+      },
+    ],
+  };
+  const liveEngine = (values: Record<string, unknown>) =>
+    makeEngine({
+      getModels: vi.fn().mockReturnValue([liveModel]),
+      resolveIntent: vi.fn().mockResolvedValue({
+        ...mockResolution,
+        requiredFields: new Set<string>(),
+        values,
+      }),
+    });
+
+  it("toggles visibility and required state when a value changes", async () => {
+    const user = userEvent.setup();
+    render(<RHFConstrueForm engine={liveEngine({ kind: "x" })} prompt="p" />);
+    await waitFor(() => screen.getByTestId("rhf-construe-form"));
+    expect(screen.getByLabelText("Plate")).toBeTruthy();
+    expect(
+      screen.getByLabelText("Email").getAttribute("aria-required")
+    ).toBeNull();
+
+    await user.clear(screen.getByLabelText("Kind"));
+    await user.type(screen.getByLabelText("Kind"), "none");
+    expect(screen.queryByLabelText("Plate")).toBeNull();
+
+    await user.clear(screen.getByLabelText("Kind"));
+    await user.type(screen.getByLabelText("Kind"), "car");
+    expect(screen.getByLabelText("Plate")).toBeTruthy();
+    expect(screen.getByLabelText("Email").getAttribute("aria-required")).toBe(
+      "true"
+    );
+  });
+
+  it("blocks submit on a dynamically required field and exposes an accessible error", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <RHFConstrueForm
+        engine={liveEngine({ kind: "car" })}
+        onSubmit={onSubmit}
+        prompt="p"
+      />
+    );
+    await waitFor(() => screen.getByTestId("rhf-construe-form"));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    const alert = await screen.findByTestId("error-email");
+    expect(alert.getAttribute("role")).toBe("alert");
+    expect(alert.textContent).toBe("Email is required");
+    const email = screen.getByLabelText("Email");
+    expect(email.getAttribute("aria-invalid")).toBe("true");
+    expect(email.getAttribute("aria-describedby")).toBe(alert.id);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("strips hidden values from the submitted payload", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <RHFConstrueForm
+        engine={liveEngine({ kind: "none", plate: "ABC" })}
+        onSubmit={onSubmit}
+        prompt="p"
+      />
+    );
+    await waitFor(() => screen.getByTestId("rhf-construe-form"));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    const submitted = onSubmit.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(submitted.kind).toBe("none");
+    expect(submitted).not.toHaveProperty("plate");
+  });
+
+  it("shows a generic alert when onSubmit rejects, with overridable labels", async () => {
+    const user = userEvent.setup();
+    render(
+      <RHFConstrueForm
+        engine={liveEngine({ kind: "x" })}
+        labels={{ loading: "Wait", submitFailed: "Nope" }}
+        onSubmit={() => Promise.reject(new Error("internal"))}
+        prompt="p"
+      />
+    );
+    expect(screen.getByRole("status").textContent).toBe("Wait");
+    await waitFor(() => screen.getByTestId("rhf-construe-form"));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect((await screen.findByTestId("form-submit-error")).textContent).toBe(
+      "Nope"
+    );
+  });
+
+  it("gives two forms on one page distinct control ids", async () => {
+    const engine = liveEngine({ kind: "x" });
+    render(
+      <>
+        <RHFConstrueForm engine={engine} prompt="a" />
+        <RHFConstrueForm engine={engine} prompt="b" />
+      </>
+    );
+    await waitFor(() =>
+      expect(screen.getAllByLabelText("Kind")).toHaveLength(2)
+    );
+    const ids = screen.getAllByLabelText("Kind").map((el) => el.id);
+    expect(new Set(ids).size).toBe(2);
   });
 });

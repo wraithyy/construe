@@ -1,105 +1,114 @@
 import type { ConstrueFormEngine } from "@construe/engine";
-import type { ConstrueFormStatus } from "@construe/form";
-import { useConstrueForm } from "@construe/form";
-import type { IntentResolution, StandardSchemaV1 } from "@construe/shared";
-import { validateStandard } from "@construe/shared";
+import type {
+  ConstrueFormLabels,
+  ConstrueFormStatus,
+  FormModel,
+  UseSubmissionReturn,
+} from "@construe/form";
+import {
+  resolveLabels,
+  useConstrueForm,
+  useLiveRules,
+  useSubmission,
+} from "@construe/form";
+import type { IntentResolution } from "@construe/shared";
 import type React from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import type {
   DefaultValues,
   FieldValues,
-  Resolver,
   UseFormReturn,
 } from "react-hook-form";
 import { useForm } from "react-hook-form";
 
 export interface UseRHFConstrueFormOptions {
-  onSubmit?: (values: Record<string, unknown>) => void | Promise<void>;
+  labels?: Partial<ConstrueFormLabels> | undefined;
+  onSubmit?:
+    | ((values: Record<string, unknown>) => void | Promise<void>)
+    | undefined;
+  onSubmitError?: ((error: unknown) => void) | undefined;
 }
 
-export interface UseRHFConstrueFormReturn {
+export interface UseRHFConstrueFormReturn
+  extends Pick<
+    UseSubmissionReturn,
+    | "clearFieldError"
+    | "fieldErrors"
+    | "formErrors"
+    | "isSubmitting"
+    | "submitError"
+  > {
   error: string | null;
   form: UseFormReturn<Record<string, unknown>>;
+  /** Fields hidden by rules for the CURRENT form values. */
+  hiddenFields: ReadonlySet<string>;
+  model: FormModel | null;
   onSubmit: (e?: React.BaseSyntheticEvent) => Promise<void>;
+  /** Fields required by the model or by rules for the CURRENT form values. */
+  requiredFields: ReadonlySet<string>;
   reset: () => void;
   resolution: IntentResolution | null;
   resolve: (prompt: string) => Promise<void>;
   status: ConstrueFormStatus;
 }
 
-function makeStandardSchemaResolver(
-  schemaRef: React.RefObject<StandardSchemaV1 | undefined>
-): Resolver<Record<string, unknown>> {
-  return async (values) => {
-    const schema = schemaRef.current;
-    if (!schema) {
-      return { values, errors: {} };
-    }
-    const result = await validateStandard(schema, values);
-    if (result.success) {
-      return { values: result.value as Record<string, unknown>, errors: {} };
-    }
-    const errors: Record<string, { type: string; message: string }> = {};
-    for (const issue of result.issues) {
-      const segment = issue.path?.[0];
-      let rawKey: unknown;
-      if (segment === undefined) {
-        rawKey = undefined;
-      } else if (typeof segment === "object" && "key" in segment) {
-        rawKey = segment.key;
-      } else {
-        rawKey = segment;
-      }
-      const key = typeof rawKey === "string" ? rawKey : "_root";
-      if (!(key in errors)) {
-        errors[key] = { type: "validation", message: issue.message };
-      }
-    }
-    return { values: {}, errors };
-  };
-}
-
 export function useRHFConstrueForm(
   engine: ConstrueFormEngine,
   options?: UseRHFConstrueFormOptions
 ): UseRHFConstrueFormReturn {
-  const { error, resolution, reset, resolve, status } = useConstrueForm(engine);
-  const onSubmitRef = useRef(options?.onSubmit);
-  onSubmitRef.current = options?.onSubmit;
-
-  const schemaRef = useRef<StandardSchemaV1 | undefined>(undefined);
+  const { error, model, resolution, reset, resolve, status } = useConstrueForm(
+    engine,
+    { labels: options?.labels }
+  );
 
   const form = useForm<Record<string, unknown>>({
-    resolver: makeStandardSchemaResolver(schemaRef),
     defaultValues: {} as DefaultValues<FieldValues>,
   });
 
-  const previousResolutionRef = useRef<IntentResolution | null>(null);
-
-  useEffect(() => {
-    if (
-      status === "resolved" &&
-      resolution !== null &&
-      resolution !== previousResolutionRef.current
-    ) {
-      previousResolutionRef.current = resolution;
-      const model = engine.getModels().find((m) => m.id === resolution.modelId);
-      schemaRef.current = model?.schema;
-      form.reset(resolution.values as DefaultValues<FieldValues>);
-    }
-  }, [status, resolution, form, engine]);
-
-  const onSubmit = form.handleSubmit(async (values) => {
-    await onSubmitRef.current?.(values);
+  // watch() subscribes this hook to every change, so rules re-run on each edit.
+  const [loaded, setLoaded] = useState<IntentResolution | null>(null);
+  const formValues = form.watch();
+  // Until the effect below has loaded the new resolution into the form, the
+  // form still holds stale values; evaluate rules on the incoming ones to
+  // avoid a one-frame flash of wrong fields.
+  const values =
+    resolution !== null && loaded !== resolution
+      ? resolution.values
+      : formValues;
+  const { hiddenFields, requiredFields } = useLiveRules(model, values);
+  const submission = useSubmission({
+    hiddenFields,
+    labels: resolveLabels(options?.labels),
+    model,
+    onSubmit: options?.onSubmit,
+    onSubmitError: options?.onSubmitError,
+    requiredFields,
   });
 
+  useEffect(() => {
+    if (status === "resolved" && resolution !== null && resolution !== loaded) {
+      form.reset(resolution.values as DefaultValues<FieldValues>);
+      setLoaded(resolution);
+    }
+  }, [status, resolution, loaded, form]);
+
+  const onSubmit = form.handleSubmit((v) => submission.submit(v));
+
   return {
+    clearFieldError: submission.clearFieldError,
     error,
+    fieldErrors: submission.fieldErrors,
     form,
+    formErrors: submission.formErrors,
+    hiddenFields,
+    isSubmitting: submission.isSubmitting,
+    model,
     onSubmit,
-    resolution,
+    requiredFields,
     reset,
+    resolution,
     resolve,
     status,
+    submitError: submission.submitError,
   };
 }

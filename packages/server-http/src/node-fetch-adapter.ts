@@ -1,16 +1,18 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { Readable } from "node:stream";
 
-export async function incomingMessageToRequest(
-  req: IncomingMessage
-): Promise<Request> {
+/**
+ * Converts a Node request to a Web Request without buffering the body, so the
+ * route handler's size limit applies before memory is spent. `signal` should
+ * abort when the client goes away.
+ */
+export function incomingMessageToRequest(
+  req: IncomingMessage,
+  signal?: AbortSignal
+): Request {
   const host = req.headers.host ?? "localhost";
-  const url = `http://${host}${req.url ?? "/"}`;
-
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(chunk as Buffer);
-  }
-  const body = chunks.length > 0 ? Buffer.concat(chunks) : null;
+  // Throws on a malformed Host header; the caller turns that into a 400.
+  const url = new URL(`http://${host}${req.url ?? "/"}`);
 
   const headers = new Headers();
   for (const [key, value] of Object.entries(req.headers)) {
@@ -26,11 +28,20 @@ export async function incomingMessageToRequest(
     }
   }
 
+  const method = req.method ?? "GET";
+  const hasBody = method !== "GET" && method !== "HEAD";
+
   return new Request(url, {
-    method: req.method ?? "GET",
+    method,
     headers,
-    body: body && body.length > 0 ? body : null,
-  });
+    ...(signal === undefined ? {} : { signal }),
+    ...(hasBody
+      ? {
+          body: Readable.toWeb(req) as ReadableStream<Uint8Array>,
+          duplex: "half",
+        }
+      : {}),
+  } as RequestInit);
 }
 
 export async function responseToServerResponse(
@@ -38,7 +49,8 @@ export async function responseToServerResponse(
   serverRes: ServerResponse
 ): Promise<void> {
   serverRes.statusCode = res.status;
-  serverRes.statusMessage = res.statusText;
+  // Reason phrases are not forwarded: they can be attacker-influenced and Node
+  // throws on invalid characters.
 
   for (const [key, value] of res.headers.entries()) {
     serverRes.setHeader(key, value);

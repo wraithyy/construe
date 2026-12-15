@@ -3,6 +3,7 @@ import type {
   BaseField,
   ConfidenceTier,
   Model,
+  ResolveIntentOptions,
 } from "@construe/engine";
 import type { StandardSchemaV1 } from "@construe/shared";
 
@@ -121,7 +122,7 @@ export interface ConstrueQueryConfig<
 /** A configured natural-language → query-spec engine. */
 export interface ConstrueQueryEngine {
   /** Parse a natural-language query into a validated {@link QuerySpec}. */
-  parse(input: string): Promise<QuerySpec>;
+  parse(input: string, options?: ResolveIntentOptions): Promise<QuerySpec>;
 }
 
 /** Options for {@link toSQL}. */

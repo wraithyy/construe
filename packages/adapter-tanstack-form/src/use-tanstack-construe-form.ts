@@ -1,11 +1,22 @@
 import type { ConstrueFormEngine } from "@construe/engine";
-import type { ConstrueFormStatus } from "@construe/form";
-import { useConstrueForm } from "@construe/form";
-import type { IntentResolution, StandardSchemaV1 } from "@construe/shared";
-import { validateStandard } from "@construe/shared";
+import type {
+  ConstrueFormLabels,
+  ConstrueFormStatus,
+  FormModel,
+  UseSubmissionReturn,
+} from "@construe/form";
+import {
+  resolveLabels,
+  useConstrueForm,
+  useLiveRules,
+  useSubmission,
+} from "@construe/form";
+import type { IntentResolution } from "@construe/shared";
 import type { ReactFormApi } from "@tanstack/react-form";
 import { useForm } from "@tanstack/react-form";
 import { useEffect, useRef } from "react";
+
+const EMPTY_VALUES: Record<string, unknown> = {};
 
 export type TanStackFormInstance = ReturnType<
   typeof useForm<Record<string, unknown>>
@@ -13,12 +24,29 @@ export type TanStackFormInstance = ReturnType<
   ReactFormApi<Record<string, unknown>, undefined>;
 
 export interface UseTanStackConstrueFormOptions {
-  onSubmit?: (values: Record<string, unknown>) => void | Promise<void>;
+  labels?: Partial<ConstrueFormLabels> | undefined;
+  onSubmit?:
+    | ((values: Record<string, unknown>) => void | Promise<void>)
+    | undefined;
+  onSubmitError?: ((error: unknown) => void) | undefined;
 }
 
-export interface UseTanStackConstrueFormReturn {
+export interface UseTanStackConstrueFormReturn
+  extends Pick<
+    UseSubmissionReturn,
+    | "clearFieldError"
+    | "fieldErrors"
+    | "formErrors"
+    | "isSubmitting"
+    | "submitError"
+  > {
   error: string | null;
   form: TanStackFormInstance;
+  /** Fields hidden by rules for the CURRENT form values. */
+  hiddenFields: ReadonlySet<string>;
+  model: FormModel | null;
+  /** Fields required by the model or by rules for the CURRENT form values. */
+  requiredFields: ReadonlySet<string>;
   reset: () => void;
   resolution: IntentResolution | null;
   resolve: (prompt: string) => Promise<void>;
@@ -29,33 +57,42 @@ export function useTanStackConstrueForm(
   engine: ConstrueFormEngine,
   options?: UseTanStackConstrueFormOptions
 ): UseTanStackConstrueFormReturn {
-  const { error, resolution, reset, resolve, status } = useConstrueForm(engine);
-  const onSubmitRef = useRef(options?.onSubmit);
-  onSubmitRef.current = options?.onSubmit;
-
-  const schemaRef = useRef<StandardSchemaV1 | undefined>(undefined);
+  const { error, model, resolution, reset, resolve, status } = useConstrueForm(
+    engine,
+    { labels: options?.labels }
+  );
+  const submitRef = useRef<(v: Record<string, unknown>) => Promise<void>>(() =>
+    Promise.resolve()
+  );
 
   const form = useForm<Record<string, unknown>>({
-    defaultValues: {} as Record<string, unknown>,
-    validators: {
-      onSubmitAsync: async ({ value }: { value: Record<string, unknown> }) => {
-        const schema = schemaRef.current;
-        if (!schema) {
-          return;
-        }
-        const result = await validateStandard(schema, value);
-        if (!result.success) {
-          return result.issues.map((i) => i.message).join("; ");
-        }
-        return;
-      },
-    },
+    // Must be referentially stable: useForm re-applies defaultValues on every
+    // render, and a fresh {} would wipe the values on each store-driven re-render.
+    defaultValues: resolution?.values ?? EMPTY_VALUES,
     onSubmit: async ({ value }) => {
-      await onSubmitRef.current?.(value);
+      await submitRef.current(value);
     },
   });
 
   const previousResolutionRef = useRef<IntentResolution | null>(null);
+  const formValues = form.useStore((s) => s.values);
+  // Until the effect below has loaded the new resolution into the form, the
+  // form still holds stale values; evaluate rules on the incoming ones to
+  // avoid a one-frame flash of wrong fields.
+  const values =
+    resolution !== null && previousResolutionRef.current !== resolution
+      ? resolution.values
+      : formValues;
+  const { hiddenFields, requiredFields } = useLiveRules(model, values);
+  const submission = useSubmission({
+    hiddenFields,
+    labels: resolveLabels(options?.labels),
+    model,
+    onSubmit: options?.onSubmit,
+    onSubmitError: options?.onSubmitError,
+    requiredFields,
+  });
+  submitRef.current = submission.submit;
 
   useEffect(() => {
     if (
@@ -64,19 +101,25 @@ export function useTanStackConstrueForm(
       resolution !== previousResolutionRef.current
     ) {
       previousResolutionRef.current = resolution;
-      const model = engine.getModels().find((m) => m.id === resolution.modelId);
-      schemaRef.current = model?.schema;
       form.update({ defaultValues: resolution.values });
       form.reset();
     }
-  }, [status, resolution, form, engine]);
+  }, [status, resolution, form]);
 
   return {
+    clearFieldError: submission.clearFieldError,
     error,
+    fieldErrors: submission.fieldErrors,
     form,
-    resolution,
+    formErrors: submission.formErrors,
+    hiddenFields,
+    isSubmitting: submission.isSubmitting,
+    model,
+    requiredFields,
     reset,
+    resolution,
     resolve,
     status,
+    submitError: submission.submitError,
   };
 }

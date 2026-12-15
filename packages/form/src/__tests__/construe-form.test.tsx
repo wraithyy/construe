@@ -62,12 +62,20 @@ describe("ConstrueForm", () => {
     expect(screen.getByLabelText("Age")).toBeTruthy();
   });
 
-  it("hides fields in hiddenFields", async () => {
+  it("hides fields hidden by a rule", async () => {
+    // Visibility is now derived live from model.rules, not from the frozen resolution snapshot.
     const engine = makeEngine({
-      resolveIntent: vi.fn().mockResolvedValue({
-        ...mockResolution,
-        hiddenFields: new Set<string>(["age"]),
-      }),
+      getModels: vi.fn().mockReturnValue([
+        {
+          ...mockModel,
+          rules: [
+            {
+              when: { field: "name", value: "Alice" },
+              then: { effect: "hide", target: "age" },
+            },
+          ],
+        },
+      ]),
     });
     render(<ConstrueForm engine={engine} prompt="prompt" />);
 

@@ -126,7 +126,7 @@ describe("createConstrueQuery whitelist validation", () => {
     const calls: string[] = [];
     const makeTier = (id: string, confidence: number): ConfidenceTier => ({
       id,
-      threshold: id === "premium" ? undefined : 0.8,
+      ...(id !== "premium" && { threshold: 0.8 }),
       provider: {
         generateStructured() {
           calls.push(id);
@@ -173,5 +173,97 @@ describe("createConstrueQuery whitelist validation", () => {
         ],
       })
     ).toThrow(NOT_BOTH_RE);
+  });
+
+  describe("hostile model output", () => {
+    const parse = (values: unknown) =>
+      createConstrueQuery({
+        model: ordersModel,
+        provider: mockProvider(values),
+      }).parse("q");
+
+    it("drops unknown, prototype and non-filterable fields", async () => {
+      const spec = await parse({
+        filters: [
+          { field: "__proto__", operator: "eq", value: 1 },
+          { field: "constructor", operator: "eq", value: 1 },
+          { field: "toString", operator: "eq", value: 1 },
+          { field: 'total"; DROP TABLE orders; --', operator: "gt", value: 1 },
+          { field: "note", operator: "eq", value: "x" },
+          { field: ["total"], operator: "gt", value: 1 },
+        ],
+        sort: [{ field: "__proto__", direction: "asc" }],
+      });
+      expect(spec.filters).toEqual([]);
+      expect(spec.sort).toBeUndefined();
+    });
+
+    it("drops unknown or disallowed operators", async () => {
+      const spec = await parse({
+        filters: [
+          { field: "total", operator: "= 1 OR 1=1 --", value: 1 },
+          { field: "total", operator: "constructor", value: 1 },
+          { field: "total", operator: "contains", value: "1" },
+          { field: "total", operator: ["gt"], value: 1 },
+        ],
+      });
+      expect(spec.filters).toEqual([]);
+    });
+
+    it("drops wrongly typed values and oversized IN lists", async () => {
+      const spec = await parse({
+        filters: [
+          { field: "total", operator: "gt", value: "1; DROP" },
+          { field: "total", operator: "gt", value: { $ne: 1 } },
+          { field: "status", operator: "eq", value: "not-an-enum-value" },
+          {
+            field: "status",
+            operator: "in",
+            value: new Array(101).fill("open"),
+          },
+          { field: "total", operator: "between", value: [1, 2, 3] },
+        ],
+      });
+      expect(spec.filters).toEqual([]);
+    });
+  });
+
+  it("forwards signal and context and escalates when a tier throws", async () => {
+    const ctl = new AbortController();
+    let seen: AiProviderInput | undefined;
+    const engine = createConstrueQuery({
+      model: ordersModel,
+      tiers: [
+        {
+          id: "fast",
+          provider: {
+            generateStructured: () => Promise.reject(new Error("down")),
+          },
+        },
+        {
+          id: "smart",
+          provider: {
+            generateStructured(input) {
+              seen = input;
+              return mockProvider({ filters: [] }).generateStructured(input);
+            },
+          },
+        },
+      ],
+    });
+    await engine.parse("q", { signal: ctl.signal, context: { locale: "cs" } });
+    expect(seen?.signal).toBe(ctl.signal);
+    expect(seen?.context).toEqual({ locale: "cs" });
+  });
+
+  it("rejects with ABORTED for an already aborted signal", async () => {
+    const ctl = new AbortController();
+    ctl.abort();
+    await expect(
+      createConstrueQuery({
+        model: ordersModel,
+        provider: mockProvider({ filters: [] }),
+      }).parse("q", { signal: ctl.signal })
+    ).rejects.toMatchObject({ code: "ABORTED" });
   });
 });

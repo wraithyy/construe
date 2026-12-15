@@ -289,6 +289,14 @@ function quoteIdentifier(
   return dialect === "mysql" ? `\`${id}\`` : `"${id}"`;
 }
 
+// "!" instead of backslash: backslash is itself an escape in MySQL string
+// literals, "!" behaves the same in postgres, mysql and sqlite.
+const LIKE_ESCAPE = "!";
+
+function escapeLike(value: string): string {
+  return value.replace(/[!%_]/g, (c) => `${LIKE_ESCAPE}${c}`);
+}
+
 const SQL_OP: Partial<Record<QueryOperator, string>> = {
   eq: "=",
   neq: "<>",
@@ -323,7 +331,8 @@ export function toSQL(spec: QuerySpec, opts?: ToSQLOptions): ToSQLResult {
         ? filter.value
         : [filter.value];
       const list = values.map((v) => placeholder(v)).join(", ");
-      return `${col} IN (${list})`;
+      // "IN ()" is a syntax error; an empty set matches nothing.
+      return values.length === 0 ? "1 = 0" : `${col} IN (${list})`;
     }
     if (filter.operator === "between") {
       const [lo, hi] = Array.isArray(filter.value)
@@ -332,10 +341,10 @@ export function toSQL(spec: QuerySpec, opts?: ToSQLOptions): ToSQLResult {
       return `${col} BETWEEN ${placeholder(lo)} AND ${placeholder(hi)}`;
     }
     if (filter.operator === "contains") {
-      return `${col} LIKE ${placeholder(`%${String(filter.value)}%`)}`;
+      return `${col} LIKE ${placeholder(`%${escapeLike(String(filter.value))}%`)} ESCAPE '${LIKE_ESCAPE}'`;
     }
     if (filter.operator === "startsWith") {
-      return `${col} LIKE ${placeholder(`${String(filter.value)}%`)}`;
+      return `${col} LIKE ${placeholder(`${escapeLike(String(filter.value))}%`)} ESCAPE '${LIKE_ESCAPE}'`;
     }
     // Unreachable for known operators; keep exhaustive + safe.
     return `${col} = ${placeholder(filter.value)}`;

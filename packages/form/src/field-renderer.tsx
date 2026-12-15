@@ -37,9 +37,13 @@ interface FieldRendererWrapperProps extends FieldRendererProps {
 
 export function FieldRenderer({
   components,
+  errorId,
   field,
+  id,
+  invalid,
   onChange,
   required,
+  selectPlaceholder,
   value,
 }: FieldRendererWrapperProps) {
   const Component: ComponentType<FieldRendererProps> =
@@ -47,9 +51,13 @@ export function FieldRenderer({
     DEFAULT_COMPONENTS[field.type];
   return (
     <Component
+      errorId={errorId}
       field={field}
+      id={id}
+      invalid={invalid}
       onChange={onChange}
       required={required}
+      selectPlaceholder={selectPlaceholder}
       value={value}
     />
   );

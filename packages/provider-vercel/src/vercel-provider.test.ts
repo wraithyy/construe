@@ -13,6 +13,12 @@ vi.mock("ai", () => ({
 // A stand-in language model; the real type comes from @ai-sdk/* providers.
 const fakeModel = { provider: "test", modelId: "test-model" } as never;
 
+const descriptionField = {
+  id: "description",
+  label: "Description",
+  type: "textarea",
+};
+
 const input: AiProviderInput = {
   prompt: "I need to file a claim",
   models: [
@@ -21,10 +27,10 @@ const input: AiProviderInput = {
       label: "Claim",
       description: "Insurance claim",
       useCases: ["claim"],
-      fields: [{ id: "description", label: "Description", type: "textarea" }],
+      fields: [descriptionField],
       rules: [],
     },
-  ] as Model[],
+  ] as unknown as Model[],
 };
 
 const validObject = {
@@ -135,7 +141,7 @@ describe("vercelProvider", () => {
       mockGenerateObject.mockResolvedValue(makeResult(validObject));
       const provider = vercelProvider({ model: fakeModel });
       await provider.generateStructured(input);
-      const passed = mockGenerateObject.mock.calls[0][0] as {
+      const passed = mockGenerateObject.mock.calls[0]?.[0] as {
         schema: { schema: { required: string[] } };
       };
       // Default schema is the envelope: { model, values, fieldRelevance, confidence }
@@ -154,10 +160,37 @@ describe("vercelProvider", () => {
       const provider = vercelProvider({ model: fakeModel, toJSONSchema });
       await provider.generateStructured(input);
       expect(toJSONSchema).toHaveBeenCalledWith(input.models[0]);
-      const passed = mockGenerateObject.mock.calls[0][0] as {
+      const passed = mockGenerateObject.mock.calls[0]?.[0] as {
         schema: { schema: unknown };
       };
       expect(passed.schema.schema).toBe(custom);
+    });
+  });
+
+  describe("hardening", () => {
+    it("passes abortSignal to generateObject and aborts on timeout", async () => {
+      let signal: AbortSignal | undefined;
+      mockGenerateObject.mockImplementation(
+        (a: { abortSignal: AbortSignal }) => {
+          signal = a.abortSignal;
+          return new Promise(() => undefined);
+        }
+      );
+      await expect(
+        vercelProvider({ model: fakeModel, timeoutMs: 10 }).generateStructured(
+          input
+        )
+      ).rejects.toMatchObject({ code: "TIMEOUT" });
+      expect(signal?.aborted).toBe(true);
+    });
+
+    it("rejects over-long prompts with PROMPT_TOO_LONG", async () => {
+      await expect(
+        vercelProvider({
+          model: fakeModel,
+          maxPromptLength: 3,
+        }).generateStructured(input)
+      ).rejects.toMatchObject({ code: "PROMPT_TOO_LONG" });
     });
   });
 });

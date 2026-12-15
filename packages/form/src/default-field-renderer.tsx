@@ -1,14 +1,20 @@
 import type { FieldOption, FieldRendererProps } from "./types.js";
 
 export function DefaultTextRenderer({
+  errorId,
   field,
+  id,
+  invalid,
   onChange,
   required,
   value,
 }: FieldRendererProps) {
   return (
     <input
-      id={field.id}
+      aria-describedby={errorId}
+      aria-invalid={invalid || undefined}
+      aria-required={required || undefined}
+      id={id ?? field.id}
       onChange={(e) => onChange(e.target.value)}
       placeholder={field.placeholder}
       required={required}
@@ -19,32 +25,43 @@ export function DefaultTextRenderer({
 }
 
 export function DefaultNumberRenderer({
+  errorId,
   field,
+  id,
+  invalid,
   onChange,
   required,
   value,
 }: FieldRendererProps) {
   return (
     <input
-      id={field.id}
+      aria-describedby={errorId}
+      aria-invalid={invalid || undefined}
+      aria-required={required || undefined}
+      id={id ?? field.id}
       onChange={(e) => onChange(e.target.valueAsNumber)}
       placeholder={field.placeholder}
       required={required}
       type="number"
-      value={typeof value === "number" ? value : ""}
+      value={typeof value === "number" && !Number.isNaN(value) ? value : ""}
     />
   );
 }
 
 export function DefaultDateRenderer({
+  errorId,
   field,
+  id,
+  invalid,
   onChange,
   required,
   value,
 }: FieldRendererProps) {
   return (
     <input
-      id={field.id}
+      aria-describedby={errorId}
+      aria-invalid={invalid || undefined}
+      id={id ?? field.id}
       onChange={(e) => onChange(e.target.value)}
       required={required}
       type="date"
@@ -54,14 +71,20 @@ export function DefaultDateRenderer({
 }
 
 export function DefaultEmailRenderer({
+  errorId,
   field,
+  id,
+  invalid,
   onChange,
   required,
   value,
 }: FieldRendererProps) {
   return (
     <input
-      id={field.id}
+      aria-describedby={errorId}
+      aria-invalid={invalid || undefined}
+      aria-required={required || undefined}
+      id={id ?? field.id}
       onChange={(e) => onChange(e.target.value)}
       placeholder={field.placeholder}
       required={required}
@@ -72,14 +95,20 @@ export function DefaultEmailRenderer({
 }
 
 export function DefaultPhoneRenderer({
+  errorId,
   field,
+  id,
+  invalid,
   onChange,
   required,
   value,
 }: FieldRendererProps) {
   return (
     <input
-      id={field.id}
+      aria-describedby={errorId}
+      aria-invalid={invalid || undefined}
+      aria-required={required || undefined}
+      id={id ?? field.id}
       onChange={(e) => onChange(e.target.value)}
       placeholder={field.placeholder}
       required={required}
@@ -90,14 +119,20 @@ export function DefaultPhoneRenderer({
 }
 
 export function DefaultTextareaRenderer({
+  errorId,
   field,
+  id,
+  invalid,
   onChange,
   required,
   value,
 }: FieldRendererProps) {
   return (
     <textarea
-      id={field.id}
+      aria-describedby={errorId}
+      aria-invalid={invalid || undefined}
+      aria-required={required || undefined}
+      id={id ?? field.id}
       onChange={(e) => onChange(e.target.value)}
       placeholder={field.placeholder}
       required={required}
@@ -107,15 +142,21 @@ export function DefaultTextareaRenderer({
 }
 
 export function DefaultBooleanRenderer({
+  errorId,
   field,
+  id,
+  invalid,
   onChange,
   required,
   value,
 }: FieldRendererProps) {
   return (
     <input
+      aria-describedby={errorId}
+      aria-invalid={invalid || undefined}
+      aria-required={required || undefined}
       checked={typeof value === "boolean" ? value : false}
-      id={field.id}
+      id={id ?? field.id}
       onChange={(e) => onChange(e.target.checked)}
       required={required}
       type="checkbox"
@@ -124,19 +165,26 @@ export function DefaultBooleanRenderer({
 }
 
 export function DefaultSelectRenderer({
+  errorId,
   field,
+  id,
+  invalid,
   onChange,
   required,
+  selectPlaceholder,
   value,
 }: FieldRendererProps) {
   return (
     <select
-      id={field.id}
+      aria-describedby={errorId}
+      aria-invalid={invalid || undefined}
+      aria-required={required || undefined}
+      id={id ?? field.id}
       onChange={(e) => onChange(e.target.value)}
       required={required}
       value={typeof value === "string" ? value : ""}
     >
-      <option value="">-- select --</option>
+      <option value="">{selectPlaceholder ?? "-- select --"}</option>
       {(field.options ?? []).map((opt: FieldOption) => (
         <option key={opt.value} value={opt.value}>
           {opt.label}
@@ -147,7 +195,10 @@ export function DefaultSelectRenderer({
 }
 
 export function DefaultMultiselectRenderer({
+  errorId,
   field,
+  id,
+  invalid,
   onChange,
   required,
   value,
@@ -155,7 +206,10 @@ export function DefaultMultiselectRenderer({
   const selected = Array.isArray(value) ? (value as string[]) : [];
   return (
     <select
-      id={field.id}
+      aria-describedby={errorId}
+      aria-invalid={invalid || undefined}
+      aria-required={required || undefined}
+      id={id ?? field.id}
       multiple
       onChange={(e) => {
         const vals = Array.from(e.target.selectedOptions).map((o) => o.value);

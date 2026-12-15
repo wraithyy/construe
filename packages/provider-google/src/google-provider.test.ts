@@ -1,4 +1,4 @@
-import type { AiProviderInput } from "@construe/shared";
+import type { AiProviderInput } from "@construe/engine";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { googleProvider } from "./google-provider.js";
 
@@ -13,6 +13,13 @@ vi.mock("@google/generative-ai", () => ({
   })),
 }));
 
+// Extra form-specific keys on a field are legal at runtime; a variable avoids the literal excess-property check.
+const descriptionField = {
+  id: "description",
+  label: "Description",
+  type: "textarea",
+};
+
 const input: AiProviderInput = {
   prompt: "I need to file a claim",
   models: [
@@ -21,7 +28,7 @@ const input: AiProviderInput = {
       label: "Claim",
       description: "Insurance claim",
       useCases: ["claim"],
-      fields: [{ id: "description", label: "Description", type: "textarea" }],
+      fields: [descriptionField],
       rules: [],
     },
   ],
@@ -45,6 +52,10 @@ function makeResult(
     },
   };
 }
+
+// Retries only apply to transient failures; zero jitter keeps the backoff instant.
+const transient = () => Object.assign(new Error("busy"), { status: 429 });
+vi.spyOn(Math, "random").mockReturnValue(0);
 
 describe("googleProvider", () => {
   beforeEach(() => {
@@ -101,8 +112,8 @@ describe("googleProvider", () => {
   describe("retries and timeout", () => {
     it("retries: succeeds on third attempt when generateContent fails twice", async () => {
       mockGenerateContent
-        .mockRejectedValueOnce(new Error("quota"))
-        .mockRejectedValueOnce(new Error("quota"))
+        .mockRejectedValueOnce(transient())
+        .mockRejectedValueOnce(transient())
         .mockResolvedValueOnce(makeResult(validContent));
       const provider = googleProvider({ apiKey: "test-key", retries: 2 });
       const result = await provider.generateStructured(input);
@@ -120,6 +131,42 @@ describe("googleProvider", () => {
       await expect(provider.generateStructured(input)).rejects.toThrow(
         "Request timed out"
       );
+    });
+  });
+
+  describe("hardening", () => {
+    it("passes an abort signal to generateContent and aborts on timeout", async () => {
+      let signal: AbortSignal | undefined;
+      mockGenerateContent.mockImplementation(
+        (_p: unknown, o: { signal: AbortSignal }) => {
+          signal = o.signal;
+          return new Promise(() => undefined);
+        }
+      );
+      await expect(
+        googleProvider({ apiKey: "k", timeoutMs: 10 }).generateStructured(input)
+      ).rejects.toMatchObject({ code: "TIMEOUT" });
+      expect(signal?.aborted).toBe(true);
+    });
+
+    it("does not retry a 400", async () => {
+      mockGenerateContent.mockRejectedValue(
+        Object.assign(new Error("bad"), { status: 400 })
+      );
+      await expect(
+        googleProvider({ apiKey: "k", retries: 2 }).generateStructured(input)
+      ).rejects.toMatchObject({ code: "PROVIDER" });
+      expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+    });
+
+    it("accepts fenced JSON", async () => {
+      mockGenerateContent.mockResolvedValue(
+        makeResult(`\`\`\`json\n${validContent}\n\`\`\``)
+      );
+      const result = await googleProvider({ apiKey: "k" }).generateStructured(
+        input
+      );
+      expect(result.confidence).toBe(0.9);
     });
   });
 });
