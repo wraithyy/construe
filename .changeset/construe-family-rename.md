@@ -1,20 +1,20 @@
 ---
-"@construe/engine": major
-"@construe/form": major
-"@construe/shared": major
-"@construe/client": major
-"@construe/server": major
-"@construe/server-http": major
-"@construe/query": major
-"@construe/provider-vercel": major
-"@construe/provider-openai": major
-"@construe/provider-anthropic": major
-"@construe/provider-google": major
-"@construe/provider-ollama": major
-"@construe/adapter-tanstack-form": major
-"@construe/adapter-react-hook-form": major
-"@construe/debug-ui": major
-"@construe/test": major
+"@construe/engine": minor
+"@construe/form": minor
+"@construe/shared": minor
+"@construe/client": minor
+"@construe/server": minor
+"@construe/server-http": minor
+"@construe/query": minor
+"@construe/provider-vercel": minor
+"@construe/provider-openai": minor
+"@construe/provider-anthropic": minor
+"@construe/provider-google": minor
+"@construe/provider-ollama": minor
+"@construe/adapter-tanstack-form": minor
+"@construe/adapter-react-hook-form": minor
+"@construe/debug-ui": minor
+"@construe/test": minor
 ---
 
 Rename to Construe family: extract reusable `@construe/engine` kernel, rename core→engine and react→form, add `@construe/provider-vercel` and scaffold `@construe/query`.

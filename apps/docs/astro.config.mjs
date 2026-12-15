@@ -5,9 +5,40 @@ import { defineConfig } from "astro/config";
 import mermaid from "astro-mermaid";
 import starlightTypeDoc, { typeDocSidebarGroup } from "starlight-typedoc";
 
+const base = "/construe";
+
+// Content links are written root-absolute ("/engine/models/"); Astro does not
+// apply `base` to markdown links, so without this they 404 on GitHub Pages.
+const withBase = (href) =>
+  typeof href === "string" &&
+  href.startsWith("/") &&
+  !href.startsWith("//") &&
+  !href.startsWith(`${base}/`)
+    ? base + href
+    : href;
+
+const rehypeBaseLinks = () => {
+  const walk = (node) => {
+    if (node.type === "element" && node.tagName === "a") {
+      node.properties.href = withBase(node.properties.href);
+    }
+    // MDX components such as <LinkCard href="/..." />
+    for (const attr of node.attributes ?? []) {
+      if (attr.name === "href") {
+        attr.value = withBase(attr.value);
+      }
+    }
+    for (const child of node.children ?? []) {
+      walk(child);
+    }
+  };
+  return walk;
+};
+
 export default defineConfig({
   site: "https://wraithyy.github.io",
-  base: "/construe",
+  base,
+  markdown: { rehypePlugins: [rehypeBaseLinks] },
   redirects: {
     "/concepts/intent-flow/": "/construe/engine/intent-flow/",
     "/concepts/models/": "/construe/engine/models/",
@@ -20,7 +51,8 @@ export default defineConfig({
     "/concepts/security/": "/construe/deploy/security/",
     "/concepts/server-side/": "/construe/deploy/server-side/",
     "/recipes/adapter-tanstack-form/": "/construe/form/adapter-tanstack-form/",
-    "/recipes/adapter-react-hook-form/": "/construe/form/adapter-react-hook-form/",
+    "/recipes/adapter-react-hook-form/":
+      "/construe/form/adapter-react-hook-form/",
     "/recipes/ui-native-html/": "/construe/form/ui-native-html/",
     "/recipes/ui-shadcn/": "/construe/form/ui-shadcn/",
     "/recipes/ui-mui/": "/construe/form/ui-mui/",
@@ -29,7 +61,8 @@ export default defineConfig({
     "/recipes/travel-booking/": "/construe/form/travel-booking/",
     "/playground/": "/construe/form/playground/",
     "/recipes/server-side-key/": "/construe/deploy/server-side-key/",
-    "/recipes/server-tanstack-start/": "/construe/deploy/server-tanstack-start/",
+    "/recipes/server-tanstack-start/":
+      "/construe/deploy/server-tanstack-start/",
     "/recipes/server-next/": "/construe/deploy/server-next/",
     "/recipes/server-hono/": "/construe/deploy/server-hono/",
     "/recipes/server-http-sidecar/": "/construe/deploy/server-http-sidecar/",
