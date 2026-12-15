@@ -10,6 +10,8 @@ Keeps the form values in a TanStack Form instance. The component is a drop-in fo
 pnpm add @construe/adapter-tanstack-form @tanstack/react-form @construe/engine @construe/form
 ```
 
+Requires TanStack Form 1.x (`@tanstack/react-form >=1.0.0`). 0.x is no longer supported.
+
 ## Usage
 
 ```tsx

@@ -14,16 +14,26 @@ import {
   useSubmission,
 } from "@construe/form";
 import type { IntentResolution } from "@construe/shared";
-import type { ReactFormApi } from "@tanstack/react-form";
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
 const EMPTY_VALUES: Record<string, unknown> = {};
 
-export type TanStackFormInstance = ReturnType<
-  typeof useForm<Record<string, unknown>>
-> &
-  ReactFormApi<Record<string, unknown>, undefined>;
+// Generic arguments are inferred from the options (validators are never passed),
+// so the instance type is derived from this factory instead of spelled out.
+function useBaseForm(
+  defaultValues: Record<string, unknown>,
+  onSubmit: (value: Record<string, unknown>) => Promise<void>
+) {
+  return useForm({
+    defaultValues,
+    onSubmit: async ({ value }) => {
+      await onSubmit(value);
+    },
+  });
+}
+
+export type TanStackFormInstance = ReturnType<typeof useBaseForm>;
 
 export interface UseTanStackConstrueFormOptions {
   labels?: Partial<ConstrueFormLabels> | undefined;
@@ -71,7 +81,7 @@ export function useTanStackConstrueForm(
     Promise.resolve()
   );
 
-  // Memoised: defaultValues must stay referentially stable across renders.
+  // Memoised so rules and the form see one stable seed per resolution.
   const seed = useMemo(
     () =>
       resolution !== null && model !== null
@@ -79,17 +89,10 @@ export function useTanStackConstrueForm(
         : EMPTY_VALUES,
     [resolution, model]
   );
-  const form = useForm<Record<string, unknown>>({
-    // Must be referentially stable: useForm re-applies defaultValues on every
-    // render, and a fresh {} would wipe the values on each store-driven re-render.
-    defaultValues: seed,
-    onSubmit: async ({ value }) => {
-      await submitRef.current(value);
-    },
-  });
+  const form = useBaseForm(seed, (value) => submitRef.current(value));
 
   const previousResolutionRef = useRef<IntentResolution | null>(null);
-  const formValues = form.useStore((s) => s.values);
+  const formValues = useStore(form.store, (s) => s.values);
   // Until the effect below has loaded the new resolution into the form, the
   // form still holds stale values; evaluate rules on the incoming ones to
   // avoid a one-frame flash of wrong fields.

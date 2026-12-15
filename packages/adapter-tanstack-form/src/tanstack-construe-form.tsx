@@ -6,7 +6,7 @@ import type {
   FieldOption,
 } from "@construe/form";
 import { FieldFrame, resolveLabels } from "@construe/form";
-import type { FieldApi, Validator } from "@tanstack/react-form";
+import type { AnyFieldApi } from "@tanstack/react-form";
 import type { ComponentType, ReactElement } from "react";
 import { useEffect, useId } from "react";
 import { useTanStackConstrueForm } from "./use-tanstack-construe-form.js";
@@ -37,14 +37,6 @@ export interface TanStackFieldComponentProps {
   required: boolean;
   value: unknown;
 }
-
-type AnyFieldApi = FieldApi<
-  Record<string, unknown>,
-  string,
-  Validator<unknown, unknown> | undefined,
-  Validator<Record<string, unknown>, unknown> | undefined,
-  unknown
->;
 
 function MultiselectInput({
   control: { errorId, id, invalid, labelId },
@@ -133,10 +125,9 @@ function FieldInput({
       <input
         {...inputA11y}
         onBlur={onBlur}
-        // NaN, not undefined: TanStack Form restores the default value of a field
-        // whose value is undefined, so an emptied input would snap back. The
-        // submit pipeline treats NaN as absent.
-        onChange={(e) => onChange(e.target.valueAsNumber)}
+        onChange={(e) =>
+          onChange(e.target.value === "" ? undefined : e.target.valueAsNumber)
+        }
         placeholder={fieldDef.placeholder}
         required={required}
         type="number"
