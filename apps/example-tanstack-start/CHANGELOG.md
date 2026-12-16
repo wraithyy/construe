@@ -1,5 +1,14 @@
 # @construe/example-tanstack-start
 
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [aaf2b5d]
+  - @construe/form@0.3.0
+  - @construe/adapter-tanstack-form@0.2.1
+  - @construe/client@0.2.0
+
 ## 0.0.3
 
 ### Patch Changes

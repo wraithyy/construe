@@ -1,5 +1,12 @@
 # @construe/adapter-react-hook-form
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [aaf2b5d]
+  - @construe/form@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
