@@ -39,7 +39,9 @@ jobs:
       - name: Create Release PR or Publish
         uses: changesets/action@v1
         with:
-          publish: pnpm changeset publish --provenance
+          # Provenance is requested through NPM_CONFIG_PROVENANCE below;
+          # `changeset publish` has no --provenance flag and exits on it.
+          publish: pnpm changeset publish
           title: "chore: release packages"
           commit: "chore: release packages"
         env:
