@@ -45,7 +45,11 @@ Users describe what they need in plain language. Construe resolves that intent i
 - **Provider-agnostic** — OpenAI (and OpenAI-compatible endpoints such as xAI Grok or a local LM Studio server), Anthropic, Google, Ollama, or your own.
 - **Confidence tier routing** — escalate from cheap to premium models only when needed; same primitive in both products.
 - **Whitelist safety for queries** — every filter field, operator, and value is validated against the declared model before reaching any applier. Invalid clauses are dropped, never executed.
-- **Conditional rules DSL** — `when("injured", true).require("severity")`.
+- **Conditional rules DSL** — `when("injured", true).require("severity")`, `when("type").notIn(["car", "van"]).hide("plate")`.
+- **Extras** — ask the model for a hint text or a routing value in the same call: `extras: [{ id: "route", type: "enum", options: [...] }]` → `resolution.extras`.
+- **Live suggestions** — while the user types, a cheap model says which form the text matches and what is still missing.
+- **Trusted server context** — add the signed-in user's profile on the server; it reaches the model in its own prompt section, separate from untrusted client input.
+- **Not only React** — `@construe/form-core` gives the same form logic to plain TypeScript, Angular, Vue, Solid and Svelte.
 - **Debug panel** — inspect model selection, confidence, field relevance, applied rules, and raw prompts.
 
 ## Packages
@@ -53,7 +57,9 @@ Users describe what they need in plain language. Construe resolves that intent i
 | Package | Description |
 |---------|-------------|
 | `@construe/engine` | Core kernel: `createConstrueForm`, `defineModel`, `when`, `rules`, `ModelRegistry` — shared by both products |
-| `@construe/form` | **Construe Form**: `<ConstrueForm />`, `useConstrueForm` (`resolve`, `refine`), `FormModel`, built-in React renderers |
+| `@construe/form` | **Construe Form** for React: `<ConstrueForm />`, `useConstrueForm` (`resolve`, `refine`), `FormModel`, built-in renderers |
+| `@construe/form-core` | Construe Form without React: `createFormController` for plain TypeScript, Angular, Vue, Solid, Svelte. The React package is built on it |
+| `@construe/suggest` | Live suggestions while the user types: `createConstrueSuggest` (which form matches, which fields are still missing) |
 | `@construe/query` | **Construe Query**: `createConstrueQuery`, `applyToArray`, `toPredicate`, `toSorter`, `toSQL`, `validateQuerySpec` |
 | `@construe/adapter-tanstack-form` | TanStack Form adapter — `TanStackConstrueForm`, `useTanStackConstrueForm` |
 | `@construe/adapter-react-hook-form` | React Hook Form adapter — `RHFConstrueForm`, `useRHFConstrueForm` |
@@ -63,8 +69,8 @@ Users describe what they need in plain language. Construe resolves that intent i
 | `@construe/provider-ollama` | Ollama — model required, runs locally |
 | `@construe/provider-vercel` | Vercel AI SDK adapter (supports 20+ LLM providers) |
 | `@construe/debug-ui` | `<ConstrueFormDebugPanel />` — inspects a resolution |
-| `@construe/server` | Web Fetch API route handler — `createConstrueFormRoute` for Next.js, Hono, Cloudflare Workers |
-| `@construe/client` | Client-side engine — `createClientConstrueForm` POSTs to a server endpoint; keeps API keys server-side |
+| `@construe/server` | Web Fetch API route handlers — `createConstrueFormRoute`, `createConstrueSuggestRoute`, `createConstrueQueryRoute` for Next.js, Hono, Cloudflare Workers; handler factories for TanStack Start server functions |
+| `@construe/client` | Client-side engines — `createClientConstrueForm` and `createClientConstrueSuggest` POST to a server endpoint; keep API keys server-side |
 | `@construe/server-http` | Standalone HTTP sidecar — for Spring/Java/.NET/Go backends |
 | `@construe/test` | `mockProvider` / `mockErrorProvider` for testing |
 | `@construe/shared` | Shared types and `ConstrueFormError` (with its `code`) |
@@ -300,6 +306,65 @@ rules: [
 ```
 
 Available effects: `hide` · `show` · `require` · `unrequire`
+
+Conditions: `when(field, value)` for equality, and `when(field).in([...])`,
+`.notIn([...])`, `.is(value)`. `notIn` is true for an empty value, so "show the
+plate only for cars and vans" is one rule:
+`when("type").notIn(["car", "van"]).hide("plate")`. When a controller field is
+hidden, the fields its `hide` rules target stay hidden too.
+
+## Extras and live suggestions
+
+```ts
+// server
+const engine = createConstrueForm({
+  provider,
+  models,
+  extras: [
+    { id: "hint", instruction: "One sentence telling the user what you prefilled." },
+    { id: "route", type: "enum", options: ["sales", "support"], instruction: "Which team handles this." },
+  ],
+});
+// resolution.extras -> { hint: "...", route: "support" }
+
+const suggester = createConstrueSuggest({ provider: cheapProvider, models });
+export const POST = createConstrueSuggestRoute(suggester, { authorize });
+```
+
+```tsx
+// browser
+const suggest = createClientConstrueSuggest({ endpoint: "/api/suggest" });
+<ConstrueForm engine={client} suggest={suggest} hintExtra="hint" />
+```
+
+Text extras are model output: render them as text only, and use an `enum` extra
+for anything your code branches on. The suggest route runs on every typing pause,
+so put it behind `authorize` with rate limiting.
+
+## Without React
+
+`@construe/form-core` holds the form logic as one controller. Subscribe and
+render with whatever you use.
+
+```ts
+import { createClientConstrueForm } from "@construe/client";
+import { createFormController } from "@construe/form-core";
+
+const form = createFormController(
+  createClientConstrueForm({ endpoint: "/api/intent", models }),
+  { onSubmit: (values) => save(values) }
+);
+
+form.subscribe((state) => render(state)); // new snapshot on every change
+
+await form.resolve("Report a car accident that happened yesterday");
+form.updateValue("date", "2026-01-09");
+await form.submit();
+```
+
+The docs have complete, compiled examples for plain DOM, Angular (signals and
+Reactive Forms), Vue, Solid and Svelte. Render every string from the state as
+text, never as HTML.
 
 ## Debug panel
 

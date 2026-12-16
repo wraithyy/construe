@@ -90,3 +90,323 @@ to the fields you declared. Add tenant and row-level predicates on the server
 yourself; a spec never carries them. Where you can, resolve and execute in one
 server call so the spec does not leave the server at all.
 :::
+
+## Any framework
+
+`@construe/query` has no UI dependency, so the browser side is the same in every
+framework: post the prompt, validate the spec, apply it. This small store does the
+request part once. A newer prompt aborts the older request, and a reply that was
+superseded never reaches the state.
+
+```typescript
+// query-box.ts
+import {
+  validateQuerySpec,
+  type QueryModel,
+  type QuerySpec,
+} from "@construe/query";
+
+export interface Order {
+  customer: string;
+  id: string;
+  status: "open" | "paid" | "cancelled";
+  total: number;
+}
+
+// Plain data: share this module with the server that resolves the query.
+export const ordersModel: QueryModel = {
+  id: "orders",
+  label: "Orders",
+  description: "Customer orders",
+  useCases: ["filter and sort orders by customer, status and total"],
+  rules: [],
+  fields: [
+    { id: "customer", type: "string", description: "Customer name" },
+    {
+      id: "status",
+      type: "enum",
+      enumValues: ["open", "paid", "cancelled"],
+      description: "Order status",
+    },
+    { id: "total", type: "number", description: "Order total in EUR" },
+  ],
+};
+
+export interface QueryState {
+  error: string | null;
+  pending: boolean;
+  /** The validated spec of the last query; null before the first one. */
+  spec: QuerySpec | null;
+}
+
+export const NO_QUERY: QueryState = { error: null, pending: false, spec: null };
+
+/** Prompt in, validated spec out. A newer prompt aborts the older request. */
+export function createQueryBox(onChange: (state: QueryState) => void) {
+  let call: AbortController | null = null;
+  let state = NO_QUERY;
+  const emit = (next: QueryState): void => {
+    state = next;
+    onChange(state);
+  };
+
+  return {
+    async run(prompt: string): Promise<void> {
+      call?.abort();
+      const current = new AbortController();
+      call = current;
+      emit({ ...state, error: null, pending: true });
+      try {
+        const response = await fetch("/api/query", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ prompt }),
+          signal: current.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`query failed: ${response.status}`);
+        }
+        const body: { modelId?: unknown; spec?: unknown } =
+          await response.json();
+        if (body.modelId !== ordersModel.id) {
+          throw new Error("unknown query model");
+        }
+        // Re-validate: only whitelisted fields and operators survive.
+        const spec = validateQuerySpec(body.spec, ordersModel);
+        if (call === current) {
+          emit({ error: null, pending: false, spec });
+        }
+      } catch {
+        // A superseded or destroyed call must not touch the state.
+        if (call === current) {
+          emit({ ...state, error: "The search failed. Try again.", pending: false });
+        }
+      }
+    },
+
+    destroy(): void {
+      call?.abort();
+      call = null;
+    },
+  };
+}
+```
+
+The store keeps the spec, not the rows. Derive the rows from the spec and your
+data, so the list also updates when the data changes. `spec.dropped` is set when
+the whitelist removed a clause: tell the user, because the result is then broader
+than what they asked for.
+
+### Plain DOM
+
+```typescript
+// mount-order-search.ts
+import { applyToArray } from "@construe/query";
+import { createQueryBox, type Order } from "./query-box";
+
+export function mountOrderSearch(
+  input: HTMLInputElement,
+  list: HTMLUListElement,
+  notice: HTMLElement,
+  orders: Order[]
+): () => void {
+  const box = createQueryBox((state) => {
+    const rows = state.spec ? applyToArray(orders, state.spec) : orders;
+    list.setAttribute("aria-busy", String(state.pending));
+    list.replaceChildren(
+      ...rows.map((order) => {
+        const item = document.createElement("li");
+        item.textContent = `${order.customer}: ${order.total}`;
+        return item;
+      })
+    );
+    notice.textContent =
+      state.error ??
+      (state.spec?.dropped ? "Part of the request could not be applied." : "");
+  });
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === "Enter") {
+      void box.run(input.value);
+    }
+  };
+  input.addEventListener("keydown", onKey);
+  return () => {
+    input.removeEventListener("keydown", onKey);
+    box.destroy();
+  };
+}
+```
+
+### Angular
+
+```typescript
+// order-search.component.ts
+import { Component, DestroyRef, computed, inject, input, signal } from "@angular/core";
+import { applyToArray } from "@construe/query";
+import { NO_QUERY, createQueryBox, type Order } from "./query-box";
+
+@Component({
+  selector: "app-order-search",
+  standalone: true,
+  template: `
+    <input #query type="search" (keydown.enter)="box.run(query.value)" />
+    @if (state().error; as error) { <p role="alert">{{ error }}</p> }
+    @if (state().spec?.dropped) { <p>Part of the request could not be applied.</p> }
+    <ul [attr.aria-busy]="state().pending">
+      @for (order of rows(); track order.id) {
+        <li>{{ order.customer }}: {{ order.total }}</li>
+      }
+    </ul>
+  `,
+})
+export class OrderSearchComponent {
+  readonly orders = input.required<Order[]>();
+
+  protected readonly state = signal(NO_QUERY);
+  protected readonly box = createQueryBox((next) => this.state.set(next));
+  /** Recomputed when either the spec or the data changes. */
+  protected readonly rows = computed(() => {
+    const spec = this.state().spec;
+    return spec ? applyToArray(this.orders(), spec) : this.orders();
+  });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.box.destroy());
+  }
+}
+```
+
+### Vue
+
+```typescript
+// useOrderSearch.ts
+import { computed, onScopeDispose, shallowRef, type Ref } from "vue";
+import { applyToArray } from "@construe/query";
+import { NO_QUERY, createQueryBox, type Order } from "./query-box";
+
+export function useOrderSearch(orders: Ref<Order[]>) {
+  const state = shallowRef(NO_QUERY);
+  const box = createQueryBox((next) => {
+    state.value = next;
+  });
+  const rows = computed(() =>
+    state.value.spec ? applyToArray(orders.value, state.value.spec) : orders.value
+  );
+  onScopeDispose(() => box.destroy());
+  return { rows, state, run: box.run };
+}
+```
+
+### Solid
+
+```tsx
+// OrderSearch.tsx
+import { For, Show, createMemo, createSignal, onCleanup } from "solid-js";
+import { applyToArray } from "@construe/query";
+import { NO_QUERY, createQueryBox, type Order } from "./query-box";
+
+export function OrderSearch(props: { orders: Order[] }) {
+  const [state, setState] = createSignal(NO_QUERY);
+  const box = createQueryBox((next) => setState(next));
+  onCleanup(() => box.destroy());
+
+  const rows = createMemo(() => {
+    const spec = state().spec;
+    return spec ? applyToArray(props.orders, spec) : props.orders;
+  });
+
+  return (
+    <>
+      <input
+        type="search"
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            void box.run(event.currentTarget.value);
+          }
+        }}
+      />
+      <Show when={state().error}>{(error) => <p role="alert">{error()}</p>}</Show>
+      <ul aria-busy={state().pending}>
+        <For each={rows()}>
+          {(order) => (
+            <li>
+              {order.customer}: {order.total}
+            </li>
+          )}
+        </For>
+      </ul>
+    </>
+  );
+}
+```
+
+### Svelte
+
+```typescript
+// order-search-store.ts
+import { derived, writable, type Readable } from "svelte/store";
+import { applyToArray } from "@construe/query";
+import { NO_QUERY, createQueryBox, type Order } from "./query-box";
+
+// In the component: {#each $rows as order (order.id)} and onDestroy(destroy).
+export function orderSearch(orders: Readable<Order[]>) {
+  const state = writable(NO_QUERY);
+  const box = createQueryBox((next) => state.set(next));
+  const rows = derived([state, orders], ([$state, $orders]) =>
+    $state.spec ? applyToArray($orders, $state.spec) : $orders
+  );
+  return {
+    destroy: box.destroy,
+    rows,
+    run: box.run,
+    state: { subscribe: state.subscribe },
+  };
+}
+```
+
+### React
+
+```tsx
+// OrderSearch.tsx
+import { useEffect, useMemo, useState } from "react";
+import { applyToArray } from "@construe/query";
+import { NO_QUERY, createQueryBox, type Order } from "./query-box";
+
+export function OrderSearch({ orders }: { orders: Order[] }) {
+  const [state, setState] = useState(NO_QUERY);
+  // Created once; the state setter is stable.
+  const [box] = useState(() => createQueryBox(setState));
+  useEffect(() => () => box.destroy(), [box]);
+
+  const rows = useMemo(
+    () => (state.spec ? applyToArray(orders, state.spec) : orders),
+    [orders, state.spec]
+  );
+
+  return (
+    <>
+      <input
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            void box.run(event.currentTarget.value);
+          }
+        }}
+        type="search"
+      />
+      {state.error ? <p role="alert">{state.error}</p> : null}
+      {state.spec?.dropped ? <p>Part of the request could not be applied.</p> : null}
+      <ul aria-busy={state.pending}>
+        {rows.map((order) => (
+          <li key={order.id}>
+            {order.customer}: {order.total}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+```
+
+To drive a data grid instead of a list, see the
+[TanStack Table recipe](/query/appliers/to-tanstack-table/). For forms outside React see
+[Without React](/form/headless/).

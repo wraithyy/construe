@@ -34,7 +34,8 @@ apps/
 
 packages/ (@construe/* scope)
   engine/           # Kernel: model registry, provider interface, parser, rule engine
-  form/             # Construe Form: <ConstrueForm />, hooks, React renderer
+  form-core/        # Framework-independent form logic: createFormController, validation, labels (no React)
+  form/             # Construe Form: <ConstrueForm />, hooks, React renderer (built on form-core)
   query/            # Construe Query: intent→query spec (reuses engine); ships toPredicate, toSorter, applyToArray, toSQL, validateQuerySpec. TanStack Table and AG Grid appliers are docs recipes
   suggest/          # Live "suggest while typing" mode: one cheap provider, no tier escalation (reuses engine)
   adapter-tanstack-form/  # TanStack Form integration

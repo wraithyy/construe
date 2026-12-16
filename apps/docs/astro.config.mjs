@@ -123,6 +123,7 @@ export default defineConfig({
             { label: "Overview", link: "/form/overview/" },
             { label: "Conditional rules", link: "/form/rules/" },
             { label: "Live suggestions", link: "/form/suggestions/" },
+            { label: "Without React", link: "/form/headless/" },
             {
               label: "Form adapters",
               items: [

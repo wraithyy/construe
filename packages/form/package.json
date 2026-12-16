@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@construe/engine": "workspace:*",
+    "@construe/form-core": "workspace:*",
     "@construe/shared": "workspace:*"
   },
   "devDependencies": {

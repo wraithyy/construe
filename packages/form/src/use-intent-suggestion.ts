@@ -1,5 +1,10 @@
+import {
+  createSuggestionWatcher,
+  NO_SUGGESTION,
+  type SuggestionWatcher,
+} from "@construe/form-core";
 import type { ConstrueSuggestEngine, IntentSuggestion } from "@construe/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface UseIntentSuggestionOptions {
   /** Quiet time after the last keystroke before asking. Default 500. */
@@ -13,8 +18,6 @@ export interface UseIntentSuggestionReturn {
   suggestion: IntentSuggestion | null;
 }
 
-const IDLE: UseIntentSuggestionReturn = { pending: false, suggestion: null };
-
 /**
  * Asks a suggest engine for advice once the user pauses typing. Every call
  * costs tokens, so typing again cancels both the timer and the request.
@@ -27,34 +30,40 @@ export function useIntentSuggestion(
   text: string,
   options?: UseIntentSuggestionOptions
 ): UseIntentSuggestionReturn {
-  const [state, setState] = useState(IDLE);
-  const trimmed = text.trim();
-  const debounceMs = options?.debounceMs ?? 500;
-  const minLength = options?.minLength ?? 10;
+  const [state, setState] = useState<UseIntentSuggestionReturn>(NO_SUGGESTION);
+  const watcher = useRef<SuggestionWatcher | null>(null);
+  const latestText = useRef(text);
+  latestText.current = text;
+  const latestState = useRef(state);
+  latestState.current = state;
+  const debounceMs = options?.debounceMs;
+  const minLength = options?.minLength;
 
+  // The debounce, abort and stale-reply rules live in the shared watcher.
   useEffect(() => {
-    if (!engine || trimmed.length < minLength) {
-      // Same reference, so React skips the re-render on every short keystroke.
-      setState(IDLE);
+    if (!engine) {
+      // Same reference, so React skips the re-render.
+      setState(NO_SUGGESTION);
       return;
     }
-    const controller = new AbortController();
-    const { signal } = controller;
-    // Keeps the old suggestion visible while the new one loads (no flicker).
-    const settle = (suggestion: IntentSuggestion | null) => {
-      if (!signal.aborted) {
-        setState({ pending: false, suggestion });
-      }
-    };
-    const timer = setTimeout(() => {
-      setState((prev) => ({ ...prev, pending: true }));
-      engine.suggest(trimmed, { signal }).then(settle, () => settle(null));
-    }, debounceMs);
+    // Seeded with what is on screen, so a replaced watcher can still clear it.
+    const created = createSuggestionWatcher(
+      engine,
+      { debounceMs, minLength },
+      setState,
+      latestState.current
+    );
+    watcher.current = created;
+    created.setText(latestText.current);
     return () => {
-      clearTimeout(timer);
-      controller.abort();
+      watcher.current = null;
+      created.destroy();
     };
-  }, [engine, trimmed, debounceMs, minLength]);
+  }, [engine, debounceMs, minLength]);
+
+  useEffect(() => {
+    watcher.current?.setText(text);
+  }, [text]);
 
   return state;
 }

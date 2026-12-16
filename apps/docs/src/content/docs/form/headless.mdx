@@ -1,0 +1,865 @@
+---
+title: Without React (form-core)
+description: Use Construe Form from plain TypeScript, Angular, Vue, Solid, Svelte or any other UI stack through the framework-independent form controller.
+---
+
+`@construe/form` is the React renderer. Everything underneath it does not need
+React: the engine, the HTTP client, the rules, the validation and the suggester
+are plain TypeScript. `@construe/form-core` packages the form logic as one
+controller object that you subscribe to and render with whatever you use. The
+React hooks are bindings of the same controller, so both behave the same way.
+
+```bash
+pnpm add @construe/form-core @construe/client
+```
+
+The server side is unchanged: the browser still talks to the route described in
+[Server-side deployment](/deploy/server-side/).
+
+## The controller
+
+```typescript
+import { createClientConstrueForm } from '@construe/client'
+import { createFormController } from '@construe/form-core'
+
+const engine = createClientConstrueForm({ endpoint: '/api/intent', models })
+
+const form = createFormController(engine, {
+  onSubmit: (values) => save(values),
+})
+
+const unsubscribe = form.subscribe((state) => render(state))
+
+await form.resolve('Report a car accident that happened yesterday')
+form.updateValue('date', '2026-01-09')
+await form.submit()
+```
+
+`form.getState()` returns a snapshot that is never mutated; every change
+produces a new object. That fits signals, stores and change detection that
+compare by reference. `hiddenFields`, `requiredFields` and `visibleFields` keep
+their identity while the model and the values are unchanged.
+
+### State
+
+| State | Meaning |
+|---|---|
+| `status` | `"idle"`, `"loading"`, `"resolved"` or `"error"` |
+| `model` | The form the engine picked, or `null` |
+| `values` | Current values, keyed by field id. Only declared fields. |
+| `visibleFields` | The model's fields minus the hidden ones, in declared order |
+| `hiddenFields`, `requiredFields` | Result of the [rules](/form/rules/) for the current values |
+| `fieldErrors`, `formErrors`, `submitError` | Validation and submit errors |
+| `isSubmitting` | A submit is in flight |
+| `error` | Why the last resolve failed (at most 200 characters) |
+| `resolution` | The resolution, with `values` narrowed to declared fields, and [`extras`](/engine/extras/) |
+| `suggestion` | Latest [live suggestion](/form/suggestions/), with the `suggest` option |
+
+### Methods
+
+| Method | What it does |
+|---|---|
+| `resolve(prompt, options?)` | Resolves a prompt into a form. A newer call aborts the older one. |
+| `refine(prompt, options?)` | Follow-up prompt: keeps untouched fields when the same form comes back. Behaves like `resolve` while nothing is resolved. |
+| `updateValue(id, value)`, `setValues(values)` | Edits values; rules are re-evaluated. Writes that change nothing do not notify. |
+| `submit()` | Validates (required fields, rules, the model `schema`), strips hidden fields, calls `onSubmit` |
+| `clearFieldError(id)`, `reset()` | Housekeeping. `reset` aborts in-flight work and returns to `"idle"`. |
+| `setIntentText(text)` | Feeds the text being typed to the live suggester (debounced) |
+| `subscribe(listener)` | Calls `listener(state)` after every change; returns the unsubscribe function |
+| `destroy()` | Aborts in-flight requests and drops listeners. The controller is dead afterwards. |
+| `labels` | The resolved UI strings |
+
+### Options
+
+| Option | Purpose |
+|---|---|
+| `onSubmit(values)` | Receives validated values with hidden fields stripped |
+| `onSubmitError(error)` | Receives the real error when `onSubmit` rejects; the state only gets a generic message |
+| `labels` | Overrides for UI strings (localisation) |
+| `getCurrentValues()` | When another form library owns the values: what `refine` sends and merges over. Narrowed to declared fields. |
+| `suggest` | A suggest engine; enables `setIntentText` and `state.suggestion` |
+| `suggestDebounceMs`, `suggestMinLength` | Defaults 500 ms and 10 characters |
+
+A failed resolve, a failed validation and a rejected `onSubmit` all end up in the
+state. None of the methods rejects, so you can call them from event handlers
+without a `catch`.
+
+## Rules for every integration
+
+React escapes text for you. In other stacks the same guarantees depend on how you
+render, so keep to these:
+
+1. **Render every string as text.** That covers values, `error`, `fieldErrors`,
+   `formErrors`, extras and suggestions: use `textContent`, `{{ }}`, `{text}`.
+   Never `innerHTML`, `[innerHTML]`, `v-html`, `{@html}` or a trusted-HTML bypass.
+   Values and [extras](/engine/extras/) are model output.
+2. **Do not put values or extras into `href`, `src`, `style` or event attributes.**
+3. **Read `state.values`, `state.visibleFields` and `state.model`.** They are
+   narrowed to the fields you declared.
+4. **Give every model a `schema`.** The controller does not check that a value
+   has the type its field declares; the schema does, on submit.
+5. **Validate again on the server.** Hidden and required fields are computed in
+   the browser from the current values. They are a usability feature, not a
+   control.
+6. **Return only what the user sees from `getCurrentValues`.** It is sent to the
+   server as context for a follow-up prompt.
+7. **Call `destroy()` when the view goes away, and `reset()` when the user
+   changes** (logout, account switch), so one user's form does not stay on screen
+   for the next.
+8. **Do not write back unconditionally from a subscriber.** `updateValue` and
+   `setValues` ignore writes that change nothing, which keeps two-way sync from
+   looping, but a subscriber that always writes a new value will loop.
+
+## Shared setup
+
+The examples below share one model file and one factory. All of them were
+compiled against the published types: the TypeScript ones with `tsc --strict`,
+the Angular component with the Angular compiler and `strictTemplates`. The Vue
+and Svelte markup shown in prose is not compiled.
+
+```typescript
+// models.ts
+import { when } from "@construe/engine";
+import type { FormModel } from "@construe/form-core";
+
+export const models: FormModel[] = [
+  {
+    id: "accidentReport",
+    label: "Accident report",
+    description: "Report a vehicle accident",
+    useCases: ["car accident", "collision", "vehicle damage"],
+    fields: [
+      { id: "date", label: "Date", type: "date", required: true },
+      { id: "injured", label: "Anyone injured?", type: "boolean" },
+      {
+        id: "severity",
+        label: "Severity",
+        type: "select",
+        options: [
+          { label: "Minor", value: "minor" },
+          { label: "Serious", value: "serious" },
+        ],
+      },
+      { id: "description", label: "What happened", type: "textarea" },
+    ],
+    rules: [
+      when("injured").notIn([true]).hide("severity"),
+      when("injured", true).require("severity"),
+    ],
+  },
+];
+```
+
+```typescript
+// smart-form.ts
+// Shared by every example: one engine, one controller factory.
+import { createClientConstrueForm } from "@construe/client";
+import { createFormController } from "@construe/form-core";
+import { models } from "./models";
+
+export const engine = createClientConstrueForm({
+  endpoint: "/api/intent",
+  models,
+});
+
+export function createSmartForm(
+  onSubmit: (values: Record<string, unknown>) => void | Promise<void>
+) {
+  return createFormController(engine, { onSubmit });
+}
+```
+
+## Plain TypeScript and the DOM
+
+A complete form without any framework.
+
+```typescript
+import { createClientConstrueForm } from "@construe/client";
+import {
+  createFormController,
+  type FieldDefinition,
+  type FormState,
+} from "@construe/form-core";
+import { models } from "./models";
+
+const engine = createClientConstrueForm({ endpoint: "/api/intent", models });
+const form = createFormController(engine, {
+  onSubmit: async (values) => {
+    await fetch("/api/claims", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(values),
+    });
+  },
+});
+
+const prompt = document.querySelector<HTMLTextAreaElement>("#prompt");
+const root = document.querySelector<HTMLFormElement>("#form");
+if (!(prompt && root)) {
+  throw new Error("Missing #prompt or #form");
+}
+mount(prompt, root);
+
+function control(field: FieldDefinition, state: FormState): HTMLElement {
+  const value = state.values[field.id];
+  if (field.type === "select") {
+    const select = document.createElement("select");
+    for (const option of field.options ?? []) {
+      select.add(new Option(option.label, option.value));
+    }
+    select.value = typeof value === "string" ? value : "";
+    select.addEventListener("change", () =>
+      form.updateValue(field.id, select.value)
+    );
+    return select;
+  }
+  const input = document.createElement("input");
+  if (field.type === "boolean") {
+    input.type = "checkbox";
+    input.checked = value === true;
+    input.addEventListener("change", () =>
+      form.updateValue(field.id, input.checked)
+    );
+    return input;
+  }
+  input.type = field.type === "number" ? "number" : "text";
+  input.value = value === undefined ? "" : String(value);
+  // "change", not "input": the form is re-rendered on every state change.
+  input.addEventListener("change", () =>
+    form.updateValue(
+      field.id,
+      field.type === "number" ? input.valueAsNumber : input.value
+    )
+  );
+  return input;
+}
+
+function render(root: HTMLFormElement, state: FormState): void {
+  root.replaceChildren();
+  if (state.status === "loading") {
+    root.textContent = form.labels.loading;
+    return;
+  }
+  if (state.status === "error") {
+    root.textContent = state.error;
+    return;
+  }
+  for (const field of state.visibleFields) {
+    const label = document.createElement("label");
+    // textContent, never innerHTML: values and labels are plain text.
+    label.textContent = state.requiredFields.has(field.id)
+      ? `${field.label} *`
+      : field.label;
+    label.append(control(field, state));
+    const error = state.fieldErrors[field.id];
+    if (error) {
+      const message = document.createElement("small");
+      message.textContent = error;
+      label.append(message);
+    }
+    root.append(label);
+  }
+  if (state.model) {
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.disabled = state.isSubmitting;
+    submit.textContent = state.isSubmitting
+      ? form.labels.submitting
+      : form.labels.submit;
+    root.append(submit);
+  }
+}
+
+function mount(prompt: HTMLTextAreaElement, root: HTMLFormElement): void {
+  form.subscribe((state) => render(root, state));
+  root.addEventListener("submit", (event) => {
+    event.preventDefault();
+    form.submit();
+  });
+  prompt.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      form.refine(prompt.value);
+    }
+  });
+}
+```
+
+## Angular
+
+A service owns the controller and exposes the state as a signal.
+
+```typescript
+// smart-form.service.ts
+import { DestroyRef, Injectable, computed, inject, signal } from "@angular/core";
+import type { FormState } from "@construe/form-core";
+import { createSmartForm } from "./smart-form";
+
+@Injectable()
+export class SmartFormService {
+  private readonly form = createSmartForm((values) => this.save(values));
+
+  /** New immutable snapshot on every change, so signals pick it up. */
+  readonly state = signal<FormState>(this.form.getState());
+  readonly fields = computed(() => this.state().visibleFields);
+  readonly labels = this.form.labels;
+
+  constructor() {
+    const unsubscribe = this.form.subscribe((next) => this.state.set(next));
+    inject(DestroyRef).onDestroy(() => {
+      unsubscribe();
+      this.form.destroy();
+    });
+  }
+
+  describe(prompt: string): Promise<void> {
+    return this.form.refine(prompt);
+  }
+
+  update(fieldId: string, value: unknown): void {
+    this.form.clearFieldError(fieldId);
+    this.form.updateValue(fieldId, value);
+  }
+
+  submit(): Promise<void> {
+    return this.form.submit();
+  }
+
+  isRequired(fieldId: string): boolean {
+    return this.state().requiredFields.has(fieldId);
+  }
+
+  private async save(values: Record<string, unknown>): Promise<void> {
+    await fetch("/api/claims", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(values),
+    });
+  }
+}
+```
+
+```typescript
+// smart-form.component.ts
+import { Component, inject } from "@angular/core";
+import { SmartFormService } from "./smart-form.service";
+
+@Component({
+  selector: "app-smart-form",
+  standalone: true,
+  providers: [SmartFormService],
+  template: `
+    <textarea #prompt (keydown.enter)="$event.preventDefault(); form.describe(prompt.value)"></textarea>
+
+    @switch (form.state().status) {
+      @case ("loading") { <p>{{ form.labels.loading }}</p> }
+      @case ("error") { <p role="alert">{{ form.state().error }}</p> }
+      @case ("resolved") {
+        <form (submit)="$event.preventDefault(); form.submit()">
+          @for (field of form.fields(); track field.id) {
+            <label>
+              {{ field.label }}{{ form.isRequired(field.id) ? " *" : "" }}
+              @switch (field.type) {
+                @case ("boolean") {
+                  <input type="checkbox"
+                    [checked]="form.state().values[field.id] === true"
+                    (change)="form.update(field.id, $any($event.target).checked)" />
+                }
+                @case ("select") {
+                  <select [value]="form.state().values[field.id] ?? ''"
+                    (change)="form.update(field.id, $any($event.target).value)">
+                    <option value="">{{ form.labels.selectPlaceholder }}</option>
+                    @for (option of field.options ?? []; track option.value) {
+                      <option [value]="option.value">{{ option.label }}</option>
+                    }
+                  </select>
+                }
+                @default {
+                  <input [type]="field.type === 'date' ? 'date' : 'text'"
+                    [value]="form.state().values[field.id] ?? ''"
+                    (input)="form.update(field.id, $any($event.target).value)" />
+                }
+              }
+              @if (form.state().fieldErrors[field.id]; as message) {
+                <small role="alert">{{ message }}</small>
+              }
+            </label>
+          }
+          <button type="submit" [disabled]="form.state().isSubmitting">
+            {{ form.state().isSubmitting ? form.labels.submitting : form.labels.submit }}
+          </button>
+        </form>
+      }
+    }
+  `,
+})
+export class SmartFormComponent {
+  protected readonly form = inject(SmartFormService);
+}
+```
+
+Interpolation (`{{ }}`) and property binding (`[value]`) write text, which is
+what rule 1 asks for.
+
+### Angular Reactive Forms as the source of truth
+
+When Reactive Forms owns the values, seed the `FormGroup` once per resolution,
+push edits back with `setValues` so the rules stay live, and hand the controller
+the current values for follow-up prompts.
+
+```typescript
+// Angular Reactive Forms as the source of truth for values.
+import { DestroyRef, Injectable, inject } from "@angular/core";
+import { FormControl, FormGroup } from "@angular/forms";
+import { createClientConstrueForm } from "@construe/client";
+import { createFormController } from "@construe/form-core";
+import { models } from "./models";
+
+@Injectable()
+export class ReactiveSmartForm {
+  /** Rebuilt for each resolved model. */
+  group = new FormGroup<Record<string, FormControl<unknown>>>({});
+
+  private seeded: unknown = null;
+  private readonly form = createFormController(
+    createClientConstrueForm({ endpoint: "/api/intent", models }),
+    {
+      // What the user sees right now; refine sends and merges over it.
+      getCurrentValues: () => this.group.getRawValue(),
+      onSubmit: (values) => console.log(values),
+    }
+  );
+
+  constructor() {
+    const unsubscribe = this.form.subscribe((state) => {
+      // Seed once per resolution, not on every keystroke.
+      if (state.status === "resolved" && state.resolution !== this.seeded) {
+        this.seeded = state.resolution;
+        const controls: Record<string, FormControl<unknown>> = {};
+        for (const field of state.model?.fields ?? []) {
+          controls[field.id] = new FormControl(state.values[field.id] ?? null);
+        }
+        this.group = new FormGroup(controls);
+        // Keep the controller's rules live as the user edits.
+        this.group.valueChanges.subscribe((values) =>
+          this.form.setValues(values)
+        );
+      }
+    });
+    inject(DestroyRef).onDestroy(() => {
+      unsubscribe();
+      this.form.destroy();
+    });
+  }
+
+  readonly state = () => this.form.getState();
+  readonly describe = (prompt: string) => this.form.refine(prompt);
+  readonly submit = () => this.form.submit();
+}
+```
+
+Render the controls from `state().visibleFields` and bind each to
+`group.controls[field.id]`. For submit, either let the controller validate
+(`submit()`) or run `validateSubmission` from this package against
+`group.getRawValue()`.
+
+## Vue
+
+```typescript
+// useSmartForm.ts
+import { onScopeDispose, shallowRef, type ShallowRef } from "vue";
+import type { FormController, FormState } from "@construe/form-core";
+import { createSmartForm } from "./smart-form";
+
+export function useSmartForm(
+  onSubmit: (values: Record<string, unknown>) => void | Promise<void>
+): { form: FormController; state: Readonly<ShallowRef<FormState>> } {
+  const form = createSmartForm(onSubmit);
+  // shallowRef: snapshots are replaced, never mutated.
+  const state = shallowRef(form.getState());
+  const unsubscribe = form.subscribe((next) => {
+    state.value = next;
+  });
+  onScopeDispose(() => {
+    unsubscribe();
+    form.destroy();
+  });
+  return { form, state };
+}
+```
+
+In the template, loop over `state.visibleFields`, bind `:value="state.values[field.id]"`
+and call `form.updateValue(field.id, $event.target.value)` on change. Use
+`{{ }}` for text.
+
+## Solid
+
+```tsx
+import { For, Match, Show, Switch, createSignal, onCleanup } from "solid-js";
+import { createSmartForm } from "./smart-form";
+
+export function SmartForm(props: {
+  onSubmit: (values: Record<string, unknown>) => void;
+}) {
+  const form = createSmartForm((values) => props.onSubmit(values));
+  const [state, setState] = createSignal(form.getState());
+  const unsubscribe = form.subscribe(setState);
+  onCleanup(() => {
+    unsubscribe();
+    form.destroy();
+  });
+
+  let prompt!: HTMLTextAreaElement;
+
+  return (
+    <>
+      <textarea
+        ref={prompt}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            form.refine(prompt.value);
+          }
+        }}
+      />
+      <Switch>
+        <Match when={state().status === "loading"}>
+          <p>{form.labels.loading}</p>
+        </Match>
+        <Match when={state().status === "error"}>
+          <p role="alert">{state().error}</p>
+        </Match>
+        <Match when={state().status === "resolved"}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              form.submit();
+            }}
+          >
+            <For each={state().visibleFields}>
+              {(field) => (
+                <label>
+                  {field.label}
+                  {state().requiredFields.has(field.id) ? " *" : ""}
+                  <Show
+                    when={field.type === "boolean"}
+                    fallback={
+                      <input
+                        type={field.type === "date" ? "date" : "text"}
+                        value={String(state().values[field.id] ?? "")}
+                        onChange={(event) =>
+                          form.updateValue(field.id, event.currentTarget.value)
+                        }
+                      />
+                    }
+                  >
+                    <input
+                      type="checkbox"
+                      checked={state().values[field.id] === true}
+                      onChange={(event) =>
+                        form.updateValue(field.id, event.currentTarget.checked)
+                      }
+                    />
+                  </Show>
+                  <Show when={state().fieldErrors[field.id]}>
+                    {(message) => <small role="alert">{message()}</small>}
+                  </Show>
+                </label>
+              )}
+            </For>
+            <button type="submit" disabled={state().isSubmitting}>
+              {state().isSubmitting ? form.labels.submitting : form.labels.submit}
+            </button>
+          </form>
+        </Match>
+      </Switch>
+    </>
+  );
+}
+```
+
+## Svelte
+
+```typescript
+// smart-form.ts
+import { readable, type Readable } from "svelte/store";
+import type { FormController, FormState } from "@construe/form-core";
+import { createSmartForm } from "./smart-form";
+
+export function smartForm(
+  onSubmit: (values: Record<string, unknown>) => void | Promise<void>
+): { form: FormController; state: Readable<FormState> } {
+  const form = createSmartForm(onSubmit);
+  // The store subscribes while a component uses `$state`, and unsubscribes after.
+  const state = readable(form.getState(), (set) => form.subscribe(set));
+  return { form, state };
+}
+```
+
+In a component: `const { form, state: formState } = smartForm(save)`, then
+`{#each $formState.visibleFields as field}` and `{field.label}` for text. Do not
+call the store `state`: `$state` is a reserved rune in Svelte 5. Call
+`form.destroy()` in `onDestroy`.
+
+## Blazor, server-rendered apps and other languages
+
+The controller is JavaScript, so it runs wherever your UI code is JavaScript or
+TypeScript. From Blazor Server, Razor Pages, JSF or any backend-rendered app, call
+the HTTP route or the [HTTP sidecar](/deploy/server-http-sidecar/) directly: the
+response is plain JSON (`modelId`, `values`, `hiddenFields`, `requiredFields`,
+`extras`), and you apply it to your own form model. Rules and validation then
+belong to your side. Blazor WebAssembly can also load the controller through JS
+interop.
+
+## Live suggestions
+
+Pass a suggest engine and feed the text as the user types:
+
+```typescript
+import { createClientConstrueSuggest } from '@construe/client'
+import { suggestionLines } from '@construe/form-core'
+
+const form = createFormController(engine, {
+  suggest: createClientConstrueSuggest({ endpoint: '/api/suggest' }),
+})
+
+textarea.addEventListener('input', () => form.setIntentText(textarea.value))
+
+form.subscribe((state) => {
+  const lines = suggestionLines({
+    suggestion: state.suggestion,
+    models,
+    labels: form.labels,
+  })
+  hint.textContent = lines.join(' ') // "Looks like: Claim Consider adding: Plate"
+})
+```
+
+The controller debounces (500 ms), skips text shorter than 10 characters, aborts
+superseded requests, drops stale replies, stays silent when the suggester fails,
+and does not ask about text that was just submitted. The server still needs its
+own rate limit: see [Cost and abuse](/form/suggestions/#cost-and-abuse).
+
+### Suggestions without the controller
+
+A search box, a chat input or a form you fully own can use the suggester alone.
+`createSuggestionWatcher` is the same debounced watcher the controller uses, and
+`suggestionLines` turns a suggestion into plain-text lines. Wrap them once:
+
+```typescript
+// suggestions.ts
+import { createClientConstrueSuggest } from "@construe/client";
+import {
+  DEFAULT_LABELS,
+  createSuggestionWatcher,
+  suggestionLines,
+  type SuggestionWatcher,
+} from "@construe/form-core";
+import { models } from "./models";
+
+const engine = createClientConstrueSuggest({ endpoint: "/api/suggest" });
+
+/**
+ * Debounced suggestions for any text input, as plain-text lines such as
+ * "Looks like: Accident report" and "Consider adding: Date".
+ */
+export function watchSuggestions(
+  onLines: (lines: string[]) => void
+): SuggestionWatcher {
+  return createSuggestionWatcher(engine, { debounceMs: 500 }, (state) =>
+    onLines(
+      suggestionLines({
+        suggestion: state.suggestion,
+        models,
+        labels: DEFAULT_LABELS,
+      })
+    )
+  );
+}
+```
+
+Each binding then feeds the text in and renders the lines as text. Destroy the
+watcher with the view, so a late reply cannot reach a removed component.
+
+#### Plain DOM
+
+```typescript
+// mount-suggestions.ts
+import { watchSuggestions } from "./suggestions";
+
+export function mountSuggestions(
+  input: HTMLTextAreaElement,
+  hint: HTMLElement
+): () => void {
+  const watcher = watchSuggestions((lines) => {
+    hint.textContent = lines.join(" ");
+  });
+  const onInput = (): void => watcher.setText(input.value);
+  input.addEventListener("input", onInput);
+  return () => {
+    input.removeEventListener("input", onInput);
+    watcher.destroy();
+  };
+}
+```
+
+#### Angular
+
+```typescript
+// suggest-input.component.ts
+import { Component, DestroyRef, inject, signal } from "@angular/core";
+import { watchSuggestions } from "./suggestions";
+
+@Component({
+  selector: "app-suggest-input",
+  standalone: true,
+  template: `
+    <textarea #text aria-describedby="hint" (input)="watcher.setText(text.value)"></textarea>
+    <p id="hint" aria-live="polite">{{ lines().join(" ") }}</p>
+  `,
+})
+export class SuggestInputComponent {
+  protected readonly lines = signal<string[]>([]);
+  protected readonly watcher = watchSuggestions((lines) => this.lines.set(lines));
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.watcher.destroy());
+  }
+}
+```
+
+#### Vue
+
+```typescript
+// useSuggestions.ts
+import { onScopeDispose, shallowRef } from "vue";
+import { watchSuggestions } from "./suggestions";
+
+// In the template: <textarea @input="setText($event.target.value)" /> and {{ lines.join(' ') }}
+export function useSuggestions() {
+  const lines = shallowRef<string[]>([]);
+  const watcher = watchSuggestions((next) => {
+    lines.value = next;
+  });
+  onScopeDispose(() => watcher.destroy());
+  return { lines, setText: watcher.setText };
+}
+```
+
+#### Solid
+
+```tsx
+// SuggestInput.tsx
+import { createSignal, onCleanup } from "solid-js";
+import { watchSuggestions } from "./suggestions";
+
+export function SuggestInput() {
+  const [lines, setLines] = createSignal<string[]>([]);
+  const watcher = watchSuggestions((next) => setLines(next));
+  onCleanup(() => watcher.destroy());
+
+  return (
+    <>
+      <textarea
+        aria-describedby="hint"
+        onInput={(event) => watcher.setText(event.currentTarget.value)}
+      />
+      <p id="hint" aria-live="polite">
+        {lines().join(" ")}
+      </p>
+    </>
+  );
+}
+```
+
+#### Svelte
+
+```typescript
+// suggestions-store.ts
+import { writable, type Readable } from "svelte/store";
+import { watchSuggestions } from "./suggestions";
+
+// In the component: on:input calls setText, {$lines.join(" ")} shows the hint,
+// and onDestroy(destroy) stops the watcher.
+export function suggestions(): {
+  destroy: () => void;
+  lines: Readable<string[]>;
+  setText: (text: string) => void;
+} {
+  const lines = writable<string[]>([]);
+  const watcher = watchSuggestions((next) => lines.set(next));
+  return {
+    destroy: watcher.destroy,
+    lines: { subscribe: lines.subscribe },
+    setText: watcher.setText,
+  };
+}
+```
+
+#### React
+
+```tsx
+// SuggestInput.tsx
+import { useState } from "react";
+import { createClientConstrueSuggest } from "@construe/client";
+import {
+  DEFAULT_LABELS,
+  IntentSuggestionHint,
+  useIntentSuggestion,
+} from "@construe/form";
+import { models } from "./models";
+
+const engine = createClientConstrueSuggest({ endpoint: "/api/suggest" });
+
+// React has a hook for this in @construe/form; no wrapper needed.
+export function SuggestInput() {
+  const [text, setText] = useState("");
+  const { suggestion } = useIntentSuggestion(engine, text);
+
+  return (
+    <>
+      <textarea onChange={(event) => setText(event.target.value)} value={text} />
+      <IntentSuggestionHint
+        labels={DEFAULT_LABELS}
+        models={models}
+        suggestion={suggestion}
+      />
+    </>
+  );
+}
+```
+
+`useIntentSuggestion` is a binding over the same watcher. More in
+[Live suggestions](/form/suggestions/#headless-use).
+
+The watcher reports `{ pending, suggestion }`; use `state.suggestion` directly
+when you want the model id or `missingFields` instead of ready-made lines.
+`@construe/query` needs no controller either: see
+[Query in any framework](/query/server/#any-framework).
+
+## Extras
+
+[Extras](/engine/extras/) arrive in `state.resolution.extras`. `pickHintExtra`
+reads one safely:
+
+```typescript
+import { pickHintExtra } from '@construe/form-core'
+
+hintElement.textContent = pickHintExtra(state.resolution, 'hint') ?? ''
+```
+
+## What the core contains
+
+| Export | Use |
+|---|---|
+| `createFormController` | The controller above |
+| `createSuggestionWatcher` | The debounced suggester on its own |
+| `runSubmission`, `validateSubmission`, `pickFieldValues` | The submit pipeline and its validation on their own |
+| `mergeResolution`, `findFormModel` | How a resolution becomes form values |
+| `suggestionLines`, `pickHintExtra` | Text for suggestions and extras |
+| `DEFAULT_LABELS`, `resolveLabels` | UI strings |
+| `FormModel`, `FieldDefinition`, `FieldType`, `FormState` | Types |
+
+`@construe/form` is built on these pieces: its hooks are React bindings of the
+controller, the watcher and the submit pipeline. It re-exports the shared
+helpers and types, so existing React code keeps its imports.
