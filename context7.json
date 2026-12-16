@@ -1,0 +1,20 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Construe",
+  "description": "TypeScript libraries that turn natural-language intent into validated structured output: prefilled forms (React or any framework), safe query specs, live suggestions. Pluggable LLM providers.",
+  "folders": ["apps/docs/src/content/docs", "packages"],
+  "excludeFolders": [
+    "apps/docs/src/content/docs/api",
+    "**/dist",
+    "**/node_modules",
+    "**/__tests__"
+  ],
+  "rules": [
+    "The LLM provider and API key live on the server; the browser uses createClientConstrueForm from @construe/client against a route from @construe/server.",
+    "Render values, extras, errors and suggestions as plain text only, never as HTML.",
+    "Use an enum extra, not a text extra, for anything code branches on; never base authorization or approval on model output.",
+    "Validate submitted values again on the backend: rules and validation in the browser are a usability feature.",
+    "Outside React use createFormController from @construe/form-core; in React use @construe/form.",
+    "For TanStack Start server functions use the create*ServerFnHandlers factories and call createServerFn in application source."
+  ]
+}

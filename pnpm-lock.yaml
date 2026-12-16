@@ -461,6 +461,9 @@ importers:
       '@construe/engine':
         specifier: workspace:*
         version: link:../engine
+      '@construe/form-core':
+        specifier: workspace:*
+        version: link:../form-core
       '@construe/shared':
         specifier: workspace:*
         version: link:../shared
@@ -489,6 +492,22 @@ importers:
       react-dom:
         specifier: ^18.0.0
         version: 18.3.1(react@18.3.1)
+      typescript:
+        specifier: ^5.5.4
+        version: 5.9.3
+      vitest:
+        specifier: ^2.0.5
+        version: 2.1.9(@types/node@24.12.2)(jsdom@25.0.1)(lightningcss@1.32.0)(terser@5.46.2)
+
+  packages/form-core:
+    dependencies:
+      '@construe/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@construe/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
       typescript:
         specifier: ^5.5.4
         version: 5.9.3

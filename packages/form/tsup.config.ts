@@ -6,5 +6,11 @@ export default defineConfig({
   dts: true,
   clean: true,
   jsx: "react-jsx",
-  external: ["react", "react-dom", "@construe/engine", "@construe/shared"],
+  external: [
+    "react",
+    "react-dom",
+    "@construe/engine",
+    "@construe/form-core",
+    "@construe/shared",
+  ],
 });

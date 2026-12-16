@@ -201,3 +201,22 @@ describe("useIntentSuggestion", () => {
     expect(suggest).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("useIntentSuggestion when its options change", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("clears the shown suggestion when the text no longer qualifies", async () => {
+    const shown = { modelId: "m", confidence: 1, missingFields: [] };
+    const engine = { suggest: vi.fn().mockResolvedValue(shown) };
+    const { result, rerender } = renderHook(
+      ({ min }: { min: number }) =>
+        useIntentSuggestion(engine, "long enough text", { minLength: min }),
+      { initialProps: { min: 5 } }
+    );
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(result.current.suggestion).toEqual(shown);
+    rerender({ min: 100 });
+    expect(result.current).toEqual({ pending: false, suggestion: null });
+  });
+});
